@@ -8,9 +8,10 @@
 //   branches {name: id}     labels that point at a commit
 //   head     {branch: name} | {detached: id}
 //   tags     {name: id}
-//   conflict null           (set by the merge operations in part 2)
-//   remote   null | State   a second repository (part 2)
-//   tracking {name: id}     remote-tracking labels such as origin/main (part 2)
+//   conflict null | {branch, ours, theirs, message, paths, hunks}   an unfinished merge: `paths` are the
+//            files still to resolve, hunks {path: [{base, ours, theirs}]} the clashing stretches (text)
+//   remote   null | State   a second repository (what clone, push, fetch and pull talk to)
+//   tracking {name: id}     where the remote's branches were last seen: tracking.main is origin/main
 //
 // Every operation is op(state, ...args) -> {state, command, error?}. `command` is the real git
 // command the button stands for. On error, `state` is the input state unchanged (same object).
@@ -105,6 +106,7 @@ export function merge3(base, ours, theirs, labels = {}) {
   anchors.push([B.length, O.length, T.length]);
   const out = [];
   let conflicts = 0, pb = 0, po = 0, pt = 0;
+  const hunks = [];
   const same = (x, y) => x.length === y.length && x.every((v, k) => v === y[k]);
   for (const [bi, oi, ti] of anchors) {
     const cb = B.slice(pb, bi), co = O.slice(po, oi), ct = T.slice(pt, ti);
@@ -112,12 +114,13 @@ export function merge3(base, ours, theirs, labels = {}) {
     else if (same(ct, cb) || same(co, ct)) out.push(...co);
     else {
       conflicts++;
+      hunks.push(Object.freeze({base: joinLines(cb), ours: joinLines(co), theirs: joinLines(ct)}));
       out.push(`<<<<<<< ${ourName}`, ...co, '=======', ...ct, `>>>>>>> ${theirName}`);
     }
     if (bi < B.length) out.push(B[bi]);
     pb = bi + 1; po = oi + 1; pt = ti + 1;
   }
-  return Object.freeze({text: joinLines(out), conflicts, clean: conflicts === 0});
+  return Object.freeze({text: joinLines(out), conflicts, clean: conflicts === 0, hunks: Object.freeze(hunks)});
 }
 
 // ---- .gitignore ------------------------------------------------------------------------------
@@ -181,10 +184,12 @@ export function edit(s, path, text) {
 export function status(s) {
   const ignored = ignoredPaths(s.files);
   const head = headTree(s);
-  const staged = sortedKeys({...head, ...s.index}).filter(p => head[p] !== s.index[p]);
-  const changed = Object.keys(s.index).filter(p => s.files[p] !== s.index[p]).sort();
-  const untracked = Object.keys(s.files).filter(p => !(p in s.index) && !ignored(p)).sort();
-  return Object.freeze({staged, changed, untracked});
+  const conflicted = s.conflict ? [...s.conflict.paths].sort() : [];
+  const open = p => !conflicted.includes(p);
+  const staged = sortedKeys({...head, ...s.index}).filter(p => head[p] !== s.index[p] && open(p));
+  const changed = Object.keys(s.index).filter(p => s.files[p] !== s.index[p] && open(p)).sort();
+  const untracked = Object.keys(s.files).filter(p => !(p in s.index) && !ignored(p) && open(p)).sort();
+  return Object.freeze({staged, changed, untracked, conflicted});
 }
 
 export function add(s, paths) {
@@ -203,12 +208,32 @@ export function add(s, paths) {
       return fail(s, command, 'ignored by .gitignore');
     } else stage(p);
   }
-  return ok(make(s, {index}), command);
+  let conflict = s.conflict;
+  if (conflict) {
+    const targeted = p => list.includes('.') || list.includes(p);
+    conflict = {...conflict, paths: conflict.paths.filter(p => !targeted(p))};
+  }
+  return ok(make(s, {index, conflict}), command);
 }
 
+const UNFINISHED = 'fix the conflict and commit first';
+
 export function commit(s, message) {
-  const command = `git commit -m "${message}"`;
   const head = headId(s);
+  if (s.conflict) {
+    // A merge in progress: git's own merge message is used, as with `git commit` and no -m.
+    const command = 'git commit --no-edit';
+    const c = s.conflict;
+    if (c.paths.length) return fail(s, command, `unresolved conflicts in ${[...c.paths].sort().join(', ')}: resolve them and add them first`);
+    const parents = [head, c.theirs];
+    const tree = {...s.index};
+    const id = shortId(parents, c.message, tree);
+    const commits = {...s.commits, [id]: {id, parents, message: c.message, tree}};
+    const patch = {commits, conflict: null};
+    if ('branch' in s.head) patch.branches = {...s.branches, [s.head.branch]: id}; else patch.head = {detached: id};
+    return ok(make(s, patch), command);
+  }
+  const command = `git commit -m "${String(message).replaceAll('"', '\\"')}"`;
   if (sameMap(s.index, headTree(s))) return fail(s, command, 'nothing to commit');
   const parents = head ? [head] : [];
   const tree = {...s.index};
@@ -265,6 +290,7 @@ function moveTo(s, targetId, newHead, command) {
 
 export function checkout(s, idOrBranch) {
   const command = `git checkout ${idOrBranch}`;
+  if (s.conflict) return fail(s, command, UNFINISHED);
   if (Object.hasOwn(s.branches, idOrBranch)) {
     if ('branch' in s.head && s.head.branch === idOrBranch) return ok(s, command);
     return moveTo(s, s.branches[idOrBranch], {branch: idOrBranch}, command);
@@ -277,6 +303,7 @@ export function checkout(s, idOrBranch) {
 
 export function switchTo(s, name, {create = false} = {}) {
   const command = `git switch ${create ? '-c ' : ''}${name}`;
+  if (s.conflict) return fail(s, command, UNFINISHED);
   if (create) {
     if (Object.hasOwn(s.branches, name)) return fail(s, command, `a branch named '${name}' already exists`);
     const id = headId(s);
@@ -319,18 +346,23 @@ export function tag(s, name) {
 
 // A new commit that undoes commit `id`: the inverse of its change, applied to HEAD with the
 // same three-way merge as `merge` (base = the commit, ours = HEAD, theirs = the commit's parent).
-export function revert(s, id) {
-  const command = `git revert ${id}`;
+// For a merge commit give {mainline: 1}: the inverse is taken relative to that parent.
+export function revert(s, id, {mainline} = {}) {
+  const command = `git revert ${mainline ? `-m ${mainline} ` : ''}${id}`;
+  if (s.conflict) return fail(s, command, UNFINISHED);
   const target = resolveRef(s, id);
   if (!target) return fail(s, command, `bad revision '${id}'`);
   const c = s.commits[target];
-  if (c.parents.length > 1) return fail(s, command, `commit ${target} is a merge but no -m option was given`);
+  if (c.parents.length > 1 && !mainline) return fail(s, command, `commit ${target} is a merge but no -m option was given`);
+  if (mainline && !(Number.isInteger(mainline) && mainline >= 1 && mainline <= c.parents.length)) {
+    return fail(s, command, `commit ${target} does not have parent ${mainline}`);
+  }
   const head = headId(s);
   const ours = headTree(s);
   if (!sameMap(s.index, ours) || Object.keys(ours).some(p => s.files[p] !== ours[p])) {
     return fail(s, command, 'your local changes would be overwritten by revert: commit or restore them first');
   }
-  const theirs = treeOf(s, c.parents[0] ?? null);
+  const theirs = treeOf(s, c.parents[mainline ? mainline - 1 : 0] ?? null);
   const tree = {};
   for (const p of sortedKeys({...c.tree, ...ours, ...theirs})) {
     const b = c.tree[p], o = ours[p], t = theirs[p];
@@ -347,6 +379,10 @@ export function revert(s, id) {
     }
     if (text !== undefined) tree[p] = text;
   }
+  if (sameMap(tree, ours)) return fail(s, command, 'nothing to commit');
+  if (Object.keys(tree).some(p => !(p in ours) && p in s.files && s.files[p] !== tree[p])) {
+    return fail(s, command, 'your local changes would be overwritten by revert: commit or restore them first');
+  }
   const message = `Revert "${c.message}"`;
   const parents = [head];
   const nid = shortId(parents, message, tree);
@@ -358,4 +394,183 @@ export function revert(s, id) {
   if ('branch' in s.head) patch.branches = {...s.branches, [s.head.branch]: nid};
   else patch.head = {detached: nid};
   return ok(make(s, patch), command);
+}
+
+// ---- merge, conflicts ------------------------------------------------------------------------
+const merged = (state, command, kind) => Object.freeze({state, command, kind});
+
+// The newest commit both sides share (null when the histories are unrelated).
+function mergeBase(s, a, b) {
+  const A = ancestors(s, a);
+  const common = [...ancestors(s, b)].filter(c => A.has(c));
+  const best = common.filter(c => !common.some(d => d !== c && ancestors(s, d).has(c)));
+  return best.sort()[0] ?? null;
+}
+
+// Merge `targetId` into HEAD. `label` names the other side in conflict markers.
+function mergeInto(s, targetId, label, message, command) {
+  const head = headId(s);
+  if (!head) return fail(s, command, 'no commits yet: commit first');
+  if (ancestors(s, head).has(targetId)) return merged(s, command, 'up to date');
+  if (!sameMap(s.index, headTree(s))) {
+    return fail(s, command, 'your staged changes would be overwritten by the merge: commit or restore them first');
+  }
+  if (ancestors(s, targetId).has(head)) {
+    const r = moveTo(s, targetId, s.head, command);
+    if (r.error) return r;
+    const patch = 'branch' in s.head ? {branches: {...s.branches, [s.head.branch]: targetId}} : {head: {detached: targetId}};
+    return merged(make(r.state, patch), command, 'fast-forward');
+  }
+  const base = treeOf(s, mergeBase(s, head, targetId));
+  const ours = headTree(s), theirs = treeOf(s, targetId);
+  const tree = {}, clashes = {}, hunks = {};
+  for (const p of sortedKeys({...base, ...ours, ...theirs})) {
+    const b = base[p], o = ours[p], t = theirs[p];
+    if (o === t) { if (o !== undefined) tree[p] = o; continue; }
+    if (b === o) { if (t !== undefined) tree[p] = t; continue; }
+    if (b === t) { if (o !== undefined) tree[p] = o; continue; }
+    const m = merge3(b ?? '', o ?? '', t ?? '', {ours: 'HEAD', theirs: label});
+    if (m.clean) tree[p] = m.text; else { clashes[p] = m.text; hunks[p] = m.hunks; }
+  }
+  const after = p => (p in clashes ? clashes[p] : tree[p]);
+  for (const p of sortedKeys({...ours, ...tree, ...clashes})) {
+    if (after(p) === ours[p]) continue;
+    const blocked = p in ours ? s.files[p] !== ours[p] : (p in s.files && s.files[p] !== after(p));
+    if (blocked) return fail(s, command, 'your local changes would be overwritten by the merge: commit or restore them first');
+  }
+  const files = {...s.files}, index = {...s.index};
+  for (const p of sortedKeys({...ours, ...tree, ...clashes})) {
+    if (p in clashes) { files[p] = clashes[p]; continue; }
+    if (tree[p] === ours[p]) continue;
+    if (p in tree) { files[p] = tree[p]; index[p] = tree[p]; } else { delete files[p]; delete index[p]; }
+  }
+  const paths = Object.keys(clashes).sort();
+  if (paths.length) {
+    const conflict = {branch: label, ours: head, theirs: targetId, message, paths, hunks};
+    return merged(make(s, {files, index, conflict}), command, 'conflict');
+  }
+  const parents = [head, targetId];
+  const id = shortId(parents, message, tree);
+  const patch = {commits: {...s.commits, [id]: {id, parents, message, tree}}, files, index};
+  if ('branch' in s.head) patch.branches = {...s.branches, [s.head.branch]: id}; else patch.head = {detached: id};
+  return merged(make(s, patch), command, 'merge');
+}
+
+const remoteTip = (s, name) => (name.startsWith('origin/') ? s.tracking[name.slice(7)] : undefined);
+
+export function merge(s, name) {
+  const command = `git merge ${name}`;
+  if (s.conflict) return fail(s, command, UNFINISHED);
+  const id = Object.hasOwn(s.branches, name) ? s.branches[name] : remoteTip(s, name);
+  if (!id) return fail(s, command, `${name} - not something we can merge`);
+  const message = Object.hasOwn(s.branches, name) ? `Merge branch '${name}'` : `Merge remote-tracking branch '${name}'`;
+  return mergeInto(s, id, name, message, command);
+}
+
+// Replace each conflict block in `text` with the chosen side(s). Text outside the markers is kept.
+function pick(text, choice) {
+  const out = [];
+  let mode = 'plain', ours = [], theirs = [];
+  for (const line of splitLines(text)) {
+    if (mode === 'plain' && line.startsWith('<<<<<<< ')) { mode = 'ours'; ours = []; theirs = []; }
+    else if (mode === 'ours' && line === '=======') mode = 'theirs';
+    else if (mode === 'theirs' && line.startsWith('>>>>>>> ')) {
+      out.push(...(choice === 'ours' ? ours : choice === 'theirs' ? theirs : [...ours, ...theirs]));
+      mode = 'plain';
+    } else if (mode === 'ours') ours.push(line);
+    else if (mode === 'theirs') theirs.push(line);
+    else out.push(line);
+  }
+  return joinLines(out);
+}
+
+// Settle one conflicted file: keep our side, their side or both, then stage it. In a real editor the
+// reader deletes the markers by hand; the command that follows is `git add`.
+export function resolve(s, path, choice) {
+  const command = `git add ${path}`;
+  if (!s.conflict) return fail(s, command, 'there is no merge in progress');
+  if (!s.conflict.paths.includes(path)) return fail(s, command, `no unresolved conflict in ${path}`);
+  if (!['ours', 'theirs', 'both'].includes(choice)) return fail(s, command, `unknown choice '${choice}'`);
+  const text = pick(s.files[path] ?? '', choice);
+  const conflict = {...s.conflict, paths: s.conflict.paths.filter(p => p !== path)};
+  return ok(make(s, {files: {...s.files, [path]: text}, index: {...s.index, [path]: text}, conflict}), command);
+}
+
+// ---- remotes ---------------------------------------------------------------------------------
+// The remote is a second state kept inside the first (state.remote). Its branches are the shared
+// truth; `tracking` is only our last look at them.
+function copyCommits(from, to, id) {
+  const add = {};
+  for (const c of ancestors(from, id)) if (!(c in to.commits)) add[c] = from.commits[c];
+  return {...to.commits, ...add};
+}
+
+// Make a local repository from a remote one (the argument is the remote's state).
+export function clone(remote, url = 'https://github.com/you/exam-marks.git') {
+  const command = `git clone ${url}`;
+  const tip = remote.branches.main;
+  if (!tip) return fail(remote, command, 'the remote has no main branch to clone');
+  const tree = remote.commits[tip].tree;
+  return ok(freeze({
+    files: {...tree}, index: {...tree}, commits: copyCommits(remote, {commits: {}}, tip),
+    branches: {main: tip}, head: {branch: 'main'}, tags: {}, conflict: null,
+    remote, tracking: {main: tip},
+  }), command);
+}
+
+// Not a git command: someone else pushes a commit to the remote's main. `files` changes the remote's
+// main tree ({path: text}, null deletes a file).
+export function remoteCommit(s, files, message) {
+  const r = s.remote;
+  if (!r || !r.branches.main) return fail(s, '', 'there is no remote to push to');
+  const tip = r.branches.main;
+  const tree = {...r.commits[tip].tree};
+  for (const [p, t] of Object.entries(files)) if (t === null) delete tree[p]; else tree[p] = t;
+  const id = shortId([tip], message, tree);
+  const remote = {...r, commits: {...r.commits, [id]: {id, parents: [tip], message, tree}},
+    branches: {...r.branches, main: id}, files: {...tree}, index: {...tree}};
+  return ok(make(s, {remote}), '');
+}
+
+export function fetch(s) {
+  const command = 'git fetch';
+  if (!s.remote) return fail(s, command, "this repository has no remote: clone one first");
+  let commits = s.commits;
+  const tracking = {...s.tracking};
+  for (const [name, id] of Object.entries(s.remote.branches)) {
+    commits = copyCommits(s.remote, {commits}, id);
+    tracking[name] = id;
+  }
+  if (sameMap(tracking, s.tracking) && Object.keys(commits).length === Object.keys(s.commits).length) return ok(s, command);
+  return ok(make(s, {commits, tracking}), command);
+}
+
+export function push(s) {
+  const command = 'git push';
+  if (!s.remote) return fail(s, command, 'this repository has no remote: clone one first');
+  if (!('branch' in s.head)) return fail(s, command, 'you are not on a branch: switch to one first');
+  const name = s.head.branch, head = s.branches[name];
+  if (!head) return fail(s, command, 'no commits yet: commit first');
+  const theirs = s.remote.branches[name];
+  if (theirs === head) return ok(s, command);
+  if (theirs && !ancestors(s, head).has(theirs)) {
+    return fail(s, command, 'rejected: the remote has commits you do not have. Pull first.');
+  }
+  const remote = {...s.remote, commits: copyCommits(s, s.remote, head), branches: {...s.remote.branches, [name]: head}};
+  if (name === 'main') { remote.files = {...s.commits[head].tree}; remote.index = remote.files; }
+  return ok(make(s, {remote, tracking: {...s.tracking, [name]: head}}), command);
+}
+
+// fetch, then merge the remote's copy of the current branch into it.
+export function pull(s) {
+  const command = 'git pull';
+  if (s.conflict) return fail(s, command, UNFINISHED);
+  if (!s.remote) return fail(s, command, 'this repository has no remote: clone one first');
+  if (!('branch' in s.head)) return fail(s, command, 'you are not on a branch: switch to one first');
+  const name = s.head.branch;
+  const f = fetch(s).state;
+  const id = f.tracking[name];
+  if (!id) return fail(s, command, 'there is no tracking information for the current branch');
+  const r = mergeInto(f, id, `origin/${name}`, `Merge remote-tracking branch 'origin/${name}'`, command);
+  return r.error ? fail(s, command, r.error) : r;
 }
