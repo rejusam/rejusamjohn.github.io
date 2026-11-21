@@ -142,7 +142,7 @@ const sameMap = (a, b) => {
 };
 
 // Branch name, tag name, full id or a unique id prefix -> commit id (or null).
-export function resolve(s, ref) {
+export function resolveRef(s, ref) {
   if (ref === 'HEAD') return headId(s);
   if (Object.hasOwn(s.branches, ref)) return s.branches[ref];
   if (Object.hasOwn(s.tags, ref)) return s.tags[ref];
@@ -222,7 +222,7 @@ export function commit(s, message) {
 
 // Newest first. With merges, a commit always comes before its parents; ties go by id.
 export function log(s, ref) {
-  const start = ref === undefined ? headId(s) : resolve(s, ref);
+  const start = ref === undefined ? headId(s) : resolveRef(s, ref);
   if (!start) return [];
   const all = [...ancestors(s, start)];
   const depth = {};
@@ -269,7 +269,7 @@ export function checkout(s, idOrBranch) {
     if ('branch' in s.head && s.head.branch === idOrBranch) return ok(s, command);
     return moveTo(s, s.branches[idOrBranch], {branch: idOrBranch}, command);
   }
-  const id = resolve(s, idOrBranch);
+  const id = resolveRef(s, idOrBranch);
   if (!id) return fail(s, command, `pathspec '${idOrBranch}' did not match any file(s) known to git`);
   if ('detached' in s.head && s.head.detached === id) return ok(s, command);
   return moveTo(s, id, {detached: id}, command);
@@ -321,7 +321,7 @@ export function tag(s, name) {
 // same three-way merge as `merge` (base = the commit, ours = HEAD, theirs = the commit's parent).
 export function revert(s, id) {
   const command = `git revert ${id}`;
-  const target = resolve(s, id);
+  const target = resolveRef(s, id);
   if (!target) return fail(s, command, `bad revision '${id}'`);
   const c = s.commits[target];
   if (c.parents.length > 1) return fail(s, command, `commit ${target} is a merge but no -m option was given`);

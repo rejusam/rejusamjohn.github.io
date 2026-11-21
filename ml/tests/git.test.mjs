@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {init, add, commit, log, status, diff, restore, checkout, switchTo, branch, deleteBranch, revert, tag, edit, shortId, merge3, resolve} from '../assets/git.js';
+import {init, add, commit, log, status, diff, restore, checkout, switchTo, branch, deleteBranch, revert, tag, edit, shortId, merge3, resolveRef} from '../assets/git.js';
 
 const must = r => { assert.equal(r.error, undefined, r.error); return r.state; };
 const run = (s, ...steps) => steps.reduce((st, f) => must(f(st)), s);
@@ -192,7 +192,7 @@ test('tag names a commit', () => {
   const r = tag(s, 'v1.0');
   assert.equal(r.state.tags['v1.0'], head(s));
   assert.equal(tag(r.state, 'v1.0').error, "tag 'v1.0' already exists");
-  assert.equal(resolve(r.state, 'v1.0'), head(s));
+  assert.equal(resolveRef(r.state, 'v1.0'), head(s));
   assert.equal(log(r.state, 'v1.0').length, 1);
 });
 
