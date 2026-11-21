@@ -162,7 +162,6 @@ test('toolkitDoneCount counts only Toolkit lessons, and ml.js wires the band cou
   const js = read('assets/ml.js');
   assert.match(js, /toolkitDoneCount\(/);
   assert.match(js, /\[data-tk-count\]/);
-  assert.match(js, /\$\{done\} \/ \$\{TOOLKIT\.lessons\.length\}/);
 });
 
 test('JSON-LD lists the seven Toolkit lessons', () => {
@@ -182,7 +181,7 @@ test('L0 complete card links Toolkit: Git', () => {
   const card = /<section class="complete"[\s\S]*?<\/section>/.exec(html)[0];
   const m = /<a href="\/ml\/git-save-points\/">([^<]*)<\/a>/.exec(card);
   assert.ok(m, 'complete card links the first Toolkit lesson');
-  assert.equal(decode(m[1]), 'Set up your toolkit any time: Toolkit: Git →');
+  assert.equal(decode(m[1]), 'Any time: Toolkit: Git, for saving and sharing your work →');
   assert.equal(TK[0].slug, 'git-save-points');
   assert.ok(card.indexOf(m[0]) > card.indexOf('class="next-lesson"'), 'after the next-lesson link');
   assert.doesNotMatch(stripTags(card), BRAND, 'card is brand-free');

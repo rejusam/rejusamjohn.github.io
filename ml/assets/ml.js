@@ -83,7 +83,7 @@ function renderPath(nav) {
   const tkBox = make('details', 'ml-fold');
   tkBox.open = TOOLKIT.lessons.some((l) => l.slug === here);
   const tkSummary = make('summary');
-  const tkDone = TOOLKIT.lessons.filter((l) => progress.get(l.slug).done).length;
+  const tkDone = toolkitDoneCount((s) => progress.get(s).done);
   const tkTally = make('span', 'ml-tally');
   const tkShown = make('span', null, `${tkDone}/${TOOLKIT.lessons.length}`);
   tkShown.setAttribute('aria-hidden', 'true');

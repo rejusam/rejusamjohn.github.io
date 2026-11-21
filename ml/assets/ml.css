@@ -3921,7 +3921,7 @@ html:not(.js) .hub-demo {
 }
 
 .hub-tk-list a.is-done::after {
-  content: '\2713';
+  content: '\2713' / '';
   margin-left: auto;
   color: var(--ml-cyan);
   font-weight: 500;
