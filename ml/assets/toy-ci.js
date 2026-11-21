@@ -134,7 +134,7 @@ export function runWorkflow(state, event, ref) {
       const steps = names.map((n) => ({ name: n, status: st }));
       return { name, steps, status: worst(steps) };
     };
-    const build = next('build', ['Check out the code', 'Set up Python', 'Build the page', 'Upload the page'], test);
+    const build = next('build', ['Check out the code', 'Set up Python', 'Build the page', 'Set up Pages', 'Upload the page'], test);
     const deploy = next('deploy', ['Publish the page'], build);
     jobs.push(build, deploy);
   }

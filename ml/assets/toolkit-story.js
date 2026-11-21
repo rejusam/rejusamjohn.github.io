@@ -6,9 +6,9 @@
 // (T2 starts from t1Final(), and so on) and exports tN…StepState(i) and tNFinal().
 // The project's files come from git-kit.js and the data from toy-ci.js; no number is typed here.
 
-import { init, add, commit, edit, log, restore, revert, checkout, switchTo, merge, deleteBranch, resolve, clone, push, fetch, pull, diff, shortId } from './git.js';
+import { init, add, commit, edit, log, restore, revert, checkout, switchTo, merge, deleteBranch, resolve, clone, push, fetch, pull, diff, shortId, resolveRef, tag } from './git.js';
 import { kitFiles } from './git-kit.js';
-import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, THRESHOLD, fit, meanMiss, runWorkflow, runTests, canMerge } from './toy-ci.js';
+import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, SETTINGS_WORSE, THRESHOLD, fit, meanMiss, runWorkflow, runTests, canMerge, deployPage } from './toy-ci.js';
 
 const KIT = kitFiles();
 const must = (r) => {
@@ -697,3 +697,224 @@ export const t6Pushed = () => t6Build().pushed;
 // Where T6 ends and T7 starts: pull request #3 merged on GitHub (its net change: one README line),
 // main protected, every run listed; your copy back on main, pulled, readme-checks deleted there.
 export const t6Final = () => t6Build().final;
+
+// ==== T7 Deploy and release =====================================================================
+// The world gains `pages`: what GitHub Pages serves (null until the first deploy), as
+// {sha, score, a, b, html} from deployPage on the deployed commit's model.py. Runs now carry
+// `workflow` ('CI' for ci.yml, 'Deploy' for deploy.yml); the T6 runs before them are all ci.yml's.
+// Main stays protected with the required check, so every change to main goes through a pull request.
+// Before step 1: on the branch add-deploy, build_page.py and deploy.yml are committed and pushed, and
+// pull request #4 is open with its check passed; in the repository's settings, the Pages source is set
+// to GitHub Actions.
+// Steps: 1 merge pull request #4: main moves, ci.yml runs, and deploy.yml runs test, build, deploy,
+// which publishes the page; 2 (your copy back on main and pulled) the published page, and
+// python3 build_page.py, whose site/ folder .gitignore keeps out; 3 git tag -a v1.0, git push origin
+// v1.0 (ci.yml runs for the tag push, deploy.yml does not); 4 pull request #5 (STEPS = 250) passes
+// its check; merging it publishes a worse page; git pull, a branch, git revert -m 1 of the merge, push,
+// pull request #6, merge: the earlier page is published again; 5 (back on main, pulled, the merged
+// branches deleted) git show
+// reads model.py at main and at the bad merge: the 250 version is still in the history; 6 the kit.
+
+export const DEPLOY_PATH = '.github/workflows/deploy.yml';
+export const DEPLOY_YML = KIT[DEPLOY_PATH];
+export const BUILD_PATH = 'build_page.py';
+export const SITE_PATH = 'site/index.html';
+export const T7_BRANCH = 'add-deploy';
+export const T7_WORSE_BRANCH = 'fewer-steps';
+export const T7_UNDO_BRANCH = 'undo-fewer-steps';
+export const T7_TAG = 'v1.0';
+// The branches deleted in your copy before step 5 (git branch -d), all merged by then.
+export const T7_DONE_BRANCHES = Object.freeze([T7_BRANCH, T7_WORSE_BRANCH, T7_UNDO_BRANCH]);
+export const PAGES_URL = `https://${T5_OWNER}.github.io/exam-marks/`;
+// The release that passes the tests but fits worse: STEPS from SETTINGS_WORSE (its comment kept).
+export const MODEL_WORSE = setLine(MODEL_STUDENTS, 'STEPS', SETTINGS_GOOD.steps, SETTINGS_WORSE.steps);
+
+export const T7 = Object.freeze({
+  deploy: 'Publish the results page with GitHub Pages',
+  tagMessage: 'First release',
+  worse: `Train for ${SETTINGS_WORSE.steps} steps so runs finish sooner`,
+  pr4: Object.freeze({
+    number: 4, branch: T7_BRANCH, author: 'you',
+    title: 'Publish the results page with GitHub Pages',
+    body: 'Adds build_page.py, which writes the score and the fitted line to site/index.html, and deploy.yml, which runs the tests, builds the page and publishes it on every push to main.',
+  }),
+  pr5: Object.freeze({
+    number: 5, branch: T7_WORSE_BRANCH, author: 'you',
+    title: `Train for ${SETTINGS_WORSE.steps} steps so runs finish sooner`,
+    body: `STEPS goes from ${SETTINGS_GOOD.steps} to ${SETTINGS_WORSE.steps}, so the fit takes less time. The tests pass.`,
+  }),
+  pr6: Object.freeze({
+    number: 6, branch: T7_UNDO_BRANCH, author: 'you',
+    title: 'Roll back pull request #5',
+    body: `Reverts the merge of pull request #5: STEPS goes back to ${SETTINGS_GOOD.steps}. The tests passed with ${SETTINGS_WORSE.steps}, but the published mean miss got worse.`,
+  }),
+});
+
+const ciRec = (github, event, branch, pr = null) => {
+  const r = ciRun(github, event, branch, pr);
+  return r ? freezeDeep({ ...r, workflow: 'CI' }) : null;
+};
+
+// One run of deploy.yml, or null: it runs only for a push to main, and only when that commit holds
+// deploy.yml. Its jobs (test, then build, then deploy) come from runWorkflow; a job after a failed one
+// is skipped. When it succeeds, `page` is what it published.
+export function deployRun(github, branch) {
+  if (branch !== 'main') return null;
+  const id = github.branches.main;
+  const tree = github.commits[id].tree;
+  if (tree[DEPLOY_PATH] === undefined) return null;
+  const result = runWorkflow(github, 'push', 'main');
+  const tests = runTests(tree['model.py'], tree['test_model.py']);
+  const p = result.status === 'success' ? deployPage(tree['model.py']) : null;
+  return freezeDeep({ workflow: 'Deploy', event: 'push', branch: 'main', sha: id, pr: null, status: result.status, jobs: result.jobs,
+    checks: tests.checks, page: p && { sha: id, score: p.score, a: p.a, b: p.b, html: p.html } });
+}
+
+// Main moved on GitHub (a merge is a push to main): ci.yml runs, then deploy.yml, which publishes.
+function mainMoved(world) {
+  let w = addRun(world, ciRec(world.github, 'push', 'main'));
+  const d = deployRun(w.github, 'main');
+  w = addRun(w, d);
+  if (d && d.page) w = freezeDeep({ ...w, pages: d.page });
+  return w;
+}
+
+// git push from your copy, as ciPush, with each run marked as ci.yml's. Main is protected, so the
+// lesson never pushes to it directly.
+export function cdPush(world) {
+  const r = onRepo(world, 'mine', push);
+  if (r.error) return r;
+  const name = world.mine.head.branch;
+  if (r.world.github.branches[name] === world.github.branches[name]) return r;
+  let w = addRun(r.world, ciRec(r.world.github, 'push', name));
+  for (const p of w.prs) if (p.state === 'open' && p.branch === name) w = addRun(w, ciRec(w.github, 'pull_request', name, p.number));
+  return Object.freeze({ world: w, command: r.command });
+}
+
+export function cdPrOpen(world, spec) {
+  const r = prOpen(world, spec);
+  if (r.error) return r;
+  return Object.freeze({ world: addRun(r.world, ciRec(r.world.github, 'pull_request', spec.branch, spec.number)), command: r.command });
+}
+
+// gh pr merge with main protected: refused until the pull request's check passes; then main moves.
+export function cdPrMerge(world, n) {
+  const command = `gh pr merge ${n} --merge`;
+  const gate = canMerge(prRun(world, n), world.protected);
+  if (!gate.ok) return Object.freeze({ world, command, error: gate.reason });
+  const r = prMerge(world, n);
+  if (r.error) return r;
+  return Object.freeze({ world: mainMoved(r.world), command });
+}
+
+// git tag -a <name> -m <message>: the page keeps a tag as a name for a commit (here HEAD); git also
+// stores an annotated tag's message, tagger and date.
+export const tagCommand = (name, message) => `git tag -a ${name} -m "${message}"`;
+export function tagAnnotated(world, name, message) {
+  const r = onRepo(world, 'mine', tag, name);
+  const command = tagCommand(name, message);
+  return r.error ? Object.freeze({ world, command, error: r.error }) : Object.freeze({ world: r.world, command });
+}
+
+// git push origin <tag>: sends one tag (git push sends no tags by default). ci.yml's `on: push` has no
+// filter, so it runs for the tag push; deploy.yml's push filter names only main, so it does not.
+export function tagPush(world, name) {
+  const command = `git push origin ${name}`;
+  const mine = world.mine, gh = world.github;
+  if (!Object.hasOwn(mine.tags, name)) return Object.freeze({ world, command, error: `src refspec ${name} does not match any` });
+  const id = mine.tags[name];
+  if (gh.tags[name] === id) return Object.freeze({ world, command, same: true });
+  if (Object.hasOwn(gh.tags, name)) return Object.freeze({ world, command, error: `rejected: tag ${name} already exists on GitHub` });
+  const github = freezeDeep({ ...gh, tags: { ...gh.tags, [name]: id } });
+  const result = runWorkflow(github, 'push', name);
+  const tree = github.commits[id].tree;
+  const run = freezeDeep({ workflow: 'CI', event: 'push', branch: null, tag: name, sha: id, pr: null, status: result.status,
+    jobs: result.jobs, checks: runTests(tree['model.py'], tree['test_model.py']).checks });
+  const w = freezeDeep({ ...world, github, mine: withGitHub(mine, github) });
+  return Object.freeze({ world: addRun(w, run), command });
+}
+
+// git show <rev>:<path>: the file as it was in that commit. Changes nothing.
+export function showAt(s, ref, path) {
+  const command = `git show ${ref}:${path}`;
+  const id = resolveRef(s, ref);
+  if (!id) return Object.freeze({ command, error: `invalid object name '${ref}'` });
+  const text = s.commits[id].tree[path];
+  if (text === undefined) return Object.freeze({ command, error: `path '${path}' does not exist in '${ref}'` });
+  return Object.freeze({ command, id, text });
+}
+
+// python3 build_page.py in your folder: writes site/index.html (deployPage's HTML, which equals what
+// build_page.py writes). .gitignore lists site/, so git status stays clean.
+export function buildLocal(world) {
+  const command = 'python3 build_page.py';
+  const s = world.mine;
+  if (s.files[BUILD_PATH] === undefined) return Object.freeze({ world, command, error: `can't open file '${BUILD_PATH}': No such file or directory` });
+  const r = onRepo(world, 'mine', edit, SITE_PATH, deployPage(s.files['model.py']).html);
+  return Object.freeze({ world: r.world, command });
+}
+
+let t7Cache = null;
+function t7Build() {
+  if (t7Cache) return t7Cache;
+  const w0 = freezeDeep({ ...t6Final(), pages: null });
+  // Before step 1: the branch, its commit, the push and pull request #4.
+  let s0 = mustW(onRepo(w0, 'mine', switchTo, T7_BRANCH, { create: true }));
+  s0 = mustW(onRepo(s0, 'mine', edit, BUILD_PATH, KIT[BUILD_PATH]));
+  s0 = mustW(onRepo(s0, 'mine', edit, DEPLOY_PATH, DEPLOY_YML));
+  s0 = mustW(onRepo(s0, 'mine', add, [BUILD_PATH, DEPLOY_PATH]));
+  s0 = mustW(onRepo(s0, 'mine', commit, T7.deploy));
+  s0 = mustW(cdPush(s0));
+  s0 = mustW(cdPrOpen(s0, T7.pr4));
+  // Step 1: the merge; ci.yml and deploy.yml run on main; the page is published.
+  const a0 = mustW(cdPrMerge(s0, 4));
+  // Step 2 starts back on main, pulled; python3 build_page.py writes site/index.html.
+  let s1 = mustW(onRepo(a0, 'mine', switchTo, 'main'));
+  s1 = mustW(onRepo(s1, 'mine', pull));
+  const a1 = mustW(buildLocal(s1));
+  // Step 3: tag the release and push the tag.
+  const tagged = mustW(tagAnnotated(a1, T7_TAG, T7.tagMessage));
+  const a2 = mustW(tagPush(tagged, T7_TAG));
+  // Step 4 starts with pull request #5 open (its check passed) and your copy back on main.
+  let s3 = mustW(onRepo(a2, 'mine', switchTo, T7_WORSE_BRANCH, { create: true }));
+  s3 = mustW(onRepo(s3, 'mine', edit, 'model.py', MODEL_WORSE));
+  s3 = mustW(onRepo(s3, 'mine', add, 'model.py'));
+  s3 = mustW(onRepo(s3, 'mine', commit, T7.worse));
+  s3 = mustW(cdPush(s3));
+  s3 = mustW(cdPrOpen(s3, T7.pr5));
+  s3 = mustW(onRepo(s3, 'mine', switchTo, 'main'));
+  // Step 4: merge #5 (a worse page goes out), then roll back through pull request #6.
+  const bad = mustW(cdPrMerge(s3, 5));
+  const badId = bad.github.branches.main;
+  let a3 = mustW(onRepo(bad, 'mine', pull));
+  a3 = mustW(onRepo(a3, 'mine', switchTo, T7_UNDO_BRANCH, { create: true }));
+  a3 = mustW(onRepo(a3, 'mine', revert, badId, { mainline: 1 }));
+  a3 = mustW(cdPush(a3));
+  a3 = mustW(cdPrOpen(a3, T7.pr6));
+  a3 = mustW(cdPrMerge(a3, 6));
+  // Step 5 (and 6) start back on main, pulled, with the three merged branches deleted in your copy.
+  let s4 = mustW(onRepo(a3, 'mine', switchTo, 'main'));
+  s4 = mustW(onRepo(s4, 'mine', pull));
+  for (const b of T7_DONE_BRANCHES) s4 = mustW(onRepo(s4, 'mine', deleteBranch, b));
+  t7Cache = Object.freeze({
+    steps: Object.freeze([s0, s1, a1, s3, s4, s4]),
+    afterStep: Object.freeze([a0, a1, a2, a3, s4, s4]),
+    bad,
+    badId,
+    runsBefore: w0.runs.length,
+    final: s4,
+  });
+  return t7Cache;
+}
+
+// The world each T7 step starts from (i = 0…5): {mine, team, agent, github, prs, runs, protected, pages}.
+export const t7StepState = (i) => t7Build().steps[i];
+// The world after the story's actions in step i (i = 0…5).
+export const t7AfterStep = (i) => t7Build().afterStep[i];
+// Step 4 right after pull request #5 is merged (the worse page published), and that merge's id.
+export const t7Bad = () => t7Build().bad;
+export const t7BadId = () => t7Build().badId;
+// How many runs the world holds from earlier lessons (the page lists only T7's).
+export const t7RunsBefore = () => t7Build().runsBefore;
+// Where the Toolkit ends: main protected and published from the rollback's merge, tag v1.0 on GitHub.
+export const t7Final = () => t7Build().final;
