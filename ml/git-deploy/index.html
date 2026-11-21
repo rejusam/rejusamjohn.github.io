@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deploy and release · ML Explorer</title>
+    <meta name="description" content="Publish the exam-mark project's results page with GitHub Pages on every merge to main, tag a release, roll back a worse release by reverting it, keep secrets out of files, and take the whole project home. Every id and score is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/git-deploy/">
+    <meta property="og:title" content="Deploy and release · ML Explorer">
+    <meta property="og:description" content="Publish the exam-mark project's results page with GitHub Pages on every merge to main, tag a release, roll back a worse release by reverting it, keep secrets out of files, and take the whole project home. Every id and score is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/git-deploy/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="git-deploy">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Toolkit · Git</p>
+        <h1>Deploy and release</h1>
+        <p class="promise">Publish the exam-mark project's results page on every merge to main, name a release, roll back a worse one, and take the whole project home.</p>
+        <p class="meta">About 12 minutes · Every id and score is computed in your browser</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The project is the one from <a href="/ml/git-ci/">Automatic checks with GitHub Actions</a>: main is at <code><span data-value="start-id">e659f7c</span></code> on GitHub and in your copy, and it is protected, so a pull request can merge only when its check test passes.</p>
+        <p>To deploy is to put a new version where people use it. Here that is a small results page with the model's score. GitHub Pages is GitHub's service that serves a website from a repository. The score is the mean miss: the average distance, in marks, between the fitted line and the students.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>how a second workflow publishes the page on every merge to main</li>
+            <li>how a tag names a release</li>
+            <li>how to roll back a release that passes its tests but is worse</li>
+            <li>where secrets go, and how to rebuild the project on your own account</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 150"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>Deploy on every merge</h2>
+            <p class="lede">Continuous deployment: every change to main is published by itself.</p>
+            <div class="happening">
+                <p>Pull request #4 (branch add-deploy, commit <code><span data-value="deploy-id">bae83c3</span></code>) adds <code>build_page.py</code> and a second workflow, <code>deploy.yml</code>.</p>
+                <p>Look at the labels on <code>deploy.yml</code>: on a push to main it runs three jobs, test, build, deploy, each waiting (<code>needs</code>) for the one before to pass.</p>
+                <p>Its check passed, so press "gh pr merge 4 --merge": merge commit <code><span data-value="merge4-id">f464e50</span></code> is a push to main, so both workflows run and deploy publishes the page.</p>
+                <p>Note: as before, this page runs a small model of git's ideas and of GitHub, not the real thing.</p>
+            </div>
+            <details class="maths">
+                <summary>The file, line by line</summary>
+                <p><code>branches: - main</code> limits the push trigger to main, so pushes to other branches do not deploy. Each job runs on its own fresh machine, so build checks out the code again. In build, <code>actions/configure-pages</code> sets up Pages and <code>actions/upload-pages-artifact</code> packs the folder <code>site</code>. In deploy, <code>actions/deploy-pages</code> publishes it. GitHub's Pages documentation asks for <code>pages: write</code> and <code>id-token: write</code> on that job. <code>environment: github-pages</code> is where GitHub records each deployment and the site's address.</p>
+                <p>Before this step, in the repository's settings, Pages had "Source" (under "Build and deployment") set to "GitHub Actions". This is the same <code>deploy.yml</code> as in the take-home kit.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>The published page</h2>
+            <p class="lede">Your copy is back on main, pulled up to <code><span data-value="merge4-id">f464e50</span></code>.</p>
+            <div class="happening">
+                <p>Look at the published page: mean miss <span data-value="miss-good">5.65</span> marks, and the fitted line, mark = <span data-value="a-good">34.17</span> + <span data-value="b-good">5.52</span> × hours. The box is a stand-in drawn by this page. GitHub Pages would serve the page at <code>your-user-name.github.io/exam-marks</code>.</p>
+                <p>Press "python3 build_page.py". It writes the same page to <code>site/index.html</code> in your folder, so you can look at it before a merge.</p>
+                <p>git status shows nothing new, as <code>.gitignore</code> lists <code>site/</code>. The built page is never committed. The workflow builds it fresh from the committed code each time.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>Tag a release</h2>
+            <p class="lede">A release is a version you give a name, so people can refer to it later.</p>
+            <div class="happening">
+                <p>A tag is a fixed name for one commit. Unlike a branch, it does not move when you commit.</p>
+                <p>Press "git tag -a v1.0 -m …": v1.0 now names <code><span data-value="tag-id">f464e50</span></code>, the commit that is live. Look for the tag on the "Your copy" graph. <code>-a</code> makes an annotated tag, which also keeps a message, the way git's manual suggests for releases.</p>
+                <p>Press "git push origin v1.0". git push sends no tags unless you ask, here by name.</p>
+                <p>The tag push runs <code>ci.yml</code>, which runs on every push. <code>deploy.yml</code> runs only for pushes to main, so the page stays as it is.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>A worse release, rolled back</h2>
+            <p class="lede">Pull request #5 sets <code>STEPS = <span data-value="steps-worse">250</span></code>, so training stops early. Its check passed: mean miss <span data-value="miss-worse">6.93</span>, below <span data-value="threshold">7.5</span>.</p>
+            <div class="happening">
+                <p>Press "gh pr merge 5 --merge". The tests pass, so nothing stops the deploy: the page now says <span data-value="miss-worse">6.93</span>, worse than <span data-value="miss-good">5.65</span>.</p>
+                <p>To roll back, revert that merge, <code><span data-value="bad-id">0f28634</span></code>. Main is protected, so this goes through a pull request too. Press the other buttons in order: pull, make a branch, revert (commit <code><span data-value="revert-id">414ed69</span></code>), push, open #6, merge #6.</p>
+                <p>The deploy for <code><span data-value="merge6-id">82ef59f</span></code> publishes <span data-value="miss-good">5.65</span> again.</p>
+                <p>Note: <code>-m 1</code> means: undo what the merge brought in, keeping main's side (parent 1).</p>
+            </div>
+            <details class="maths">
+                <summary>Reverting on GitHub</summary>
+                <p>On GitHub a check takes seconds to minutes; <code>gh pr checks 6 --watch</code> waits until it finishes. Here it is computed at once.</p>
+                <p>A merged pull request on GitHub also has a "Revert" button, which opens a pull request like #6 for you.</p>
+                <p>git's manual warns that a reverted merge stays merged in the history: merging the same branch again later brings in only commits added to it after that merge.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Secrets stay out of files</h2>
+            <p class="lede">The rollback undid the change, but it did not erase it. Your copy is on main, pulled up to <code><span data-value="merge6-id">82ef59f</span></code>.</p>
+            <div class="happening">
+                <p>Press "git show main:model.py": <code>STEPS = <span data-value="steps-good">2000</span></code>. Press "git show <span data-value="bad-id">0f28634</span>:model.py": <code>STEPS = <span data-value="steps-worse">250</span></code>. Every committed version stays readable in the history, even after a revert.</p>
+                <p>So passwords and tokens never go in files. A workflow that needs one reads it from the repository's secrets, set in the repository's settings on GitHub, as <code>${{ secrets.NAME }}</code>.</p>
+                <p>This project needs none: publishing to Pages works with the permissions in <code>deploy.yml</code>.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-6">
+            <h2>Take it home</h2>
+            <p class="lede">The kit: <span data-value="kit-files">7</span> files and a <span data-value="walk-steps">14</span>-step walkthrough to rebuild the project on your GitHub account.</p>
+            <div class="happening">
+                <p>Pick a file and press "Copy". If the clipboard is out of reach, it selects the file: then press Ctrl+C, or ⌘C on a Mac.</p>
+                <p>The walkthrough goes from <code>git init</code> to a rollback; each pull request waits for its check (<code>gh pr checks --watch</code>) before merging.</p>
+                <p>On a free personal account, GitHub Pages and protected branches need a public repository (private ones need a paid plan), so the walkthrough makes it public.</p>
+                <p>Note: the kit is the project's files, to rebuild it yourself, not a copy of this page's history.</p>
+                <p>That ends the Toolkit. Level 7 (In practice) comes next.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="workflow">
+            <fieldset>
+                <legend>What publishes the new page after a pull request merges into main?</legend>
+                <label><input type="radio" name="q1" value="workflow"> deploy.yml, which runs on every push to main</label>
+                <label><input type="radio" name="q1" value="tag"> Tagging the merge commit</label>
+                <label><input type="radio" name="q1" value="ci"> ci.yml, once its tests pass on the pull request</label>
+            </fieldset>
+            <p class="why" data-for="workflow">Right. A merge is a push to main, so deploy.yml runs test, build and deploy, as in step 1.</p>
+            <p class="why" data-for="tag">A tag only names a commit. In step 3 the tag push ran ci.yml, and the page stayed as it was.</p>
+            <p class="why" data-for="ci">ci.yml only runs the tests. Publishing is deploy.yml's job, and it runs only for pushes to main.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="revert">
+            <fieldset>
+                <legend>A merged release passes its tests but makes the page worse. How did the lesson roll it back?</legend>
+                <label><input type="radio" name="q2" value="revert"> Revert the merge on a branch and merge that through a pull request</label>
+                <label><input type="radio" name="q2" value="push"> Push the old main straight to GitHub</label>
+                <label><input type="radio" name="q2" value="tag"> Move the tag v1.0</label>
+            </fieldset>
+            <p class="why" data-for="revert">Right. The revert is a new commit; once its pull request merges, the deploy publishes the earlier page.</p>
+            <p class="why" data-for="push">Main is protected, so changes reach it through pull requests; and going back to an old main would drop commits others may have.</p>
+            <p class="why" data-for="tag">A tag only names a commit; the page comes from main, so it does not change.</p>
+        </form>
+
+        <form class="q" id="q3" data-answer="secrets">
+            <fieldset>
+                <legend>A workflow needs a password. Where does it go?</legend>
+                <label><input type="radio" name="q3" value="secrets"> In the repository's secrets on GitHub, read by the workflow</label>
+                <label><input type="radio" name="q3" value="file"> In model.py, deleted again after the run</label>
+                <label><input type="radio" name="q3" value="ignored"> In a file listed in .gitignore</label>
+            </fieldset>
+            <p class="why" data-for="secrets">Right. The workflow reads it as secrets.NAME, and it never goes in a file.</p>
+            <p class="why" data-for="file">Once committed, it stays readable in the history, as git show did for STEPS in step 5.</p>
+            <p class="why" data-for="ignored">An ignored file is never committed, so it never reaches GitHub, and the workflow's fresh machine would not have it.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>A deploy workflow that runs on pushes to main publishes the page after every merge: test, then build, then deploy.</li>
+            <li>A tag is a fixed name for one commit; an annotated tag names a release.</li>
+            <li>A worse release is rolled back by reverting its merge through a pull request, which deploys the earlier page again.</li>
+            <li>Secrets live in the repository's settings, never in files: every committed version stays in the history.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"Passing tests means a good release." The release with <span data-value="steps-worse">250</span> steps passed, with a mean miss of <span data-value="miss-worse">6.93</span> against <span data-value="miss-good">5.65</span>.</li>
+            <li>"A revert erases the bad change." It adds a commit that undoes it; the bad version is still in the history.</li>
+            <li>"A tag moves along with new commits." That is what a branch does; a tag stays on its commit.</li>
+        </ul>
+
+        <details class="maths">
+            <summary>Commands in this lesson</summary>
+            <ul>
+                <li><code>git switch -c add-deploy</code>, <code>git add build_page.py .github/workflows/deploy.yml</code>, <code>git commit -m "Publish the results page with GitHub Pages"</code>, <code>git push -u origin add-deploy</code> and <code>gh pr create --base main --head add-deploy --title "…" --body "…"</code>: make pull request #4 (done before step 1).</li>
+                <li>"Source: GitHub Actions": the Pages setting in the repository's settings on GitHub, not a git command (done before step 1).</li>
+                <li><code>gh pr merge 4 --merge</code>, <code>gh pr merge 5 --merge</code> and <code>gh pr merge 6 --merge</code>: merge a pull request on GitHub with a merge commit, if the required check allows.</li>
+                <li><code>git switch main</code> and <code>git pull</code>: back to main, then fetch GitHub's main and merge it into yours (done before steps 2 and 5; <code>git pull</code> is also a button in step 4).</li>
+                <li><code>python3 build_page.py</code>: writes <code>site/index.html</code> in your folder.</li>
+                <li><code>git tag -a v1.0 -m "First release"</code>: an annotated tag on the current commit.</li>
+                <li><code>git push origin v1.0</code>: sends that one tag to GitHub.</li>
+                <li><code>git switch -c fewer-steps</code>, <code>git add model.py</code>, <code>git commit -m "Train for 250 steps so runs finish sooner"</code>, <code>git push -u origin fewer-steps</code> and <code>gh pr create --base main --head fewer-steps --title "…" --body "…"</code>: make pull request #5 (done before step 4).</li>
+                <li><code>git switch -c undo-fewer-steps</code>: a new branch for the rollback.</li>
+                <li><code>git revert --no-edit -m 1 <span data-value="bad-id">0f28634</span></code>: a new commit that undoes what the merge of pull request #5 brought in, keeping main's side (parent 1); <code>--no-edit</code> keeps git's message without opening an editor.</li>
+                <li><code>git push -u origin undo-fewer-steps</code>: sends the branch to GitHub.</li>
+                <li><code>gh pr create --base main --head undo-fewer-steps --title "…" --body "…"</code>: opens pull request #6.</li>
+                <li><code>gh pr checks 6 --watch</code>: waits for the pull request's checks to finish (on GitHub they take time; here they are instant).</li>
+                <li><code>git branch -d add-deploy</code>, <code>git branch -d fewer-steps</code> and <code>git branch -d undo-fewer-steps</code>: delete the merged branches in your copy (done before step 5).</li>
+                <li><code>git show main:model.py</code> and <code>git show <span data-value="bad-id">0f28634</span>:model.py</code>: print <code>model.py</code> as it is in that commit.</li>
+            </ul>
+        </details>
+
+        <p>This is the last lesson of the Toolkit. Level 7 (In practice) is coming next.</p>
+        <a class="next-lesson" href="/ml/">Back to the path →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Chacon &amp; Straub, <cite>Pro Git</cite> (2nd ed.), section 2.6, "Tagging".</li>
+            <li>The git reference manual: <code>git tag</code>, <code>git revert</code> (on <code>-m</code>) and <code>git show</code>.</li>
+            <li>GitHub Docs: "Using custom workflows with GitHub Pages" and "Configuring a publishing source for your GitHub Pages site".</li>
+            <li>GitHub Docs: "Using secrets in GitHub Actions" and "Reverting a pull request".</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The project and its students are the same as in <a href="/ml/git-save-points/">Save points: commits</a>. The history is scripted: the commits, the pull requests and their text are fixed choices, and each step starts from the same state however you arrive. Each run and each published page is computed here from the commit's own files. The ids come from this page's own hash, not from real git.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

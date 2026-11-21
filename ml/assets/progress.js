@@ -2,13 +2,13 @@
 // Every read and write is wrapped: the pages must work when storage is
 // missing, full, blocked or holding something unexpected.
 
-import { PATH } from './path.js';
+import { PATH, TOOLKIT } from './path.js';
 
 const KEY = 'rsj-ml:v1';
 
 // Only lessons on the current path count towards progress, so a renamed or
 // retired lesson left in storage never inflates the total.
-const LIVE = new Set(PATH.flatMap((level) => level.lessons.map((l) => l.slug)));
+const LIVE = new Set([...PATH.flatMap((level) => level.lessons), ...TOOLKIT.lessons].map((l) => l.slug));
 
 const blank = () => ({ v: 1, lessons: {} });
 

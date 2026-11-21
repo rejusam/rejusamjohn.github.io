@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merge conflicts · ML Explorer</title>
+    <meta name="description" content="See git merge changes to different lines by itself, then settle a conflict where two branches change the same line of the exam-mark project: the markers, the choice, git add and the merge commit. Every id and score is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/git-conflicts/">
+    <meta property="og:title" content="Merge conflicts · ML Explorer">
+    <meta property="og:description" content="See git merge changes to different lines by itself, then settle a conflict where two branches change the same line of the exam-mark project: the markers, the choice, git add and the merge commit. Every id and score is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/git-conflicts/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="git-conflicts">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Toolkit · Git</p>
+        <h1>Merge conflicts</h1>
+        <p class="promise">See why Git merges most changes by itself, and what to do when two branches change the same line of the exam-mark project.</p>
+        <p class="meta">About 10 minutes · Every id and score is computed in your browser</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The project is the one from <a href="/ml/git-branches/">Branches: try ideas safely</a>: the exam-mark model from <a href="/ml/what-is-a-model/">What is a model?</a>, with its history on main. In this lesson two branches are merged into main. The first merges by itself; the second changes the same line as main, and you settle it.</p>
+        <p>The score is the mean miss: the average distance, in marks, between the fitted line and the students. The tests pass when it is below <span data-value="threshold">7.5</span>.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>how git combines changes to different lines by itself</li>
+            <li>what a merge conflict is, and how git marks it in the file</li>
+            <li>how to settle it: edit, git add, then commit the merge</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 150"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>Different lines merge by themselves</h2>
+            <p class="lede">The project from the last lesson has two branches again.</p>
+            <div class="happening">
+                <p>Look at the box. On the branch note-steps, commit <code><span data-value="side-id">28438ac</span></code> adds a comment (a note after #, which Python skips) to the <code>STEPS</code> line of <code>model.py</code>. Meanwhile main got commit <code><span data-value="readme-id">20d9fa0</span></code>, a new line in <code>README.md</code>.</p>
+                <p>Press "git merge note-steps". Git compares each side with the commit where they split, <code><span data-value="start-id">af65b8e</span></code>. Each change is in a place the other side left alone, so git keeps both and makes the merge commit <code><span data-value="merge1-id">ca389a1</span></code> without asking.</p>
+                <p>Note: as before, this page runs a small model of git's ideas, not git itself.</p>
+            </div>
+            <details class="maths">
+                <summary>The three-way merge rule</summary>
+                <p>Git looks at three versions of each stretch of lines: the base (the last commit both sides share), ours (the branch you are on, HEAD) and theirs (the branch you merge in).</p>
+                <ul>
+                    <li>Only one side changed the stretch: git takes that side.</li>
+                    <li>Both made the same change: git takes it once.</li>
+                    <li>Both changed it, differently: a conflict, and git asks you.</li>
+                </ul>
+                <p>Here the two changes are in different files. Changes in one file merge the same way when unchanged lines sit between them. In this page's model, changes on neighbouring lines count as one stretch, so they clash.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>The same line on both sides</h2>
+            <p class="lede">Next, two sides change the same line.</p>
+            <div class="happening">
+                <p>The branch note-steps is merged: its label is gone, its commit stays on the graph's lower line. In the box (− a line taken out, + a line put in), try-faster-rate sets <code>LEARNING_RATE = <span data-value="lr-fast">0.02</span></code> (<code><span data-value="fast-id">6925205</span></code>). main comments that line, keeping <span data-value="lr-good">0.01</span> (<code><span data-value="rate-id">268750d</span></code>); for git, that still changes it.</p>
+                <p>Press "git merge try-faster-rate". Git stops with no merge commit and writes both versions into <code>model.py</code>. <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> starts main's version (HEAD: the branch you are on). <code>=======</code> divides them. <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; try-faster-rate</code> ends the branch's version.</p>
+                <p>Note: the markers are not Python, so the file cannot run until they are gone.</p>
+            </div>
+            <details class="maths">
+                <summary>Other ways git can show a conflict</summary>
+                <p>With the setting <code>merge.conflictStyle</code> set to <code>diff3</code>, git also shows the base version, after a <code>|||||||</code> marker. Seeing the original often makes the right choice clearer.</p>
+                <p>Some examples, such as the one in Pro Git, show the file name after each label too (<code>HEAD:index.html</code>).</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>Choose what to keep</h2>
+            <p class="lede">To settle a conflict, edit the file to hold only the lines you mean to keep. The "Keep" menu edits <code>model.py</code> for you.</p>
+            <div class="happening">
+                <p>Pick one and look at the score under the file. main's line keeps <span data-value="lr-good">0.01</span>: mean miss <span data-value="miss-ours">5.65</span>. The branch's line gives <span data-value="lr-fast">0.02</span>: <span data-value="miss-theirs">5.66</span>. The faster rate does not help, so the story keeps main's line.</p>
+                <p>"Both lines" keeps the two. Python runs them in order, so the later one wins: <span data-value="lr-fast">0.02</span>, mean miss <span data-value="miss-both">5.66</span>, and the first line does nothing. Edit until the file says one thing.</p>
+                <p>Press "git commit --no-edit" before git add and git refuses: the conflict is still open. Press "git add model.py": staging the file tells git the conflict is resolved.</p>
+            </div>
+            <details class="maths">
+                <summary>Editing by hand</summary>
+                <p>Here the menu edits the file for you. In your editor you delete the marker lines and the lines you do not need yourself, or write one new line that mixes both sides. Check that no marker is left before you run <code>git add</code>: real git would stage the markers too. The page keeps "git add model.py" off until you pick.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Finish the merge</h2>
+            <p class="lede"><code>model.py</code> now holds main's line and is staged. One commit finishes the merge.</p>
+            <div class="happening">
+                <p>Press "git commit --no-edit". Look at the box: merge commit <code><span data-value="merge2-id">1339b1d</span></code> has two parents, <code><span data-value="rate-id">268750d</span></code> (main's last commit) and <code><span data-value="fast-id">6925205</span></code> (the branch's).</p>
+                <p>Look at the graph: the two lines join there. The folder line shows <code>LEARNING_RATE = <span data-value="lr-good">0.01</span></code>, mean miss <span data-value="miss-ours">5.65</span>, so the tests pass.</p>
+                <p>Note: to give up on a merge instead, <code>git merge --abort</code> tries to put everything back as it was before the merge.</p>
+            </div>
+            <details class="maths">
+                <summary>The merge message</summary>
+                <p><code>--no-edit</code> keeps the suggested message; the page uses <code><span data-value="merge-msg">Merge branch 'try-faster-rate'</span></code>. Real git suggests <code>Merge branch 'try-faster-rate' into main</code> and, without <code>--no-edit</code>, opens your editor so you can say how you settled the conflict.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Fewer, smaller conflicts</h2>
+            <p class="lede">Last, delete the merged branch, then a few habits for next time.</p>
+            <div class="happening">
+                <p>Press "git branch -d try-faster-rate". The label goes; its commit, <code><span data-value="fast-id">6925205</span></code>, stays, because main reaches it through the merge commit.</p>
+                <p>Conflicts are normal when people share files. Some habits tend to make them rarer and smaller: bring others' work into your branch often, keep branches small and short-lived, commit one change at a time, and say who is working on which file.</p>
+                <p>Note: no habit stops conflicts for good. When one comes, read both sides before you choose.</p>
+                <p>The next lesson, GitHub and pull requests, shows pull: it fetches others' commits and merges them into yours.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="combine">
+            <fieldset>
+                <legend>A branch changes the STEPS line of model.py; main changes README.md. What does git merge do?</legend>
+                <label><input type="radio" name="q1" value="combine"> Keeps both changes by itself and makes a merge commit</label>
+                <label><input type="radio" name="q1" value="conflict"> Stops with a conflict, because both sides changed the project</label>
+                <label><input type="radio" name="q1" value="branch"> Keeps the branch's version of every file</label>
+            </fieldset>
+            <p class="why" data-for="combine">Right. Each change is in a place the other side left alone, so git takes both, as with note-steps.</p>
+            <p class="why" data-for="conflict">A conflict needs both sides to change the same lines, or lines right next to each other. Here each side changed a different file.</p>
+            <p class="why" data-for="branch">Git takes each change from the side that made it: the STEPS line from the branch and the README line from main.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="top">
+            <fieldset>
+                <legend>You are on main and merge try-faster-rate. Where in the conflict block is main's version?</legend>
+                <label><input type="radio" name="q2" value="top"> Between <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> and <code>=======</code></label>
+                <label><input type="radio" name="q2" value="bottom"> Between <code>=======</code> and <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; try-faster-rate</code></label>
+                <label><input type="radio" name="q2" value="after"> After the <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> line</label>
+            </fieldset>
+            <p class="why" data-for="top">Right. HEAD is the branch you are on, so its version comes first.</p>
+            <p class="why" data-for="bottom">That part is the branch you merged in; its name follows the &gt;&gt;&gt;&gt;&gt;&gt;&gt; marker.</p>
+            <p class="why" data-for="after">The block ends at the &gt;&gt;&gt;&gt;&gt;&gt;&gt; line; what follows is outside the conflict.</p>
+        </form>
+
+        <form class="q" id="q3" data-answer="later">
+            <fieldset>
+                <legend>You keep both lines, LEARNING_RATE = <span data-value="lr-good">0.01</span> and then LEARNING_RATE = <span data-value="lr-fast">0.02</span>, and delete the markers. Which rate does the model train with?</legend>
+                <label><input type="radio" name="q3" value="later"> <span data-value="lr-fast">0.02</span>, the later line</label>
+                <label><input type="radio" name="q3" value="first"> <span data-value="lr-good">0.01</span>, the first line</label>
+                <label><input type="radio" name="q3" value="error"> None: Python stops because the name is set twice</label>
+            </fieldset>
+            <p class="why" data-for="later">Right. Python runs the lines in order, so the second one replaces the first.</p>
+            <p class="why" data-for="first">Python runs both lines in order; the second one replaces the first, so the first does nothing.</p>
+            <p class="why" data-for="error">Setting a name twice is allowed in Python: the later line wins, which is why keeping both hides a choice.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>Git merges changes to different parts of the project by itself, using the commit where the two sides split.</li>
+            <li>When both sides change the same line, git stops and marks both versions in the file, HEAD's first.</li>
+            <li>You settle it by editing the file, git add marks it resolved, and git commit makes the merge commit, with two parents.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"A conflict means something is broken." Both sides changed the same lines, or lines right next to each other, and git leaves the choice to you.</li>
+            <li>"Keeping both sides is the safe choice." With both LEARNING_RATE lines, Python uses the later one; the file must say one thing.</li>
+            <li>"git add fixes the conflict." You fix it by editing; git add only marks it resolved, and git commit finishes the merge.</li>
+        </ul>
+
+        <details class="maths">
+            <summary>Commands in this lesson</summary>
+            <ul>
+                <li><code>git merge note-steps</code>: brings that branch's commits into main; no conflict here, so git makes the merge commit itself.</li>
+                <li><code>git merge try-faster-rate</code>: the same, but both sides changed one line, so git stops and marks the conflict.</li>
+                <li><code>git status</code>: lists files with a conflict as unmerged, "both modified".</li>
+                <li><code>git add model.py</code>: stages the edited file, which marks its conflict resolved.</li>
+                <li><code>git commit --no-edit</code>: makes the merge commit with the suggested message; plain <code>git commit</code> opens your editor first.</li>
+                <li><code>git merge --abort</code>: not used here; gives up on the merge and tries to put things back as they were before the merge.</li>
+                <li><code>git branch -d try-faster-rate</code>: deletes the label once its commits are merged.</li>
+            </ul>
+        </details>
+
+        <a class="next-lesson" href="/ml/git-remotes/">Next lesson: GitHub and pull requests →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Chacon &amp; Straub, <cite>Pro Git</cite> (2nd ed., Apress, 2014; free at git-scm.com/book), section 3.2, "Basic Branching and Merging", including "Basic Merge Conflicts": the three-way merge, the markers, and git add then git commit.</li>
+            <li>The Git reference manual at git-scm.com/docs: the git-merge page, sections "How conflicts are presented" and "How to resolve conflicts".</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The project and its students are the same as in <a href="/ml/git-save-points/">Save points: commits</a>. The history is scripted: the two branches, their commits, the comments and the messages are fixed choices, and each step starts from the same state however you arrive. The ids come from this page's own hash, not from real git.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

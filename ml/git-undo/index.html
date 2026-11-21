@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>See changes and undo them · ML Explorer</title>
+    <meta name="description" content="Read a diff, stage only what belongs together, throw away an unsaved edit, look back at an old commit and undo a bad one with git revert, on the exam-mark project. Every id, diff and score is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/git-undo/">
+    <meta property="og:title" content="See changes and undo them · ML Explorer">
+    <meta property="og:description" content="Read a diff, stage only what belongs together, throw away an unsaved edit, look back at an old commit and undo a bad one with git revert, on the exam-mark project. Every id, diff and score is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/git-undo/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="git-undo">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Toolkit · Git</p>
+        <h1>See changes and undo them</h1>
+        <p class="promise">See exactly what changed in the exam-mark project, choose what goes into each commit, and undo mistakes with Git, whether they are unsaved edits or commits.</p>
+        <p class="meta">About 10 minutes · Every id, diff and score is computed in your browser</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The project is the one from <a href="/ml/git-save-points/">Save points: commits</a>: the exam-mark model from <a href="/ml/what-is-a-model/">What is a model?</a>, now with <span data-value="n-start">4</span> commits. In this lesson one edit is worth keeping, one is not, and one commit makes the model worse. Each needs a different undo.</p>
+        <p>The score in this lesson is the mean miss: the average distance, in marks, between the fitted line and the students. The tests pass when it is below <span data-value="threshold">7.5</span>.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>how to read a diff: lines removed (−) and lines added (+)</li>
+            <li>how staging lets one commit hold one idea, and how to throw away an unsaved edit</li>
+            <li>how to look back at an old commit, and why git revert undoes a commit by adding a new one</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 150"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>Read a diff: − and +</h2>
+            <p class="lede">The project from the last lesson has two edits that are not saved yet.</p>
+            <div class="happening">
+                <p>Look at the diff, the output of "git diff": each edited file compared with its staged copy.</p>
+                <p>A line starting with − was removed; a line starting with + was added. A changed line shows as both: <code>− LEARNING_RATE = <span data-value="lr-good">0.01</span></code>, then <code>+ LEARNING_RATE = <span data-value="lr-fast">0.02</span></code>. <code>README.md</code> has only + lines: a blank line and a new sentence.</p>
+                <p>Lines with no sign did not change; they show where the change sits. The signs carry the meaning, the colours only back them up.</p>
+                <p>Note: as before, this page runs a small model of git's ideas, not git itself.</p>
+            </div>
+            <details class="maths">
+                <summary>How a diff finds the changed lines</summary>
+                <p>A diff keeps the longest list of lines that both versions share in the same order, called the longest common subsequence, and marks every other old line − and every other new line +. Here the old <code>model.py</code> has <span data-value="model-lines">41</span> lines and <span data-value="model-shared">40</span> of them are shared, so the diff is one − line and one + line. This page finds that list with the classic table method, which compares every line of one version with every line of the other. Real git uses a faster method by default, Myers' algorithm, which aims for the fewest − and + lines too. Like git, the page shows only <span data-value="context">3</span> unchanged lines either side of a change.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>Stage only what belongs together</h2>
+            <p class="lede">Now commit the two edits. They are separate ideas, so they belong in separate commits.</p>
+            <div class="happening">
+                <p>Press "git add README.md". <code>README.md</code> moves to the middle column, staged; <code>model.py</code> stays changed in the working folder.</p>
+                <p>The diffs split the same way: "git diff --staged" shows what the next commit will hold, and "git diff" only what is not staged.</p>
+                <p>Then commit. Staged like this, the commit, <code><span data-value="readme-id">dbdb28a</span></code>, holds the README sentence only. The learning-rate edit is still waiting. Commit before staging, and git refuses: nothing is staged.</p>
+            </div>
+            <details class="maths">
+                <summary>Unstaging a file</summary>
+                <p>Staged a file by mistake? <code>git restore --staged README.md</code> takes it out of the staging area and leaves your edit in the folder. Here "Start this step again" puts the step back as it began: both edits in the folder, nothing staged.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>Throw away an unsaved edit</h2>
+            <p class="lede">Next, the learning-rate edit: you tried it, and it is not worth keeping.</p>
+            <div class="happening">
+                <p>Look at the diff: <code>model.py</code> in the folder still says <code>LEARNING_RATE = <span data-value="lr-fast">0.02</span></code>. With it the mean miss is <span data-value="miss-fast">5.66</span> marks, against <span data-value="miss-good">5.65</span> with <span data-value="lr-good">0.01</span>, so the edit buys nothing.</p>
+                <p>Press "git restore model.py". The file goes back to its staged copy, which here is the same as the last commit. The diff is now empty, and git status says the working tree is clean.</p>
+                <p>Note: the edit was in no commit, so git cannot bring it back. Restore only what you are sure you can lose.</p>
+            </div>
+            <details class="maths">
+                <summary>Where restore copies from</summary>
+                <p>By default <code>git restore</code> copies the file from the staging area. Had you staged the edit first, restore would bring back the staged edit; <code>git restore --staged model.py</code> first unstages it, and then <code>git restore model.py</code> discards it.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Look back at an old commit</h2>
+            <p class="lede">Then someone commits <code>STEPS = <span data-value="steps-short">5</span></code>, "<span data-value="bad-msg">Train for 5 steps so the tests run faster</span>". The model gets worse.</p>
+            <div class="happening">
+                <p>Look at the list: each commit's mean miss, worked out from its own <code>model.py</code>. <code><span data-value="bad-id">adc8d0a</span></code> scores <span data-value="miss-short">10.70</span> marks; every older commit scores <span data-value="miss-good">5.65</span>. The tests need less than <span data-value="threshold">7.5</span>, so now they fail.</p>
+                <p>The slider starts at <code><span data-value="readme-id">dbdb28a</span></code>, the commit before. Press its "git checkout" button. The folder now holds that commit's files, and HEAD, the marker for where you are, points at the commit instead of at main. Git calls this a detached HEAD.</p>
+                <p>No commit or branch changed. Press "git switch main" to come back.</p>
+            </div>
+            <details class="maths">
+                <summary>More on looking back</summary>
+                <p>Newer git also offers <code>git switch --detach <span data-value="readme-id">dbdb28a</span></code> for the same look. Commits made while HEAD is detached belong to no branch, so switch back before you commit, or make a branch first (the next lesson).</p>
+                <p>Look at a commit older than <code><span data-value="ignore-id">75d9ee6</span></code> and <code>marks-export.csv</code> shows as untracked: those commits have no <code>.gitignore</code> yet.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Undo a commit with a new commit</h2>
+            <p class="lede">Now undo <code><span data-value="bad-id">adc8d0a</span></code> on main.</p>
+            <div class="happening">
+                <p>Press "git revert <span data-value="bad-id">adc8d0a</span>". Git saves the opposite change, <code>− STEPS = <span data-value="steps-short">5</span></code> and <code>+ STEPS = <span data-value="steps-good">2000</span></code>, as a new commit, <code><span data-value="revert-id">ce5c319</span></code>.</p>
+                <p>Look at the picture: the second diff undoes the first, and the graph ends in the new commit, mean miss back to <span data-value="miss-good">5.65</span>. The history grew from <span data-value="n-before">6</span> commits to <span data-value="n-after">7</span>: the bad commit is still there, followed by its undo. So revert is safe on a branch others already have: it removes nothing.</p>
+                <p>Note: <code>git reset --hard &lt;id&gt;</code> instead moves the branch back to that commit, dropping later commits from it. That rewrites history, so avoid it on branches others share.</p>
+            </div>
+            <details class="maths">
+                <summary>The revert message</summary>
+                <p>The page uses the message <code><span data-value="revert-msg">Revert "Train for 5 steps so the tests run faster"</span></code>. Real git suggests the same first line and adds a line saying which commit it reverts, by its full id. Run from a terminal, it opens your editor so you can add why; <code>--no-edit</code> skips the editor. Git also refuses to revert while you have unsaved changes to tracked files.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-6">
+            <h2>Which undo when</h2>
+            <p class="lede">Last, the undo commands side by side.</p>
+            <div class="happening">
+                <p>Look at the list: each row is a situation, the command for it, and what that command changes.</p>
+                <p>An edit you never staged or committed: <code>git restore</code>. It changes only the folder, and the edit is gone.</p>
+                <p>A commit others already have: <code>git revert</code>. It adds a commit, so the history only grows and the commits others have stay as they were.</p>
+                <p>To look at an old version without changing any commit or branch: check out the commit, then <code>git switch main</code>.</p>
+                <p>The next lesson, branches, lets you try an idea like <code>STEPS = <span data-value="steps-short">5</span></code> on its own line of commits, so main keeps working.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="removed">
+            <fieldset>
+                <legend>In a diff, what does a line starting with − mean?</legend>
+                <label><input type="radio" name="q1" value="removed"> The line was removed in the newer version</label>
+                <label><input type="radio" name="q1" value="error"> The line has an error in it</label>
+                <label><input type="radio" name="q1" value="changed"> The line was changed, and this is its new text</label>
+            </fieldset>
+            <p class="why" data-for="removed">Right. − marks a removed line and + an added one; a changed line shows as both, the old text with − and the new with +.</p>
+            <p class="why" data-for="error">A diff says nothing about errors: it only compares two versions line by line.</p>
+            <p class="why" data-for="changed">A changed line shows twice: the old text with −, then the new text with +, as <code>LEARNING_RATE</code> does in step 1.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="revert">
+            <fieldset>
+                <legend>A commit that others already have broke the tests on main. How do you undo it?</legend>
+                <label><input type="radio" name="q2" value="revert"> git revert, which adds a new commit that undoes it</label>
+                <label><input type="radio" name="q2" value="reset"> git reset --hard, which moves main back before it</label>
+                <label><input type="radio" name="q2" value="restore"> git restore model.py</label>
+                <label><input type="radio" name="q2" value="checkout"> git checkout the commit before it</label>
+            </fieldset>
+            <p class="why" data-for="revert">Right. The bad commit stays in the history, its undo follows it, and no commit others already have changes.</p>
+            <p class="why" data-for="reset">That rewrites history: main would drop a commit others already have. Keep it for commits nobody else has.</p>
+            <p class="why" data-for="restore">Restore throws away unsaved edits in the folder. The bad change is in a commit, so there is no unsaved edit to restore.</p>
+            <p class="why" data-for="checkout">That only looks: HEAD moves to the old commit, but main and its history stay as they were.</p>
+        </form>
+
+        <form class="q" id="q3" data-answer="gone">
+            <fieldset>
+                <legend>You run git restore on an edit you never staged or committed. Can git bring the edit back?</legend>
+                <label><input type="radio" name="q3" value="gone"> No: it was in no commit, so it is gone</label>
+                <label><input type="radio" name="q3" value="revert"> Yes, with git revert</label>
+                <label><input type="radio" name="q3" value="log"> Yes, it is listed in git log</label>
+            </fieldset>
+            <p class="why" data-for="gone">Right. Git can only give back what it saved. That is why restore is for edits you are sure you can lose.</p>
+            <p class="why" data-for="revert">Revert undoes a commit. The edit was never in one.</p>
+            <p class="why" data-for="log">git log lists commits. The edit was never committed, so it is not there.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>A diff marks removed lines with − and added lines with +. git diff shows what is not staged yet; git diff --staged what the next commit will hold.</li>
+            <li>Stage one idea at a time. git restore throws away an unsaved edit for good.</li>
+            <li>git checkout of an old commit only looks; git switch main brings you back. git revert undoes a commit with a new one, so history only grows.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"git diff shows everything since the last commit." It shows only what is not staged; staged changes need git diff --staged.</li>
+            <li>"Checking out an old commit takes the project back." It moves HEAD and the folder only; no commit or branch changes, and git switch main returns.</li>
+            <li>"git revert deletes the bad commit." It adds a new commit that undoes it; the bad commit stays in the history.</li>
+        </ul>
+
+        <details class="maths">
+            <summary>Commands in this lesson</summary>
+            <ul>
+                <li><code>git diff</code>: shows changes in the folder that are not staged yet; <code>git diff model.py</code> for one file.</li>
+                <li><code>git diff --staged</code>: shows what is staged, against the last commit: what the next commit will hold.</li>
+                <li><code>git add README.md</code> and <code>git commit -m "message"</code>: stage one file, then commit what is staged.</li>
+                <li><code>git restore model.py</code>: throws away the unstaged edit, back to the staged copy.</li>
+                <li><code>git restore --staged README.md</code>: unstages a file and keeps the edit.</li>
+                <li><code>git checkout <span data-value="readme-id">dbdb28a</span></code>: moves HEAD and the folder to an old commit (a detached HEAD).</li>
+                <li><code>git switch main</code>: goes back to the branch main.</li>
+                <li><code>git revert <span data-value="bad-id">adc8d0a</span></code>: adds a new commit that undoes that commit.</li>
+                <li><code>git reset --hard &lt;id&gt;</code>: not used here; moves the branch back to that commit, dropping later commits from it, and discards unsaved edits.</li>
+            </ul>
+        </details>
+
+        <a class="next-lesson" href="/ml/git-branches/">Next lesson: Branches: try ideas safely →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Chacon &amp; Straub, <cite>Pro Git</cite> (2nd ed., Apress, 2014; free at git-scm.com/book), section 2.2, "Recording Changes to the Repository": viewing staged and unstaged changes.</li>
+            <li><cite>Pro Git</cite>, section 2.4, "Undoing Things": unstaging and discarding edits with git restore.</li>
+            <li><cite>Pro Git</cite>, section 7.7, "Reset Demystified": what git reset does, and why --hard can lose work.</li>
+            <li>The Git reference manual at git-scm.com/docs: the pages for git-diff, git-restore, git-revert and git-checkout (including its section on detached HEAD).</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The project and its students are the same as in <a href="/ml/git-save-points/">Save points: commits</a>. The history is scripted: the edits, the bad commit and the messages are fixed choices, and each step starts from the same state however you arrive. The ids come from this page's own hash, not from real git.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

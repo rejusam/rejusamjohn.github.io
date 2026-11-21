@@ -1,7 +1,7 @@
 // Entry point for every ML Explorer page:
 // <script type="module" src="/ml/assets/ml.js"></script>
 
-import { PATH, TOTAL_LIVE, lessonHref, startLink, firstNotDone } from './path.js';
+import { PATH, TOOLKIT, TOTAL_LIVE, mainDoneCount, toolkitDoneCount, lessonHref, startLink, firstNotDone } from './path.js';
 import { createProgress } from './progress.js';
 import { initCoffee } from './coffee.js';
 import { startLesson } from './engine.js';
@@ -76,6 +76,39 @@ function renderPath(nav) {
     levels.appendChild(li);
   }
 
+  // The Toolkit side track: one folded block after the levels.
+  const tk = make('li', 'ml-level ml-toolkit');
+  if (TOOLKIT.lessons.some((l) => l.slug === here)) tk.classList.add('is-here');
+  const tkBody = make('div', 'ml-level-body');
+  const tkBox = make('details', 'ml-fold');
+  tkBox.open = TOOLKIT.lessons.some((l) => l.slug === here);
+  const tkSummary = make('summary');
+  const tkDone = toolkitDoneCount((s) => progress.get(s).done);
+  const tkTally = make('span', 'ml-tally');
+  const tkShown = make('span', null, `${tkDone}/${TOOLKIT.lessons.length}`);
+  tkShown.setAttribute('aria-hidden', 'true');
+  tkTally.append(tkShown, make('span', 'vh', `${tkDone} of ${TOOLKIT.lessons.length} done`));
+  tkSummary.append(make('span', 'ml-lt', TOOLKIT.name), tkTally);
+  tkBox.appendChild(tkSummary);
+  const tkList = make('ul', 'ml-lessons');
+  TOOLKIT.lessons.forEach((lesson, i) => {
+    const item = make('li');
+    const a = make('a');
+    a.append(make('span', 'ml-tn', `${TOOLKIT.track}${i + 1}`), document.createTextNode(lesson.navTitle));
+    a.href = lessonHref(lesson.slug);
+    if (lesson.slug === here) a.setAttribute('aria-current', 'page');
+    if (progress.get(lesson.slug).done) {
+      a.classList.add('is-done');
+      a.appendChild(make('span', 'vh', ' (done)'));
+    }
+    item.appendChild(a);
+    tkList.appendChild(item);
+  });
+  tkBox.appendChild(tkList);
+  tkBody.appendChild(tkBox);
+  tk.append(make('span', 'ml-lv', TOOLKIT.track), tkBody);
+  levels.appendChild(tk);
+
   nav.replaceChildren(...(drawerClose ? [drawerClose] : []), cap, levels);
 }
 
@@ -93,7 +126,7 @@ function renderProgress(top) {
     box.append(label, bar, count);
     top.appendChild(box);
   }
-  const done = Math.min(progress.doneCount(), TOTAL_LIVE);
+  const done = mainDoneCount((slug) => progress.get(slug).done);
   box.querySelector('.ml-bar i').style.width = `${(done / TOTAL_LIVE) * 100}%`;
   const count = box.querySelector('.ml-progress-count');
   count.textContent = `${done} / ${TOTAL_LIVE}`;
@@ -219,6 +252,25 @@ function initHub(list) {
   }
 }
 
+// --- The landing page's Toolkit band: ticks and its own x / 7 count ---
+// The main path's count never includes these lessons.
+
+function initToolkitBand(band) {
+  const isDone = (slug) => progress.get(slug).done;
+  for (const a of band.querySelectorAll('a[data-tk-slug]')) {
+    if (!isDone(a.dataset.tkSlug)) continue;
+    a.classList.add('is-done');
+    a.appendChild(make('span', 'vh', ' (done)'));
+  }
+  const count = band.querySelector('[data-tk-count]');
+  if (count) {
+    const done = toolkitDoneCount(isDone);
+    const shown = make('span', null, `${done} / ${TOOLKIT.lessons.length}`);
+    shown.setAttribute('aria-hidden', 'true');
+    count.replaceChildren(shown, make('span', 'vh', `${done} of ${TOOLKIT.lessons.length} Toolkit lessons done`));
+  }
+}
+
 // --- The site menu on phones (the same links as the home page) ---
 
 function initSiteNav() {
@@ -265,6 +317,8 @@ initCoffee(document);
 
 const hubPath = document.querySelector('ol.hub-path');
 if (hubPath) initHub(hubPath);
+const hubToolkit = document.querySelector('section.hub-toolkit');
+if (hubToolkit) initToolkitBand(hubToolkit);
 const hubDemo = document.querySelector('.hub-demo');
 if (hubDemo) {
   try {

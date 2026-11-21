@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Save points: commits · ML Explorer</title>
+    <meta name="description" content="Put the exam-mark project under version control with Git: make a repository, save snapshots called commits, write messages that say what changed and why, and keep a data export out with .gitignore. Every id and file list is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/git-save-points/">
+    <meta property="og:title" content="Save points: commits · ML Explorer">
+    <meta property="og:description" content="Put the exam-mark project under version control with Git: make a repository, save snapshots called commits, write messages that say what changed and why, and keep a data export out with .gitignore. Every id and file list is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/git-save-points/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="git-save-points">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Toolkit · Git</p>
+        <h1>Save points: commits</h1>
+        <p class="promise">Put a small ML project under version control with Git. Save it in commits, write messages that say what changed and why, and keep junk files out.</p>
+        <p class="meta">About 9 minutes · Every id, file list and status line is computed in your browser</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The project is the exam-mark model from <a href="/ml/what-is-a-model/">What is a model?</a>: a straight line from hours studied to exam mark, fitted by <a href="/ml/gradient-descent/">gradient descent</a>. Projects like this change all the time: new settings, new tests, new data. Git keeps every saved version, so you can see what changed, when and why, and go back.</p>
+        <p>The seven Toolkit lessons follow this one project, from its first commit to a page that publishes itself. This first lesson is about the save points themselves.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>that a commit is a saved snapshot of the whole project, with a message and a link to its parent</li>
+            <li>how to stage files and commit them, and what to write in a message</li>
+            <li>how a .gitignore file keeps junk, such as a data export, out of the history</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 150"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>A project folder becomes a repository</h2>
+            <p class="lede">Start with the exam-mark project: <span data-value="n-files">3</span> files in a folder.</p>
+            <div class="happening">
+                <p>Look at the files: <code>model.py</code> fits the line, <code>test_model.py</code> checks the fit, and <code>README.md</code> says what the project is. Nothing records their history yet.</p>
+                <p>Press "git init". The folder becomes a repository: git adds a hidden <code>.git</code> folder, where it will keep every version you save. The files now show as untracked: git sees them, but has saved nothing yet.</p>
+                <p>Note: this page runs a small model of git's ideas, written for this page. Real git has many more commands, and its ids look different.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths in model.py</summary>
+                <p>The file holds <span data-value="n-students">20</span> made-up students as pairs <span class="tex" data-tex="(x_i, y_i)"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(x_i, y_i)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span>: hours studied and exam mark. The line is <span class="tex" data-tex="\hat{y} = a + b\,x"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>=</mo><mi>a</mi><mo>+</mo><mi>b</mi><mtext> </mtext><mi>x</mi></mrow><annotation encoding="application/x-tex">\hat{y} = a + b\,x</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">x</span></span></span></span></span>. Starting from <span class="tex" data-tex="a = b = 0"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mi>b</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">a = b = 0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span></span>, each of <code>STEPS</code> = <span data-value="steps">2000</span> rounds of gradient descent moves <span class="tex" data-tex="a"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">a</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span></span></span></span></span> and <span class="tex" data-tex="b"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span></span> downhill on the mean squared miss, by <code>LEARNING_RATE</code> = <span data-value="lr">0.01</span> times its gradient:</p>
+                <div class="eq"><span class="tex" data-display data-tex="a \leftarrow a - \eta\,\frac{2}{n}\sum_{i=1}^{n} (a + b\,x_i - y_i), \qquad b \leftarrow b - \eta\,\frac{2}{n}\sum_{i=1}^{n} (a + b\,x_i - y_i)\,x_i"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>a</mi><mo>←</mo><mi>a</mi><mo>−</mo><mi>η</mi><mtext> </mtext><mfrac><mn>2</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mo stretchy="false">(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mtext> </mtext><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="2em"/><mi>b</mi><mo>←</mo><mi>b</mi><mo>−</mo><mi>η</mi><mtext> </mtext><mfrac><mn>2</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mo stretchy="false">(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mtext> </mtext><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mtext> </mtext><msub><mi>x</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">a \leftarrow a - \eta\,\frac{2}{n}\sum_{i=1}^{n} (a + b\,x_i - y_i), \qquad b \leftarrow b - \eta\,\frac{2}{n}\sum_{i=1}^{n} (a + b\,x_i - y_i)\,x_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:2.9291em;vertical-align:-1.2777em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">η</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">n</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.6514em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:2.9291em;vertical-align:-1.2777em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">η</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">n</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.6514em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></span></div>
+                <p>Here <span class="tex" data-tex="\eta"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi></mrow><annotation encoding="application/x-tex">\eta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">η</span></span></span></span></span> is <code>LEARNING_RATE</code> and <span class="tex" data-tex="n"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi></mrow><annotation encoding="application/x-tex">n</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span></span></span></span></span> the number of students. The score is the mean miss, the average distance in marks from the line:</p>
+                <div class="eq"><span class="tex" data-display data-tex="\text{mean miss} = \frac{1}{n}\sum_{i=1}^{n} \left| y_i - (a + b\,x_i) \right|"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>mean miss</mtext><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mrow><mo fence="true">∣</mo><msub><mi>y</mi><mi>i</mi></msub><mo>−</mo><mo stretchy="false">(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mtext> </mtext><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo fence="true">∣</mo></mrow></mrow><annotation encoding="application/x-tex">\text{mean miss} = \frac{1}{n}\sum_{i=1}^{n} \left| y_i - (a + b\,x_i) \right|</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6679em;"></span><span class="mord text"><span class="mord">mean miss</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.9291em;vertical-align:-1.2777em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">n</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.6514em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">∣</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;">∣</span></span></span></span></span></span></span></div>
+                <p>With these settings the line is mark = <span data-value="intercept">34.17</span> + <span data-value="slope">5.52</span> × hours, and the mean miss is <span data-value="miss">5.65</span> marks.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>The first commit saves a snapshot</h2>
+            <p class="lede">Now save the first version: stage the files, then commit them.</p>
+            <div class="happening">
+                <p>Press "git add ." first. The files move to the middle column, the staging area: what the next commit will hold.</p>
+                <p>Then press the commit button. It saves all <span data-value="first-files">3</span> files as they are now, with the message "<span data-value="first-msg">First version of the exam-mark model</span>". Its id, <code><span data-value="first-id">ba139ed</span></code>, comes from its files, message and parent. A first commit has no parent.</p>
+                <p>Commit before staging, and git refuses: nothing is staged to commit.</p>
+                <p>Note: real ids are 40 characters by default and also depend on who committed and when, so yours will differ.</p>
+            </div>
+            <details class="maths">
+                <summary>How the ids are made</summary>
+                <p>Here an id is <span data-value="id-len">7</span> hexadecimal characters (0–9 and a–f) from a short hash, FNV-1a, of the parent ids, the message and every file's name and text. Change any one of them and the id changes.</p>
+                <p>Real git uses a longer hash, SHA-1 by default, over the commit's snapshot, its parents, the author, the committer, the times and the message. Views such as <code>git log --oneline</code> show the id shortened.</p>
+                <p>The status box says "On branch main". Real <code>git init</code> names the first branch master unless set otherwise; the take-home steps at the end of the Toolkit rename it with <code>git branch -M main</code>.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>Say what changed and why</h2>
+            <p class="lede">Next, two edits are waiting: a line in <code>README.md</code> and two in <code>model.py</code>.</p>
+            <div class="happening">
+                <p>Look at the two logs: the same two edits, committed with vague messages, "<span data-value="e1-vague">update</span>" and "<span data-value="e2-vague">fix stuff</span>", and with clear ones.</p>
+                <p>Months later, the vague log says almost nothing about what changed. The clear one says "<span data-value="e2-clear">Print slope and intercept to show the fitted line</span>": what changed, and why. A message like "Changed model.py" adds nothing: git already shows which files changed.</p>
+                <p>The habit: a short first line (git's manual suggests at most 50 characters) saying what changed, and why if that is not obvious. Try it: pick a style, then stage and commit each edit.</p>
+            </div>
+            <details class="maths">
+                <summary>Why the two logs have different ids</summary>
+                <p>The files are the same in both logs, but the message is part of what the id is worked out from, so the newest commit is <code><span data-value="vague-top-id">e38e056</span></code> in one log and <code><span data-value="clear-top-id">1175d03</span></code> in the other. The clear message for <code>model.py</code> is <span data-value="e2-clear-len">49</span> characters long. Its partner, "<span data-value="e1-clear">Say how to run the tests in the README</span>", needs no why.</p>
+                <p>For a longer reason, real git takes a second <code>-m</code> as a separate paragraph: <code>git commit -m "short line" -m "the reason"</code>.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Keep junk out with .gitignore</h2>
+            <p class="lede">Then you save the marks to <code><span data-value="export">marks-export.csv</span></code> to look at them. That copy of the data is not part of the project.</p>
+            <div class="happening">
+                <p>Look at the status: the export is untracked. "git add ." now would stage it, and it would sit in every later snapshot.</p>
+                <p>Press "Create .gitignore" first. The new file lists the export, and two folders that code makes later: Python's cache and a built page. The export now reads "ignored", and git status stops listing it.</p>
+                <p>Then "git add ." stages only <code>.gitignore</code>, and the commit saves it, so everyone who copies the project ignores the same files.</p>
+                <p>Note: a .gitignore does not affect files git already tracks.</p>
+            </div>
+            <details class="maths">
+                <summary>What the .gitignore lines mean</summary>
+                <p>A plain name such as <code>marks-export.csv</code> matches a file of that name in any folder. A name ending in <code>/</code>, such as <code>__pycache__/</code> (Python's cache) or <code>site/</code> (the page a later lesson builds), matches only a folder. Real .gitignore files also take wildcards such as <code>*.csv</code>; this page's model of git reads only plain names and folders.</p>
+                <p>If you run "git add ." before creating .gitignore, the export is staged and the commit holds it. "Start this step again" puts the step back.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>One idea per commit</h2>
+            <p class="lede">Last, the whole history: <span data-value="n-commits">4</span> commits, one idea each.</p>
+            <div class="happening">
+                <p>Look at the commits: oldest on the left, each linked to its parent. Select one to see its files.</p>
+                <p>Every commit holds the whole project, not just the lines that changed. The first holds <span data-value="first-files">3</span> files; the last holds <span data-value="last-files">4</span>, with <code>.gitignore</code>. Files a commit did not change read "same as parent".</p>
+                <p>With one idea per commit, the log reads like a story, and one change can later be undone on its own.</p>
+                <p>The next lesson shows exactly what changed between two commits, and how to undo it.</p>
+            </div>
+            <details class="maths">
+                <summary>How real git stores the snapshots</summary>
+                <p>A snapshot does not mean many copies. Real git does not store an unchanged file twice: the new snapshot links to the copy it already has. So the last commit here holds <span data-value="last-files">4</span> files, but of these only <code>.gitignore</code> is stored anew (git also writes a small record of the new snapshot and commit).</p>
+            </details>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="snapshot">
+            <fieldset>
+                <legend>What does a commit save?</legend>
+                <label><input type="radio" name="q1" value="snapshot"> A snapshot of the whole project as staged, with a message and a link to its parent</label>
+                <label><input type="radio" name="q1" value="lines"> Only the lines that changed since the last commit</label>
+                <label><input type="radio" name="q1" value="folder"> Everything in the folder, including files .gitignore lists</label>
+                <label><input type="radio" name="q1" value="message"> Just the message; the files stay in the folder</label>
+            </fieldset>
+            <p class="why" data-for="snapshot">Right. Every commit holds every tracked file, changed or not: the last commit here holds <span data-value="last-files">4</span> files, though it changed only one. Its parent link is what makes the history a chain.</p>
+            <p class="why" data-for="lines">Select any commit in step 5: it lists every file, including those marked "same as parent". Git can show the changed lines, but it works them out by comparing two snapshots.</p>
+            <p class="why" data-for="folder">A commit holds what was staged. <code><span data-value="export">marks-export.csv</span></code> stays in the folder, but .gitignore keeps it out of the staging area, so no commit holds it.</p>
+            <p class="why" data-for="message">The message travels with a full copy of the staged files. That is why you can go back to any commit later.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="clear">
+            <fieldset>
+                <legend>Which message is better for the edit to model.py?</legend>
+                <label><input type="radio" name="q2" value="clear"> <span data-value="e2-clear">Print slope and intercept to show the fitted line</span></label>
+                <label><input type="radio" name="q2" value="vague"> <span data-value="e2-vague">fix stuff</span></label>
+                <label><input type="radio" name="q2" value="file"> Changed model.py</label>
+                <label><input type="radio" name="q2" value="long"> A paragraph of every detail in the first line</label>
+            </fieldset>
+            <p class="why" data-for="clear">Right. It is short, says what changed and why, and makes sense to someone reading the log months later.</p>
+            <p class="why" data-for="vague">It says neither what changed nor why. In the log it looks like every other vague commit.</p>
+            <p class="why" data-for="file">Git already shows which files a commit changed (select a commit in step 5). The message should say what changed in it, and why.</p>
+            <p class="why" data-for="long">The first line is the title git shows in one-line views. Keep it short, and put details in a second paragraph.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>git init makes a folder a repository. git add stages files; git commit saves the staged snapshot with a message.</li>
+            <li>A commit holds the whole project, a message and a link to its parent. The first commit has none.</li>
+            <li>Commit one idea at a time, with a short message that says what changed and why. List junk in .gitignore and commit that file.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"A commit stores only the changes." It holds the whole project; changes are worked out by comparing two commits.</li>
+            <li>"Commit when the day's work is done." One commit for a day of mixed changes is hard to read and hard to undo. Commit each idea on its own.</li>
+            <li>"Adding a file to .gitignore removes it from the history." It only stops untracked files from being added; files git already tracks are not affected.</li>
+        </ul>
+
+        <details class="maths">
+            <summary>Commands in this lesson</summary>
+            <ul>
+                <li><code>git init</code>: makes the current folder a repository.</li>
+                <li><code>git status</code>: lists files that are staged, changed but not staged, and untracked.</li>
+                <li><code>git add README.md</code>: stages one file; <code>git add .</code> stages every new or changed file that is not ignored.</li>
+                <li><code>git commit -m "message"</code>: saves what is staged as a new commit, with that message.</li>
+                <li><code>git log --oneline</code>: lists the commits, newest first, one line each.</li>
+                <li><code>.gitignore</code>: not a command but a file; each line names files or folders for git to leave out.</li>
+            </ul>
+        </details>
+
+        <a class="next-lesson" href="/ml/git-undo/">Next lesson: See changes and undo them →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Chacon &amp; Straub, <cite>Pro Git</cite> (2nd ed., Apress, 2014; free at git-scm.com/book), section 1.3, "What is Git?": snapshots, not differences, and the three states of a file.</li>
+            <li><cite>Pro Git</cite>, section 2.2, "Recording Changes to the Repository": status, staging, ignoring files and committing.</li>
+            <li>The Git reference manual at git-scm.com/docs: the pages for git-commit (including its advice on messages) and gitignore.</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The project uses the <span data-value="n-students">20</span> students from <a href="/ml/what-is-a-model/">What is a model?</a>, rounded to one decimal place, as the take-home files at the end of the Toolkit do; so its numbers differ slightly from that lesson's. The history is scripted: the edits and messages are fixed choices, and each step starts from the same state however you arrive. The ids come from this page's own hash, not from real git.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

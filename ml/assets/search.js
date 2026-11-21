@@ -2,7 +2,7 @@
 // Explorer page. searchLessons is pure and tested in Node; initSearch builds
 // the dialog. Every string is set with textContent, never as HTML.
 
-import { PATH, lessonHref } from './path.js';
+import { PATH, TOOLKIT, lessonHref } from './path.js';
 
 // Lower case, no accents, single spaces.
 export function fold(s) {
@@ -14,7 +14,20 @@ export function fold(s) {
     .trim();
 }
 
-// Every live lesson, in path order, with its level.
+// Extra search words for the Toolkit lessons, so "commit" or "revert" finds
+// them although their nav titles are short. Brand-free, like the nav titles.
+export const TOOLKIT_KEYWORDS = {
+  'git-save-points': ['commit', 'commits', 'history', 'log', 'snapshot'],
+  'git-undo': ['diff', 'revert', 'restore', 'status'],
+  'git-branches': ['branch', 'switch', 'merge'],
+  'git-conflicts': ['conflict', 'merge'],
+  'git-remotes': ['remote', 'push', 'pull', 'clone', 'fetch', 'review'],
+  'git-ci': ['tests', 'workflow', 'protection', 'ci'],
+  'git-deploy': ['deploy', 'publish', 'website', 'site', 'tag', 'version'],
+};
+
+// Every live lesson, in path order, with its level, then the Toolkit lessons
+// (shown by their nav titles, marked T1 to T7, under the track name).
 export function lessonIndex(path = PATH) {
   const out = [];
   for (const level of path) {
@@ -29,19 +42,34 @@ export function lessonIndex(path = PATH) {
       });
     }
   }
+  if (path === PATH) {
+    TOOLKIT.lessons.forEach((lesson, i) => {
+      out.push({
+        slug: lesson.slug,
+        title: lesson.navTitle,
+        level: `${TOOLKIT.track}${i + 1}`,
+        levelName: TOOLKIT.name,
+        keywords: TOOLKIT_KEYWORDS[lesson.slug] || [],
+        order: out.length,
+      });
+    });
+  }
   return out;
 }
 
 // How well one lesson matches the folded query words. 0 means no match.
-// Every query word must match the start of a word in the title or the level
-// name (or the level code, such as "l3"). Title matches beat level matches.
+// Every query word must match the start of a word in the title, a keyword or
+// the level name (or the level code, such as "l3"). Title matches beat
+// keyword matches, which beat level matches.
 function score(item, words) {
   const title = fold(item.title).split(' ');
+  const keys = (item.keywords || []).map(fold);
   const level = [...fold(item.levelName).split(' '), fold(item.level)];
   let total = 0;
   for (const w of words) {
     if (title.some((t) => t === w)) total += 4;
     else if (title.some((t) => t.startsWith(w))) total += 3;
+    else if (keys.some((t) => t.startsWith(w))) total += 2;
     else if (level.some((t) => t.startsWith(w))) total += 1;
     else return 0;
   }
