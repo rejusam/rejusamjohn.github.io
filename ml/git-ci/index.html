@@ -89,7 +89,7 @@
             </div>
             <details class="maths">
                 <summary>The file, line by line</summary>
-                <p><code>name: CI</code> is the name GitHub shows for the workflow. <code>permissions: contents: read</code> lets the job read the repository and nothing more. <code>uses:</code> runs an action, a ready-made step: <code>actions/checkout</code> copies the commit onto the machine, and <code>actions/setup-python</code> installs the Python version given under <code>with:</code>. <code>run:</code> runs a command, here <code>python -m unittest</code>, which finds and runs <code>test_model.py</code>.</p>
+                <p><code>on: [push, pull_request]</code>: for a pull request, a run starts when it is opened, reopened or gets new commits. <code>name: CI</code> is the name GitHub shows for the workflow. <code>permissions: contents: read</code> lets the job read the repository and nothing more. <code>uses:</code> runs an action, a ready-made step: <code>actions/checkout</code> copies the commit onto the machine, and <code>actions/setup-python</code> installs the Python version given under <code>with:</code>. <code>run:</code> runs a command, here <code>python -m unittest</code>, which finds and runs <code>test_model.py</code>.</p>
                 <p>This is the same <code>ci.yml</code> as in the take-home kit.</p>
             </details>
         </li>
@@ -99,7 +99,7 @@
             <p class="lede">Now send the commit to GitHub.</p>
             <div class="happening">
                 <p>Press "git push". GitHub finds <code>ci.yml</code> in the pushed commit <code><span data-value="ci-id">7b54e2e</span></code> and starts a run.</p>
-                <p>Look at the strip: the trigger, a push to main, then job test and its three steps, each marked ✓ when it works.</p>
+                <p>Look at the "Newest run" line: the trigger, a push to main. Below it, job test and its three steps, each marked ✓ when it works.</p>
                 <p>The last step runs the tests on the project's own files. The mean miss is <span data-value="miss-good">5.65</span>, below <span data-value="threshold">7.5</span>, and the slope is positive, so the run passes.</p>
                 <p>Note: on GitHub a run takes seconds to minutes. Here the page works it out at once, with the same gradient descent and threshold as <code>test_model.py</code>.</p>
             </div>
@@ -111,13 +111,14 @@
             <div class="happening">
                 <p>It was made with <code>git add .</code>, which also staged a leftover experiment in <code>model.py</code>: <code>STEPS = <span data-value="steps-short">5</span></code>.</p>
                 <p>Press "git push -u origin readme-checks", then "gh pr create" to open pull request #3. Each starts a run.</p>
-                <p>Look at the runs: both fail, ✗. The detail says why: mean miss <span data-value="miss-short">10.70</span>, threshold <span data-value="threshold">7.5</span>. Five steps of training leave the line far from the students.</p>
+                <p>Look at the runs: both fail, ✗. The detail says why: mean miss <span data-value="miss-short">10.70</span>, threshold <span data-value="threshold">7.5</span>. With <code>STEPS = <span data-value="steps-short">5</span></code>, gradient descent runs only five rounds, so the line stays far from the students.</p>
                 <p>The description mentions only the README. The check caught what it left out.</p>
             </div>
             <details class="maths">
                 <summary>Which commit a pull request's run tests</summary>
                 <p>For a pull request, GitHub tests the branch as if it were merged into main, so a change that breaks only in combination with main shows up too. Here main has not moved, so the result is the same as for the branch alone.</p>
                 <p>The page lists the push run and the pull request run separately, as GitHub runs both for this <code>on:</code> line. A new push to the branch runs both again.</p>
+                <p>A simplification: the pull request box shows the pull request run's result. Here both runs agree, so the page shows one.</p>
             </details>
         </li>
 
@@ -132,13 +133,13 @@
             </div>
             <details class="maths">
                 <summary>Protection on GitHub</summary>
-                <p>On GitHub this is a branch protection rule, or a ruleset, for main. Other options can require a review before merging. Which options a repository can use depends on the plan and on whether the repository is public or private; GitHub's documentation says which.</p>
+                <p>On GitHub this is a branch protection rule, or a ruleset, for main. Other options can require a review before merging. Which repositories can use protected branches depends on the plan and on whether the repository is public or private; "About protected branches" lists which.</p>
             </details>
         </li>
 
         <li class="step" id="step-5">
             <h2>Fix it and merge</h2>
-            <p class="lede">Last, fix the slip: <code>STEPS</code> is back to <span data-value="steps-good">2000</span> in <code>model.py</code>.</p>
+            <p class="lede">Last, the slip is fixed in your folder: <code>STEPS</code> is back to <span data-value="steps-good">2000</span> in <code>model.py</code>.</p>
             <div class="happening">
                 <p>Press "git add model.py", "git commit" and "git push". Commit <code><span data-value="fix-id">6aeaf0c</span></code> gets a run for the push and one for the pull request. Both pass, ✓: mean miss <span data-value="miss-good">5.65</span>.</p>
                 <p>Press "gh pr merge 3 --merge". The required check passed, so GitHub makes the merge commit <code><span data-value="merge-id">e659f7c</span></code>. Main moved, so it gets a run too: ✓.</p>
@@ -171,7 +172,7 @@
                 <label><input type="radio" name="q2" value="blocked"> GitHub refuses the merge</label>
                 <label><input type="radio" name="q2" value="fixed"> GitHub fixes the code first</label>
             </fieldset>
-            <p class="why" data-for="merges">Right. In step 4, with the box unticked, the merge went through and the run for main failed.</p>
+            <p class="why" data-for="merges">Right. In step 4, unticking the box lets the merge go through, and the run for main fails.</p>
             <p class="why" data-for="blocked">Only when main requires the check, as with the box ticked in step 4.</p>
             <p class="why" data-for="fixed">A run only reports; changing the code is your job, as in step 5.</p>
         </form>
@@ -210,11 +211,12 @@
                 <li><code>git add .github/workflows/ci.yml</code>: stages the workflow file.</li>
                 <li><code>git commit -m "Run the tests on every push and pull request"</code>: commits it.</li>
                 <li><code>git push</code>: sends the commit; GitHub runs the workflow in it.</li>
+                <li><code>git switch -c readme-checks</code>, <code>git add .</code> and <code>git commit -m "Say in the README that GitHub runs the tests"</code>: make the branch and its commit (done before step 3).</li>
                 <li><code>git push -u origin readme-checks</code>: sends the branch to GitHub, which runs the workflow for that push too.</li>
                 <li><code>gh pr create --base main --head readme-checks --title "…" --body "…"</code>: opens the pull request; GitHub runs the workflow on it.</li>
                 <li><code>gh pr merge 3 --merge</code>: merges it on GitHub with a merge commit, if the required check allows.</li>
                 <li><code>git add model.py</code> and <code>git commit -m "Put STEPS back to 2000"</code>: stage and commit the fix.</li>
-                <li><code>gh pr close 2</code>: closes a pull request without merging it (done before this lesson starts).</li>
+                <li><code>gh pr close 2</code>: closes a pull request without merging it (done before this lesson).</li>
                 <li>"Require status checks to pass before merging": a protection setting for main on GitHub, not a git command.</li>
             </ul>
         </details>

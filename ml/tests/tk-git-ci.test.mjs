@@ -297,7 +297,10 @@ test('lesson page follows the contract', () => {
       assert.ok(foldText.includes(c), `${id}: ${c}`);
     }
   }
-  assert.ok(foldText.includes('gh pr close 2'));
+  const foldFlat = flat(html.slice(at, html.indexOf('</details>', at)));
+  assert.ok(foldFlat.includes('gh pr close 2: closes a pull request without merging it (done before this lesson)'));
+  for (const c of ['git switch -c readme-checks', 'git add .', `git commit -m "${story.T6.readme}"`]) assert.ok(foldText.includes(c), c);
+  assert.ok(foldFlat.includes('make the branch and its commit (done before step 3)'));
   assert.ok(foldText.includes('"Require status checks to pass before merging"'));
   assert.ok(text(step(4)).includes('"Require status checks to pass before merging"'));
   assert.ok(S.PROTECT_LABEL.includes('"Require status checks to pass before merging"'));
@@ -324,13 +327,27 @@ test('claims in the step text hold', () => {
   assert.ok(s[3].includes('a leftover experiment in model.py: STEPS = 5'));
   assert.ok(s[3].includes('Look at the runs: both fail'));
   assert.ok(s[3].includes('mean miss 10.70, threshold 7.5'));
+  assert.ok(s[3].includes('With STEPS = 5, gradient descent runs only five rounds'));
+  assert.doesNotMatch(s[3], /steps of training/);
+  const f3 = flat(step(3).slice(step(3).indexOf('<details')));
+  assert.ok(f3.includes("the pull request box shows the pull request run's result. Here both runs agree, so the page shows one"));
+  // Step 2 points at the stage's Newest run line, which shows the trigger.
+  assert.ok(s[2].includes('Look at the "Newest run" line: the trigger, a push to main'));
+  const l2 = press(S.startOf(1), 'push');
+  assert.ok(S.triggerText(l2.world.runs[0]).startsWith('push to main'));
+  // Step 1 fold: when a pull request starts a run.
+  assert.ok(flat(step(1)).includes('for a pull request, a run starts when it is opened, reopened or gets new commits'));
+  // Step 4 fold names the page that lists which repositories can use protection.
+  assert.ok(flat(step(4)).includes('"About protected branches" lists which'));
   assert.equal(story.t6AfterStep(2).runs.filter((r) => r.status === 'failure').length, 2);
   // Step 4.
   assert.ok(s[4].includes('main is not protected, so the merge is allowed even though the check failed'));
   assert.ok(s[4].includes('it is refused, and main stays as it was'));
   assert.ok(s[4].includes('the merge goes through, and the run for main fails'));
   // Step 5.
-  assert.ok(lede(5).includes('STEPS is back to 2000 in model.py'));
+  assert.ok(lede(5).includes('Last, the slip is fixed in your folder: STEPS is back to 2000 in model.py'));
+  assert.equal(S.stepState(4).mine.files['model.py'], story.MODEL_STUDENTS);
+  assert.ok(html.includes('Right. In step 4, unticking the box lets the merge go through, and the run for main fails.'));
   assert.ok(s[5].includes('Commit 6aeaf0c gets a run for the push and one for the pull request. Both pass'));
   assert.ok(s[5].includes('GitHub makes the merge commit e659f7c. Main moved, so it gets a run too'));
   assert.ok(s[5].includes('Pressing merge before that push is refused'));
