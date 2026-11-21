@@ -337,7 +337,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
         for (const n of list) c.append(make('li', { textContent: `${mark} ${n}` }));
         return c;
       };
-      grid.append(col('Say what they try', NAMES.good, '✓'), col('Say nothing later', NAMES.vague, '✗'));
+      grid.append(col('Say what they do', NAMES.good, '✓'), col('Say nothing later', NAMES.vague, '✗'));
       nodes.push(grid);
     }
     extra.replaceChildren(...nodes);

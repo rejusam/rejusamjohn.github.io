@@ -102,8 +102,9 @@
                 <p>Look at the list: each commit's mean miss, worked out from its own <code>model.py</code>. <code><span data-value="start-id">ce5c319</span></code> scores <span data-value="miss-good">5.65</span>; <code><span data-value="more-id">6fc99c3</span></code> scores <span data-value="miss-more">5.66</span>, about the same. By <span data-value="steps-good">2000</span> steps the line had almost stopped moving, so more steps buy nothing.</p>
             </div>
             <details class="maths">
-                <summary>Why more steps score a little worse</summary>
+                <summary>Why more steps score a little worse, and committing on main</summary>
                 <p>Gradient descent makes the mean of the squared misses smaller at every step here; after <span data-value="steps-good">2000</span> steps the changes are tiny. The score on the page averages plain distances, not squared ones, so the two need not move together: the slightly better line for squared misses is a hair worse on plain distance. See <a href="/ml/gradient-descent/">Gradient descent</a> for how the steps work.</p>
+                <p>If you commit before switching, the commit lands on main: press "Start this step again".</p>
             </details>
         </li>
 
@@ -138,7 +139,7 @@
             <p class="lede">Last, tidy up: the branch's work is on main now.</p>
             <div class="happening">
                 <p>Press "git branch -d try-more-steps". The label goes; every commit stays, because main reaches them all. Look at the graph: one label, "HEAD → main", on <code><span data-value="keep-id">af65b8e</span></code>.</p>
-                <p>Name a branch for what it tries, short: try-more-steps, fix-slope-test. Names like test or my-branch say nothing a week later. A name cannot contain spaces, so use hyphens.</p>
+                <p>Name a branch for what it does, short: try-more-steps, fix-slope-test. Names like test or my-branch say nothing a week later. A name cannot contain spaces, so use hyphens.</p>
                 <p>Note: <code>git branch -d</code> refuses to delete a branch with commits that are not merged yet. <code>git branch -D</code> deletes it anyway, and those commits lose their label.</p>
                 <p>The next lesson, merge conflicts, shows what happens when both sides change the same line.</p>
             </div>
@@ -162,7 +163,7 @@
 
         <form class="q" id="q2" data-answer="ff">
             <fieldset>
-                <legend>You merge a branch into main, and main has no commit the branch lacks. What does git do?</legend>
+                <legend>You merge a branch into main. The branch has new commits, and main has no commit the branch lacks. What does git do?</legend>
                 <label><input type="radio" name="q2" value="ff"> Moves main forward to the branch's newest commit: a fast-forward</label>
                 <label><input type="radio" name="q2" value="mergecommit"> Makes a merge commit with two parents</label>
                 <label><input type="radio" name="q2" value="refuse"> Refuses until the branch is deleted</label>

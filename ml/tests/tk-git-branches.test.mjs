@@ -327,6 +327,17 @@ test('claims in the step text hold', () => {
   assert.match(flat(step(1)), /The files stay the same, because both labels point at the same commit\./);
   // Step 2: only the branch label moves.
   assert.match(flat(step(2)), /moves only the try-more-steps label forward\. main still points at ce5c319\./);
+  // Step 2 Note: committing before switching lands on main (git allows it, and so does the page).
+  assert.match(flat(step(2)), /If you commit before switching, the commit lands on main: press "Start this step again"\./);
+  const onMain = press(S.startOf(1), 'edit-steps', 'add-model', 'commit-more');
+  assert.equal(S.canAct(S.startOf(1), 'edit-steps') && S.canAct(S.startOf(1), 'commit-more'), true);
+  assert.notEqual(onMain.state.branches.main, 'ce5c319');
+  assert.equal(onMain.state.head.branch, 'main');
+  assert.ok(!('try-more-steps' in onMain.state.branches));
+  // Step 5 and quiz 2 wording (review fixes).
+  assert.match(flat(step(5)), /Name a branch for what it does, short: try-more-steps, fix-slope-test\./);
+  assert.match(html, /<legend>You merge a branch into main\. The branch has new commits, and main has no commit the branch lacks\. What does git do\?<\/legend>/);
+  assert.match(src, /'Say what they do'/);
   // Step 3: the folder line says what the text says.
   assert.match(flat(step(3)), /model\.py has STEPS = 2000 again, mean miss 5\.65/);
   assert.match(flat(step(3)), /git refuses to switch if the switch would overwrite your unsaved edits/);
