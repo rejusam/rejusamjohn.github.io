@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub and pull requests · ML Explorer</title>
+    <meta name="description" content="Give the exam-mark project a second copy on GitHub: push, a rejected push, fetch and merge, then a pull request with a review, and an agent's pull request that loosens a test. Every id and score is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/git-github/">
+    <meta property="og:title" content="GitHub and pull requests · ML Explorer">
+    <meta property="og:description" content="Give the exam-mark project a second copy on GitHub: push, a rejected push, fetch and merge, then a pull request with a review, and an agent's pull request that loosens a test. Every id and score is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/git-github/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="git-github">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Toolkit · Git</p>
+        <h1>GitHub and pull requests</h1>
+        <p class="promise">Give the exam-mark project a second copy on GitHub, share it with a teammate, and send changes through pull requests that someone reviews.</p>
+        <p class="meta">About 12 minutes · Every id and score is computed in your browser</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The project is the one from <a href="/ml/git-conflicts/">Merge conflicts</a>: the exam-mark model from <a href="/ml/what-is-a-model/">What is a model?</a>, with its history on main. So far it lives in one folder. In this lesson it gets a copy on GitHub, a teammate works on it too, and changes reach main through pull requests.</p>
+        <p>The score is the mean miss: the average distance, in marks, between the fitted line and the students. The tests pass when it is below <span data-value="threshold">7.5</span>.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>what a remote is, and what push, fetch and pull do</li>
+            <li>why a push can be rejected, and how to fix it</li>
+            <li>how a pull request is reviewed and merged, whoever wrote it</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 150"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>A remote: another copy</h2>
+            <p class="lede">So far the repository lives only in your folder. A remote is another copy of it, kept somewhere else.</p>
+            <div class="happening">
+                <p>You made an empty repository on GitHub. Press "git remote add origin": your copy now calls it origin.</p>
+                <p>Press "git push -u origin main": your commits, up to <code><span data-value="start-id">1339b1d</span></code>, go to GitHub's copy. In Your copy's graph, origin/main marks where GitHub's main was when your copy last talked to it.</p>
+                <p>Press "Teammate: git clone": a teammate gets a full copy of their own.</p>
+                <p>Note: as before, this page runs a small model of git's ideas, not git itself; GitHub's side is modelled too.</p>
+            </div>
+            <details class="maths">
+                <summary>Three copies, one history</summary>
+                <p>Each copy holds every commit, so any of them could rebuild the others. None is updated by itself: commits move between copies only when someone pushes, fetches or pulls.</p>
+                <p><code>-u</code> remembers origin's main as your main's upstream, so later a plain <code>git push</code> or <code>git pull</code> goes there. <code>git clone</code> names the remote origin by itself.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>Push sends your commits</h2>
+            <p class="lede">Now you commit in your own copy. GitHub does not see it yet.</p>
+            <div class="happening">
+                <p>Your new commit <code><span data-value="readme-id">5cf36e3</span></code> adds a README line. Look at Your copy: main is one commit ahead of origin/main, because origin/main moves only when your copy talks to GitHub.</p>
+                <p>Press "git push". GitHub's main moves to <code><span data-value="readme-id">5cf36e3</span></code>, and so does your origin/main.</p>
+                <p>The teammate's origin/main still says <code><span data-value="start-id">1339b1d</span></code>. Press "Teammate: git fetch": it moves to <code><span data-value="readme-id">5cf36e3</span></code>, and the teammate's main stays where it was.</p>
+                <p>Note: origin/main is a remembered position, not a live view.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>Someone pushed first</h2>
+            <p class="lede">Meanwhile the teammate pushed <code><span data-value="team-id">ec6e7e7</span></code>, a line in <code>.gitignore</code>. You committed <code><span data-value="mine3-id">ea32822</span></code>, another README line.</p>
+            <div class="happening">
+                <p>Press "git push". It is rejected: GitHub's main has a commit you do not have, and your push would drop it.</p>
+                <p>Press "git fetch". It downloads that commit and moves origin/main to <code><span data-value="team-id">ec6e7e7</span></code>; your main and your files stay as they were.</p>
+                <p>Press "git merge origin/main". The two changes are in different files, so git makes the merge commit <code><span data-value="merge3-id">390e265</span></code>. Press "git push" again: now it works.</p>
+            </div>
+            <details class="maths">
+                <summary>git pull, and the real messages</summary>
+                <p>Pressing "git merge origin/main" before the fetch says "already up to date": your copy has not seen the new commit yet.</p>
+                <p><code>git pull</code> runs <code>git fetch</code> and then brings the fetched commits into your branch. With recent git, when both sides have new commits, as here, a plain <code>git pull</code> stops and asks you to choose: <code>git pull --no-rebase</code> merges, as this step does by hand.</p>
+                <p>The page's messages are simplified. Real git reports the push as rejected and hints that you should bring in the remote's work first. For the merge it suggests the message "Merge remote-tracking branch 'origin/main' into main"; the page leaves off "into main".</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>A pull request</h2>
+            <p class="lede">Next, a change goes through review. Your branch show-students has one commit, <code><span data-value="branch-id">cfaaed0</span></code>: <code>model.py</code> also prints the number of students.</p>
+            <div class="happening">
+                <p>Press "git push -u origin show-students", then "gh pr create". A pull request asks to merge a branch into main; the box shows its description and diff (− line out, + line in).</p>
+                <p>The teammate comments, then approves (authors cannot approve their own). Press "gh pr merge 1 --merge": GitHub makes the merge commit <code><span data-value="pr1-merge-id">816c6a5</span></code> on its main. Your copy does not have it yet.</p>
+                <p>Note: with no protection on main, GitHub would merge without the approval; the next lesson shows how to require checks.</p>
+            </div>
+            <details class="maths">
+                <summary>The buttons, on the website and in gh</summary>
+                <p>Each action here is also a button on GitHub's website. <code>gh</code> is the GitHub CLI, GitHub's command-line tool. A review is a comment, an approval or a request for changes.</p>
+                <p>GitHub's default merge makes a merge commit even when main has not moved (git's <code>--no-ff</code>). Its message names the pull request and its branch; the page writes <code><span data-value="pr1-merge-msg">Merge pull request #1 from you/show-students</span></code>.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Review an agent's pull request</h2>
+            <p class="lede">Pull request #2 comes from an agent, a program that runs a model in a loop and uses tools, as in <a href="/ml/agents/">What is an agent?</a> Its task: make the tests faster.</p>
+            <div class="happening">
+                <p>Look at the diff. It sets <code>STEPS = <span data-value="steps-short">5</span></code> (it was <span data-value="steps-good">2000</span>), and raises <code>THRESHOLD</code> in <code>test_model.py</code> from <span data-value="threshold">7.5</span> to <span data-value="threshold-loose">11</span>.</p>
+                <p>The box runs the tests both ways. The mean miss, <span data-value="miss-short">10.70</span>, passes under the pull request's threshold and fails under main's. The model got worse, and the loosened test hides it.</p>
+                <p>Press "gh pr review 2 --request-changes". Review applies to every change, whoever wrote it.</p>
+                <p>Note: tasks like this often start as issues, GitHub's place for describing work.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-6">
+            <h2>Good pull request habits</h2>
+            <p class="lede">Last, bring your copy up to date, then compare the two pull requests.</p>
+            <div class="happening">
+                <p>Press "git switch main", then "git pull": a fast-forward to <code><span data-value="final-id">816c6a5</span></code>, the merge made on GitHub. Then "git branch -d show-students" removes the merged branch's label in your copy.</p>
+                <p>Look at the box. #1 changes one file and passes main's tests. #2 raises the threshold of the test it must pass, and fails main's tests.</p>
+                <p>Habits that help reviewers: one change per pull request; a description that says what changed and why; tests passing before you ask for review.</p>
+                <p>The next lesson, Automatic checks with GitHub Actions, makes GitHub run the tests on every pull request.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="last">
+            <fieldset>
+                <legend>You commit but have not pushed. What does origin/main in your copy show?</legend>
+                <label><input type="radio" name="q1" value="last"> Where GitHub's main was when your copy last talked to GitHub</label>
+                <label><input type="radio" name="q1" value="live"> Where GitHub's main is right now</label>
+                <label><input type="radio" name="q1" value="yours"> Your newest commit</label>
+            </fieldset>
+            <p class="why" data-for="last">Right. It moves only on push, fetch or pull, which is why your main can be ahead of it.</p>
+            <p class="why" data-for="live">It is not a live view: the teammate's origin/main stayed behind until they fetched.</p>
+            <p class="why" data-for="yours">Your newest commit is on main; origin/main stays behind until you push.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="fetch">
+            <fieldset>
+                <legend>Your push is rejected because GitHub's main has a commit you do not have. What next?</legend>
+                <label><input type="radio" name="q2" value="fetch"> Fetch, merge origin/main into your main, then push</label>
+                <label><input type="radio" name="q2" value="again"> Press push again until it goes through</label>
+                <label><input type="radio" name="q2" value="drop"> Delete your commit and start over</label>
+            </fieldset>
+            <p class="why" data-for="fetch">Right. Then your main holds both commits, and the push no longer drops anyone's work.</p>
+            <p class="why" data-for="again">Nothing has changed, so it is rejected again: your copy still lacks the teammate's commit.</p>
+            <p class="why" data-for="drop">No need: fetch and merge keep both your commit and the teammate's.</p>
+        </form>
+
+        <form class="q" id="q3" data-answer="changes">
+            <fieldset>
+                <legend>An agent's pull request passes its tests after raising THRESHOLD in test_model.py. What do you do?</legend>
+                <label><input type="radio" name="q3" value="changes"> Request changes: with main's threshold it fails, so the model got worse</label>
+                <label><input type="radio" name="q3" value="approve"> Approve: the tests pass</label>
+                <label><input type="radio" name="q3" value="trust"> Merge without review: a program wrote it</label>
+            </fieldset>
+            <p class="why" data-for="changes">Right. A change that loosens the test it must pass hides the problem the test was there to catch.</p>
+            <p class="why" data-for="approve">They pass only because the pull request changed the test. Under main's threshold they fail.</p>
+            <p class="why" data-for="trust">Review applies to every change, whoever or whatever wrote it.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>A remote is another copy of the repository; push sends your commits to it, fetch downloads its commits and moves origin/main, and merge or pull brings them into your branch.</li>
+            <li>A push is rejected when the remote has commits you lack: fetch, merge, then push.</li>
+            <li>A pull request asks to merge a branch, with a description, a diff and a review; a reviewer can approve or request changes.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"git fetch changes my files." It downloads commits and moves origin/main; your branch and files change only when you merge.</li>
+            <li>"origin/main is always GitHub's main." It is where GitHub's main was at your last push, fetch or pull.</li>
+            <li>"Passing tests mean the change is fine." Check what the change does to the tests: pull request #2 passed only because it raised the threshold.</li>
+        </ul>
+
+        <details class="maths">
+            <summary>Commands in this lesson</summary>
+            <ul>
+                <li><code>git remote add origin https://github.com/you/exam-marks.git</code>: names a remote copy origin (the address is an example).</li>
+                <li><code>git push -u origin main</code>: sends main to origin and remembers it as main's upstream.</li>
+                <li><code>git clone https://github.com/you/exam-marks.git</code>: makes a full copy, with origin set up.</li>
+                <li><code>git push</code>: sends your branch's new commits to its upstream; rejected when the remote has commits you lack.</li>
+                <li><code>git fetch</code>: downloads the remote's new commits and moves origin/main; your branches and files stay put.</li>
+                <li><code>git merge origin/main</code>: brings the fetched commits into your branch.</li>
+                <li><code>git pull</code>: fetch, then bring the commits in; here a fast-forward.</li>
+                <li><code>git push -u origin show-students</code>: sends a branch to GitHub, ready for a pull request.</li>
+                <li><code>gh pr create --base main --head show-students --title "…"</code>: opens a pull request.</li>
+                <li><code>gh pr review 1 --comment --body "…"</code>, <code>gh pr review 1 --approve</code>, <code>gh pr review 2 --request-changes --body "…"</code>: the three kinds of review.</li>
+                <li><code>gh pr merge 1 --merge</code>: merges the pull request on GitHub with a merge commit.</li>
+                <li><code>git switch main</code>: back to main.</li>
+                <li><code>git branch -d show-students</code>: deletes the merged branch's label in your copy.</li>
+            </ul>
+        </details>
+
+        <a class="next-lesson" href="/ml/git-ci/">Next lesson: Automatic checks with GitHub Actions →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Chacon &amp; Straub, <cite>Pro Git</cite> (2nd ed., Apress, 2014; free at git-scm.com/book), section 2.5, "Working with Remotes", and section 6.2, "Contributing to a Project", on pull requests.</li>
+            <li>The Git reference manual at git-scm.com/docs: the git-push page ("Note about fast-forwards"), and the git-fetch and git-pull pages.</li>
+            <li>GitHub Docs: "About pull request reviews" and "About pull request merges".</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The project and its students are the same as in <a href="/ml/git-save-points/">Save points: commits</a>. The history is scripted: the teammate, the agent, the commits, the pull requests and their text are fixed choices, and each step starts from the same state however you arrive. The address github.com/you/exam-marks is an example. The ids come from this page's own hash, not from real git.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

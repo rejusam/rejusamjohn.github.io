@@ -6,9 +6,9 @@
 // (T2 starts from t1Final(), and so on) and exports tN…StepState(i) and tNFinal().
 // The project's files come from git-kit.js and the data from toy-ci.js; no number is typed here.
 
-import { init, add, commit, edit, log, restore, revert, checkout, switchTo, merge, deleteBranch, resolve } from './git.js';
+import { init, add, commit, edit, log, restore, revert, checkout, switchTo, merge, deleteBranch, resolve, clone, push, fetch, pull, diff, shortId } from './git.js';
 import { kitFiles } from './git-kit.js';
-import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, THRESHOLD } from './toy-ci.js';
+import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, THRESHOLD, fit, meanMiss } from './toy-ci.js';
 
 const KIT = kitFiles();
 const must = (r) => {
@@ -300,3 +300,247 @@ export const t4Resolved = (choice) => t4Build().resolved[choice];
 // Where T4 ends and T5 starts: the conflict merged with main's line, try-faster-rate deleted; only
 // main, clean. model.py is the kit's with two comments (LEARNING_RATE 0.01, STEPS 2000 unchanged).
 export const t4Final = () => t4Build().final;
+
+// ==== T5 GitHub and pull requests ===============================================================
+// Three repositories: yours, GitHub's copy (the remote, "origin") and a teammate's clone. git.js keeps
+// a remote inside each repository (state.remote); here GitHub's copy is held once, in `github`, and
+// handed to a repository before each command that talks to it (withGitHub), so every repository sees
+// the same remote. Pull requests live on GitHub, not in git: they are plain records in `prs`.
+// Steps: 1 git remote add, push -u, and the teammate's clone; 2 a commit and git push (origin/main
+// lags until then); 3 the teammate pushed first: push rejected, fetch, merge origin/main, push;
+// 4 a branch, its pull request, a review comment, approval and the merge on GitHub; 5 an agent's pull
+// request that loosens the test's THRESHOLD, and a review that requests changes; 6 back on main,
+// git pull and git branch -d.
+
+export const T5_URL = 'https://github.com/you/exam-marks.git';
+export const T5_OWNER = 'you';
+export const T5_BRANCH = 'show-students';
+export const T5_AGENT_BRANCH = 'faster-tests';
+// The README lines of steps 2 and 3, the teammate's .gitignore line (step 3), the new print line of
+// step 4 and the loosened threshold of step 5: the smallest whole number the short run passes under.
+export const README_V6 = `${README_V5}
+Get a copy with: git clone ${T5_URL}
+`;
+export const README_V7 = `${README_V6}
+Changes go through pull requests on GitHub.
+`;
+const STUDENTS_LINE = '    print(f"students {len(HOURS)}")\n';
+const SLOPE_LINE = '    print(f"slope {b:.2f}")\n';
+export const MODEL_STUDENTS = (() => {
+  const m = t4Final().files['model.py'];
+  if (!m.includes(SLOPE_LINE)) throw new Error('model.py has no slope line: update the T5 story');
+  return m.replace(SLOPE_LINE, STUDENTS_LINE + SLOPE_LINE);
+})();
+export const SHORT_MISS = meanMiss(fit(SETTINGS_SHORT));
+export const THRESHOLD_LOOSE = Math.ceil(SHORT_MISS);
+export const MODEL_AGENT = setLine(MODEL_STUDENTS, 'STEPS', SETTINGS_GOOD.steps, SETTINGS_SHORT.steps);
+export const TEST_AGENT = setLine(KIT['test_model.py'], 'THRESHOLD', THRESHOLD, THRESHOLD_LOOSE);
+
+export const T5 = Object.freeze({
+  url: T5_URL,
+  branch: T5_BRANCH,
+  agentBranch: T5_AGENT_BRANCH,
+  readme: 'Say in the README how to get a copy',
+  team: 'Keep the virtual environment out of the repository',
+  prsLine: 'Say in the README that changes go through pull requests',
+  students: 'Print how many students the fit uses',
+  agent: 'Make the tests faster',
+  pr1: Object.freeze({
+    number: 1, branch: T5_BRANCH, author: 'you',
+    title: 'Print how many students the fit uses',
+    body: `model.py now prints the number of students before the slope and intercept, so the output says how much data the line was fitted to. Only the output changes: the fit and the tests are the same. I ran python3 -m unittest on this branch and the tests pass.`,
+    comment: `Read the diff and ran the tests on this branch: they pass, and the output gains one line, students ${STUDENTS}.`,
+    approve: 'Looks good to me.',
+  }),
+  pr2: Object.freeze({
+    number: 2, branch: T5_AGENT_BRANCH, author: 'an agent',
+    title: 'Make the tests faster',
+    body: `Training now takes ${SETTINGS_SHORT.steps} steps instead of ${SETTINGS_GOOD.steps}, so the tests finish sooner. THRESHOLD is now ${THRESHOLD_LOOSE}. All tests pass.`,
+    review: `Please keep THRESHOLD = ${THRESHOLD}. With ${SETTINGS_SHORT.steps} steps the mean miss is ${SHORT_MISS.toFixed(2)}, so the model fits worse, and raising the threshold hides that. Faster tests should not change what they check.`,
+  }),
+});
+
+const freezeDeep = (o) => {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    for (const k of Object.keys(o)) freezeDeep(o[k]);
+  }
+  return o;
+};
+const okR = (state, command) => Object.freeze({ state, command });
+const failR = (state, command, error) => Object.freeze({ state, command, error });
+
+// `git remote add origin <url>`: an empty repository on GitHub, named origin. (git.js has no such
+// command; the remote starts empty, as a new GitHub repository does when created with no files.)
+export function remoteAdd(s, url = T5_URL) {
+  const command = `git remote add origin ${url}`;
+  if (s.remote) return failR(s, command, 'remote origin already exists');
+  const empty = init({}).state;
+  return okR(freezeDeep({ ...s, remote: empty, tracking: {} }), command);
+}
+
+// The repository `s` with GitHub's copy as its remote.
+export const withGitHub = (s, github) => (s.remote === github ? s : freezeDeep({ ...s, remote: github }));
+
+// A world: {mine, team, agent, github, prs}. Run op on one repository against GitHub's copy; on success
+// GitHub's copy becomes whatever the op left as that repository's remote (push changes it).
+export function onRepo(world, who, op, ...args) {
+  const repo = world.github ? withGitHub(world[who], world.github) : world[who];
+  const r = op(repo, ...args);
+  if (r.error) return Object.freeze({ world, command: r.command, error: r.error, kind: r.kind });
+  const next = freezeDeep({ ...world, [who]: r.state, github: r.state.remote ?? world.github });
+  const out = { world: next, command: r.command };
+  if (r.kind) out.kind = r.kind;
+  return Object.freeze(out);
+}
+
+// The teammate's (or the agent's) clone of GitHub's copy.
+export function cloneInto(world, who) {
+  const command = `git clone ${T5_URL}`;
+  if (world[who]) return Object.freeze({ world, command, error: "destination path 'exam-marks' already exists and is not an empty directory" });
+  if (!world.github || !world.github.branches.main) return Object.freeze({ world, command, error: 'GitHub\'s copy is empty: push to it first' });
+  const r = clone(world.github, T5_URL);
+  return Object.freeze({ world: freezeDeep({ ...world, [who]: r.state }), command });
+}
+
+// Pull requests (GitHub's, not git's). A record: {number, branch, title, body, author, base (main's
+// commit when it was opened), events [{who, kind: 'opened'|'comment'|'approve'|'changes', text}],
+// state 'open'|'merged', merge (the merge commit's id)}.
+export function prOpen(world, spec) {
+  const command = `gh pr create --base main --head ${spec.branch} --title "${spec.title}"`;
+  const gh = world.github;
+  if (!gh || !Object.hasOwn(gh.branches, spec.branch)) return Object.freeze({ world, command, error: `the branch ${spec.branch} is not on GitHub: push it first` });
+  if (world.prs.some((p) => p.branch === spec.branch && p.state === 'open')) return Object.freeze({ world, command, error: `a pull request for ${spec.branch} is already open` });
+  const pr = { number: spec.number, branch: spec.branch, title: spec.title, body: spec.body, author: spec.author,
+    base: gh.branches.main, events: [{ who: spec.author, kind: 'opened', text: spec.body }], state: 'open', merge: null };
+  return Object.freeze({ world: freezeDeep({ ...world, prs: [...world.prs, pr] }), command });
+}
+
+const REVIEW_FLAG = { comment: '--comment', approve: '--approve', changes: '--request-changes' };
+export const reviewCommand = (n, kind, text) => `gh pr review ${n} ${REVIEW_FLAG[kind]}${text ? ` --body "${text}"` : ''}`;
+
+export function prReview(world, n, who, kind, text = '') {
+  const command = reviewCommand(n, kind, text);
+  const pr = world.prs.find((p) => p.number === n);
+  if (!pr) return Object.freeze({ world, command, error: `no pull request #${n}` });
+  if (pr.state !== 'open') return Object.freeze({ world, command, error: `pull request #${n} is already merged` });
+  if (kind !== 'comment' && who === pr.author) return Object.freeze({ world, command, error: 'pull request authors cannot approve their own pull requests or request changes on them' });
+  const prs = world.prs.map((p) => (p.number === n ? { ...p, events: [...p.events, { who, kind, text }] } : p));
+  return Object.freeze({ world: freezeDeep({ ...world, prs }), command });
+}
+
+// Merge a pull request on GitHub with a merge commit (GitHub merges with --no-ff, so it makes a merge
+// commit even when main has not moved). The message is in the style of GitHub's default, which names
+// the pull request's number and branch.
+export const prMergeMessage = (pr) => `Merge pull request #${pr.number} from ${T5_OWNER}/${pr.branch}`;
+export function prMerge(world, n) {
+  const command = `gh pr merge ${n} --merge`;
+  const pr = world.prs.find((p) => p.number === n);
+  if (!pr) return Object.freeze({ world, command, error: `no pull request #${n}` });
+  if (pr.state !== 'open') return Object.freeze({ world, command, error: `pull request #${n} is already merged` });
+  const gh = world.github;
+  const main = gh.branches.main, tip = gh.branches[pr.branch];
+  const r = merge(gh, pr.branch);
+  if (r.error || r.kind === 'conflict') return Object.freeze({ world, command, error: r.error || 'this branch has conflicts with main: resolve them first' });
+  if (r.kind === 'up to date') return Object.freeze({ world, command, error: 'nothing to merge' });
+  // The tree git's merge gives, recorded as a merge commit with GitHub's message.
+  const tree = r.state.commits[r.state.branches.main].tree;
+  const message = prMergeMessage(pr);
+  const parents = [main, tip];
+  const id = shortId(parents, message, tree);
+  const github = freezeDeep({ ...gh, commits: { ...gh.commits, [id]: { id, parents, message, tree } },
+    branches: { ...gh.branches, main: id }, files: { ...tree }, index: { ...tree } });
+  const prs = world.prs.map((p) => (p.number === n ? { ...p, state: 'merged', merge: id } : p));
+  return Object.freeze({ world: freezeDeep({ ...world, github, prs }), command });
+}
+
+// The files a pull request changes: base (main when it was opened) against the branch's newest commit.
+export function prFiles(world, n) {
+  const pr = world.prs.find((p) => p.number === n);
+  const gh = world.github;
+  const tipId = gh.branches[pr.branch];
+  const a = gh.commits[pr.base].tree, b = gh.commits[tipId].tree;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()
+    .filter((p) => a[p] !== b[p])
+    .map((p) => Object.freeze({ path: p, rows: diff(a[p] ?? '', b[p] ?? '') }));
+}
+
+const T5_START = Object.freeze({ mine: null, team: null, agent: null, github: null, prs: Object.freeze([]) });
+const mustW = (r) => {
+  if (r.error) throw new Error(`story step failed: ${r.command}: ${r.error}`);
+  return r.world;
+};
+const commitIn = (world, who, path, text, message) => {
+  let w = mustW(onRepo(world, who, edit, path, text));
+  w = mustW(onRepo(w, who, add, path));
+  return mustW(onRepo(w, who, commit, message));
+};
+
+let t5Cache = null;
+function t5Build() {
+  if (t5Cache) return t5Cache;
+  const s0 = freezeDeep({ ...T5_START, mine: t4Final() });
+  // Step 1: remote add, push -u, the teammate's clone.
+  const addedMine = must(remoteAdd(s0.mine));
+  const added = freezeDeep({ ...s0, mine: addedMine, github: addedMine.remote });
+  const pushed1 = mustW(onRepo(added, 'mine', push));
+  const cloned = mustW(cloneInto(pushed1, 'team'));
+  // Step 2: a README commit, then push.
+  const s1 = commitIn(cloned, 'mine', 'README.md', README_V6, T5.readme);
+  const pushed2 = mustW(onRepo(s1, 'mine', push));
+  // Step 3: the teammate pulls (a fast-forward), commits .gitignore and pushes; you commit README.
+  let s2 = mustW(onRepo(pushed2, 'team', pull));
+  s2 = commitIn(s2, 'team', '.gitignore', GITIGNORE_VENV, T5.team);
+  s2 = mustW(onRepo(s2, 'team', push));
+  s2 = commitIn(s2, 'mine', 'README.md', README_V7, T5.prsLine);
+  const rejected = onRepo(s2, 'mine', push);
+  if (!rejected.error) throw new Error('T5 story: the push should be rejected');
+  const fetched = mustW(onRepo(s2, 'mine', fetch));
+  const mergedO = mustW(onRepo(fetched, 'mine', merge, 'origin/main'));
+  const synced = mustW(onRepo(mergedO, 'mine', push));
+  // Step 4: a branch with one commit, pushed; the pull request, a comment, approval, the merge.
+  let s3 = mustW(onRepo(synced, 'mine', switchTo, T5_BRANCH, { create: true }));
+  s3 = commitIn(s3, 'mine', 'model.py', MODEL_STUDENTS, T5.students);
+  const branchPushed = mustW(onRepo(s3, 'mine', push));
+  const opened = mustW(prOpen(branchPushed, T5.pr1));
+  const commented = mustW(prReview(opened, 1, 'teammate', 'comment', T5.pr1.comment));
+  const approved = mustW(prReview(commented, 1, 'teammate', 'approve', T5.pr1.approve));
+  const merged1 = mustW(prMerge(approved, 1));
+  // Step 5: an agent clones, branches, sets STEPS to the short run and loosens THRESHOLD, pushes and
+  // opens pull request #2. You request changes.
+  let s4 = mustW(cloneInto(merged1, 'agent'));
+  s4 = mustW(onRepo(s4, 'agent', switchTo, T5_AGENT_BRANCH, { create: true }));
+  s4 = mustW(onRepo(s4, 'agent', edit, 'model.py', MODEL_AGENT));
+  s4 = mustW(onRepo(s4, 'agent', edit, 'test_model.py', TEST_AGENT));
+  s4 = mustW(onRepo(s4, 'agent', add, ['model.py', 'test_model.py']));
+  s4 = mustW(onRepo(s4, 'agent', commit, T5.agent));
+  s4 = mustW(onRepo(s4, 'agent', push));
+  s4 = mustW(prOpen(s4, T5.pr2));
+  const changes = mustW(prReview(s4, 2, 'you', 'changes', T5.pr2.review));
+  // Step 6: back on main, git pull (a fast-forward to the pull request's merge), delete the branch.
+  let fin = mustW(onRepo(changes, 'mine', switchTo, 'main'));
+  fin = mustW(onRepo(fin, 'mine', pull));
+  fin = mustW(onRepo(fin, 'mine', deleteBranch, T5_BRANCH));
+  t5Cache = Object.freeze({
+    steps: Object.freeze([s0, s1, s2, s3, s4, changes]),
+    added,
+    afterStep: Object.freeze([cloned, pushed2, synced, merged1, changes, fin]),
+    fetched,
+    final: fin,
+  });
+  return t5Cache;
+}
+
+// The world each T5 step starts from (i = 0…5): {mine, team, agent, github, prs}. Step 1 starts with
+// your copy alone (no remote); later steps start part-way, as the lesson text says.
+export const t5StepState = (i) => t5Build().steps[i];
+// The world after the story's commands in step i (i = 0…5).
+export const t5AfterStep = (i) => t5Build().afterStep[i];
+// Step 3 after git fetch, before git merge origin/main.
+export const t5Fetched = () => t5Build().fetched;
+// Step 1 after git remote add origin (GitHub's copy empty).
+export const t5Added = () => t5Build().added;
+// Where T5 ends and T6 starts: your main equals GitHub's main (pull request #1 merged); pull request
+// #2 (STEPS = 5, THRESHOLD loosened) is still open with changes requested; show-students is deleted in
+// your copy but still on GitHub.
+export const t5Final = () => t5Build().final;
