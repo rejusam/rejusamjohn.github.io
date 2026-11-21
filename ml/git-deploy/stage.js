@@ -514,6 +514,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       tabs.append(t);
     });
     const selectCode = () => {
+      if (!pre.isConnected) return; // the stage was redrawn while the clipboard answered
       const range = doc.createRange();
       range.selectNodeContents(pre);
       const sel = doc.getSelection();
@@ -528,6 +529,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
         select: selectCode,
         setLabel: (t) => { copyBtn.textContent = t; },
       });
+      if (!copyBtn.isConnected) return;
       announce(how === 'copied' ? `${path} copied.` : `${path} is selected: press Ctrl+C, or ⌘C on a Mac, to copy it.`);
     });
     head.append(name, copyBtn);
