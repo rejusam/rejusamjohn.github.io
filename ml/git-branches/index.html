@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Branches: try ideas safely · ML Explorer</title>
+    <meta name="description" content="Try an idea on its own branch while main keeps working, then merge it back with a fast-forward or a merge commit and delete the branch, on the exam-mark project. Every id and score is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/git-branches/">
+    <meta property="og:title" content="Branches: try ideas safely · ML Explorer">
+    <meta property="og:description" content="Try an idea on its own branch while main keeps working, then merge it back with a fast-forward or a merge commit and delete the branch, on the exam-mark project. Every id and score is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/git-branches/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="git-branches">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Toolkit · Git</p>
+        <h1>Branches: try ideas safely</h1>
+        <p class="promise">Try an idea on the exam-mark project without risking the version that works, then bring it back into main with Git, or leave it.</p>
+        <p class="meta">About 10 minutes · Every id and score is computed in your browser</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The project is the one from <a href="/ml/git-undo/">See changes and undo them</a>: the exam-mark model from <a href="/ml/what-is-a-model/">What is a model?</a>, with its history on one branch, main. In this lesson you try training for longer on a branch of its own, check the score, and merge the result back.</p>
+        <p>The score is the mean miss: the average distance, in marks, between the fitted line and the students. The tests pass when it is below <span data-value="threshold">7.5</span>.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>what a branch is (a label on a commit) and what HEAD marks</li>
+            <li>how to try an idea on a branch while main keeps working</li>
+            <li>how merging works, fast-forward or merge commit, and when to delete a branch</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 150"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>A branch is a label</h2>
+            <p class="lede">The project from the last lesson has one branch, main.</p>
+            <div class="happening">
+                <p>Look at the graph: the label "HEAD → main" sits on the newest commit, <code><span data-value="start-id">ce5c319</span></code>. A branch is just a name that points at one commit; HEAD marks where you are.</p>
+                <p>Press "git branch try-more-steps". A second label appears on the same commit. Nothing else changes: no new commit, the same files, and HEAD still on main.</p>
+                <p>Press "git switch try-more-steps": HEAD moves to the new label. The files stay the same, because both labels point at the same commit.</p>
+                <p>Note: as before, this page runs a small model of git's ideas, not git itself.</p>
+            </div>
+            <details class="maths">
+                <summary>Where the name main comes from</summary>
+                <p>Depending on its version and settings, <code>git init</code> calls the first branch <code>master</code> or <code>main</code>. Neither name is special to git. The box "git branch" lists the branches as <code>git branch</code> does, with a * on the one you are on.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>Try an idea on its own branch</h2>
+            <p class="lede">Now try more training steps without touching main.</p>
+            <div class="happening">
+                <p>Press "git switch -c try-more-steps": it makes the branch and switches to it in one go. Then edit <code>model.py</code> to <code>STEPS = <span data-value="steps-more">4000</span></code>, stage it and commit.</p>
+                <p>Look at the graph: the new commit, <code><span data-value="more-id">6fc99c3</span></code>, moves only the try-more-steps label forward. main still points at <code><span data-value="start-id">ce5c319</span></code>.</p>
+                <p>Look at the list: each commit's mean miss, worked out from its own <code>model.py</code>. <code><span data-value="start-id">ce5c319</span></code> scores <span data-value="miss-good">5.65</span>; <code><span data-value="more-id">6fc99c3</span></code> scores <span data-value="miss-more">5.66</span>, about the same. By <span data-value="steps-good">2000</span> steps the line had almost stopped moving, so more steps buy nothing.</p>
+            </div>
+            <details class="maths">
+                <summary>Why more steps score a little worse</summary>
+                <p>Gradient descent makes the mean of the squared misses smaller at every step here; after <span data-value="steps-good">2000</span> steps the changes are tiny. The score on the page averages plain distances, not squared ones, so the two need not move together: the slightly better line for squared misses is a hair worse on plain distance. See <a href="/ml/gradient-descent/">Gradient descent</a> for how the steps work.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>main keeps working</h2>
+            <p class="lede">Next, go back to main while the experiment waits.</p>
+            <div class="happening">
+                <p>Press "git switch main". HEAD moves to main, and the folder changes with it. Look at the line under the buttons: <code>model.py</code> has <code>STEPS = <span data-value="steps-good">2000</span></code> again, mean miss <span data-value="miss-good">5.65</span>.</p>
+                <p>Nothing was lost. Press "git switch try-more-steps" and <code>STEPS = <span data-value="steps-more">4000</span></code> comes back, from commit <code><span data-value="more-id">6fc99c3</span></code>.</p>
+                <p>So main keeps the version that works. Whoever takes main gets passing tests, whatever the branch is trying.</p>
+                <p>Note: git refuses to switch if the switch would overwrite your unsaved edits. Commit or restore them first.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Merge the branch into main</h2>
+            <p class="lede">More steps did not help, so a second commit on the branch, <code><span data-value="keep-id">af65b8e</span></code>, puts <code>STEPS</code> back and notes the result in the README. Now, from main, merge it.</p>
+            <div class="happening">
+                <p>Press "git merge try-more-steps". main has no commit the branch lacks, so git just moves the main label forward to <code><span data-value="keep-id">af65b8e</span></code>. This is a fast-forward: no new commit.</p>
+                <p>Now choose "main moved on" in the "History" menu. Here main got a commit of its own, <code><span data-value="moved-id">ae555ce</span></code>, while the branch was out. Merge again: git makes a merge commit, <code><span data-value="merge-id">5e0323e</span></code>, with two parents, one from each line, holding both changes.</p>
+                <p>Look at the graph: the merge commit joins the two lines.</p>
+            </div>
+            <details class="maths">
+                <summary>The merge message, and merging twice</summary>
+                <p>The page uses the message <code><span data-value="merge-msg">Merge branch 'try-more-steps'</span></code>. Real git suggests <code>Merge branch 'try-more-steps' into main</code> (by default it leaves out "into" only for a branch named master) and opens your editor so you can add why.</p>
+                <p>The two sides changed different files, so git combined them by itself. When both change the same lines, git stops and asks: the next lesson. Merge again after either merge and git says it is already up to date.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Delete the merged branch</h2>
+            <p class="lede">Last, tidy up: the branch's work is on main now.</p>
+            <div class="happening">
+                <p>Press "git branch -d try-more-steps". The label goes; every commit stays, because main reaches them all. Look at the graph: one label, "HEAD → main", on <code><span data-value="keep-id">af65b8e</span></code>.</p>
+                <p>Name a branch for what it tries, short: try-more-steps, fix-slope-test. Names like test or my-branch say nothing a week later. A name cannot contain spaces, so use hyphens.</p>
+                <p>Note: <code>git branch -d</code> refuses to delete a branch with commits that are not merged yet. <code>git branch -D</code> deletes it anyway, and those commits lose their label.</p>
+                <p>The next lesson, merge conflicts, shows what happens when both sides change the same line.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="label">
+            <fieldset>
+                <legend>What is a branch in git?</legend>
+                <label><input type="radio" name="q1" value="label"> A name that points at one commit, and moves forward when you commit on it</label>
+                <label><input type="radio" name="q1" value="copy"> A full copy of the project's files, kept in a separate folder</label>
+                <label><input type="radio" name="q1" value="fixed"> A fixed list of commits that never changes</label>
+            </fieldset>
+            <p class="why" data-for="label">Right. Making one adds only a label; committing on it moves that label to the new commit.</p>
+            <p class="why" data-for="copy">Making a branch adds only a label: no new commit and the same files. Switching changes the files in the one folder you have.</p>
+            <p class="why" data-for="fixed">A branch moves: committing on try-more-steps moved its label to the new commit, and a merge moved main forward.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="ff">
+            <fieldset>
+                <legend>You merge a branch into main, and main has no commit the branch lacks. What does git do?</legend>
+                <label><input type="radio" name="q2" value="ff"> Moves main forward to the branch's newest commit: a fast-forward</label>
+                <label><input type="radio" name="q2" value="mergecommit"> Makes a merge commit with two parents</label>
+                <label><input type="radio" name="q2" value="refuse"> Refuses until the branch is deleted</label>
+            </fieldset>
+            <p class="why" data-for="ff">Right. There is nothing to combine, so only the label moves and no commit is made.</p>
+            <p class="why" data-for="mergecommit">That happens when main has moved on with a commit of its own, as in the "main moved on" history.</p>
+            <p class="why" data-for="refuse">You merge first and delete afterwards: git branch -d deletes a branch once its commits are merged.</p>
+        </form>
+
+        <form class="q" id="q3" data-answer="back">
+            <fieldset>
+                <legend>On try-more-steps, model.py has STEPS = <span data-value="steps-more">4000</span>, committed. You switch to main. What does model.py in the folder hold?</legend>
+                <label><input type="radio" name="q3" value="back"> main's version, STEPS = <span data-value="steps-good">2000</span>; the experiment waits on its branch</label>
+                <label><input type="radio" name="q3" value="keeps"> STEPS = <span data-value="steps-more">4000</span>, until you merge</label>
+                <label><input type="radio" name="q3" value="lost"> main's version, and the experiment's commit is deleted</label>
+            </fieldset>
+            <p class="why" data-for="back">Right. Switching brings the folder to the commit main points at; switching back brings the experiment back.</p>
+            <p class="why" data-for="keeps">Switching changes the folder to match the branch you switch to. The experiment stays in its commit.</p>
+            <p class="why" data-for="lost">Nothing is lost: the commit is still there, and git switch try-more-steps brings it back.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>A branch is a label on a commit; HEAD marks the branch you are on. Committing moves only that branch's label.</li>
+            <li>Try ideas on a branch: main keeps the version that works, and git switch brings each version's files back.</li>
+            <li>Merging moves main forward (a fast-forward) when main has not moved, and makes a merge commit when it has. Delete a branch once it is merged.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"A branch copies the whole project." It is a label on a commit; the files come from the commit it points at.</li>
+            <li>"Merging always makes a merge commit." When main has not moved, git only moves the label forward.</li>
+            <li>"Deleting a merged branch deletes its work." Only the label goes; main still reaches every commit.</li>
+        </ul>
+
+        <details class="maths">
+            <summary>Commands in this lesson</summary>
+            <ul>
+                <li><code>git branch try-more-steps</code>: makes a branch on the commit you are on, without switching to it.</li>
+                <li><code>git branch</code>: lists the branches, with a * on the one you are on.</li>
+                <li><code>git switch try-more-steps</code>: moves HEAD to that branch and changes the folder to match.</li>
+                <li><code>git switch -c try-more-steps</code>: makes the branch and switches to it in one go.</li>
+                <li><code>git add model.py</code> and <code>git commit -m "message"</code>: stage the edit, then commit it on the branch you are on.</li>
+                <li><code>git switch main</code>: goes back to main.</li>
+                <li><code>git merge try-more-steps</code>: brings that branch's commits into the branch you are on, by a fast-forward or a merge commit.</li>
+                <li><code>git branch -d try-more-steps</code>: deletes the label once its commits are merged.</li>
+                <li><code>git branch -D try-more-steps</code>: not used here; deletes the label even if its commits are not merged.</li>
+            </ul>
+        </details>
+
+        <a class="next-lesson" href="/ml/git-conflicts/">Next lesson: Merge conflicts →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Chacon &amp; Straub, <cite>Pro Git</cite> (2nd ed., Apress, 2014; free at git-scm.com/book), section 3.1, "Branches in a Nutshell": a branch as a movable pointer, and HEAD.</li>
+            <li><cite>Pro Git</cite>, section 3.2, "Basic Branching and Merging": fast-forward and merge commits, and deleting a merged branch.</li>
+            <li>The Git reference manual at git-scm.com/docs: the pages for git-branch, git-switch and git-merge.</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The project and its students are the same as in <a href="/ml/git-save-points/">Save points: commits</a>. The history is scripted: the branch, its two commits, main's extra commit in the "main moved on" history and the messages are fixed choices, and each step starts from the same state however you arrive. The ids come from this page's own hash, not from real git.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

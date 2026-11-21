@@ -6,7 +6,7 @@
 // (T2 starts from t1Final(), and so on) and exports tN…StepState(i) and tNFinal().
 // The project's files come from git-kit.js and the data from toy-ci.js; no number is typed here.
 
-import { init, add, commit, edit, log, restore, revert, checkout, switchTo } from './git.js';
+import { init, add, commit, edit, log, restore, revert, checkout, switchTo, merge, deleteBranch } from './git.js';
 import { kitFiles } from './git-kit.js';
 import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, THRESHOLD } from './toy-ci.js';
 
@@ -166,3 +166,60 @@ export const t2LookBack = (id) => must(checkout(t2StepState(3), id));
 export const t2BackOnMain = (id) => must(switchTo(t2LookBack(id), 'main'));
 // Where T2 ends and T3 starts: seven commits on main, the last one a revert; model.py is the kit's.
 export const t2Final = () => t2Build().final;
+
+// ==== T3 Branches: try ideas safely =============================================================
+// Steps: 1 a branch is a label (git branch), 2 git switch -c try-more-steps and a commit that raises
+// STEPS, 3 switch back: main's files return, 4 merge into main (a fast-forward; a variant where main
+// moved on gives a merge commit), 5 delete the merged branch.
+
+export const T3_BRANCH = 'try-more-steps';
+// The experiment: twice the training steps.
+export const STEPS_MORE = 2 * SETTINGS_GOOD.steps;
+export const MODEL_MORE = setLine(MODEL_V2, 'STEPS', SETTINGS_GOOD.steps, STEPS_MORE);
+// The branch's second commit puts STEPS back and records the result in the README.
+export const README_V4 = `${README_V3}
+Tried ${STEPS_MORE} training steps: the mean miss did not improve, so STEPS stays at ${SETTINGS_GOOD.steps}.
+`;
+// The variant's commit on main while the branch is out: one more line in .gitignore.
+export const GITIGNORE_VENV = `${KIT['.gitignore']}.venv/\n`;
+
+export const T3 = Object.freeze({
+  branch: T3_BRANCH,
+  more: `Try ${STEPS_MORE} training steps`,
+  keep: `Keep ${SETTINGS_GOOD.steps} steps: ${STEPS_MORE} did not improve the fit`,
+  venv: 'Keep the virtual environment out of the repository',
+});
+
+let t3Cache = null;
+function t3Build() {
+  if (t3Cache) return t3Cache;
+  const start = t2Final();
+  const onBranch = must(switchTo(start, T3_BRANCH, { create: true }));
+  const more = must(commit(must(add(must(edit(onBranch, 'model.py', MODEL_MORE)), 'model.py')), T3.more));
+  const keepEdited = must(edit(must(edit(more, 'model.py', MODEL_V2)), 'README.md', README_V4));
+  const keep = must(commit(must(add(keepEdited, ['model.py', 'README.md'])), T3.keep));
+  // Fast-forward story: back on main, which has not moved, then merge.
+  const ffBefore = must(switchTo(keep, 'main'));
+  const ffMerged = must(merge(ffBefore, T3_BRANCH));
+  const fin = must(deleteBranch(ffMerged, T3_BRANCH));
+  // Replayed variant from the same start: the same two branch commits, and main gets a commit of
+  // its own (.venv/ in .gitignore) before the merge, so the merge makes a merge commit.
+  const backOnMain = must(switchTo(keep, 'main'));
+  const movedBefore = must(commit(must(add(must(edit(backOnMain, '.gitignore', GITIGNORE_VENV)), '.gitignore')), T3.venv));
+  const movedMerged = must(merge(movedBefore, T3_BRANCH));
+  t3Cache = Object.freeze({
+    steps: Object.freeze([start, start, more, ffBefore, ffMerged]),
+    movedBefore,
+    movedMerged,
+    final: fin,
+  });
+  return t3Cache;
+}
+
+// The state each T3 step starts from (i = 0…4).
+export const t3StepState = (i) => t3Build().steps[i];
+// Step 4's variant: main moved on (one commit of its own) before the merge, and after it.
+export const t3MovedBefore = () => t3Build().movedBefore;
+export const t3MovedMerged = () => t3Build().movedMerged;
+// Where T3 ends and T4 starts: the branch merged (fast-forward) and deleted; model.py is the kit's.
+export const t3Final = () => t3Build().final;
