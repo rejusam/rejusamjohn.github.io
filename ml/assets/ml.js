@@ -1,7 +1,7 @@
 // Entry point for every ML Explorer page:
 // <script type="module" src="/ml/assets/ml.js"></script>
 
-import { PATH, TOOLKIT, TOTAL_LIVE, mainDoneCount, lessonHref, startLink, firstNotDone } from './path.js';
+import { PATH, TOOLKIT, TOTAL_LIVE, mainDoneCount, toolkitDoneCount, lessonHref, startLink, firstNotDone } from './path.js';
 import { createProgress } from './progress.js';
 import { initCoffee } from './coffee.js';
 import { startLesson } from './engine.js';
@@ -252,6 +252,25 @@ function initHub(list) {
   }
 }
 
+// --- The landing page's Toolkit band: ticks and its own x / 7 count ---
+// The main path's count never includes these lessons.
+
+function initToolkitBand(band) {
+  const isDone = (slug) => progress.get(slug).done;
+  for (const a of band.querySelectorAll('a[data-tk-slug]')) {
+    if (!isDone(a.dataset.tkSlug)) continue;
+    a.classList.add('is-done');
+    a.appendChild(make('span', 'vh', ' (done)'));
+  }
+  const count = band.querySelector('[data-tk-count]');
+  if (count) {
+    const done = toolkitDoneCount(isDone);
+    const shown = make('span', null, `${done} / ${TOOLKIT.lessons.length}`);
+    shown.setAttribute('aria-hidden', 'true');
+    count.replaceChildren(shown, make('span', 'vh', `${done} of ${TOOLKIT.lessons.length} Toolkit lessons done`));
+  }
+}
+
 // --- The site menu on phones (the same links as the home page) ---
 
 function initSiteNav() {
@@ -298,6 +317,8 @@ initCoffee(document);
 
 const hubPath = document.querySelector('ol.hub-path');
 if (hubPath) initHub(hubPath);
+const hubToolkit = document.querySelector('section.hub-toolkit');
+if (hubToolkit) initToolkitBand(hubToolkit);
 const hubDemo = document.querySelector('.hub-demo');
 if (hubDemo) {
   try {

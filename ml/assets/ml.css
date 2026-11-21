@@ -3821,3 +3821,134 @@ html:not(.js) .hub-demo {
 @media (max-width: 640px) {
   .gf { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Landing: the Toolkit band, beside the path ---------- */
+.hub-toolkit {
+  position: relative;
+  margin-top: 48px;
+  padding: 28px 0 0 64px;
+  border-top: 1px solid var(--ml-line);
+}
+
+.hub-tk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--ml-s4);
+  min-height: 40px;
+}
+
+.hub-toolkit .hub-lv {
+  position: absolute;
+  left: 0;
+  top: 28px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--ml-cyan);
+  border-radius: var(--ml-radius-sm);
+  background: var(--ml-bg);
+  color: var(--ml-cyan);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.hub-toolkit h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.hub-tk-count {
+  display: none;
+  margin-left: auto;
+  font-family: var(--ml-mono);
+  font-size: var(--ml-t-label);
+  color: var(--ml-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.js .hub-tk-count {
+  display: block;
+}
+
+.hub-tk-list {
+  list-style: none;
+  padding: 0;
+  margin-top: var(--ml-s4);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 10px;
+}
+
+.hub-tk-list a {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  height: 100%;
+  padding: 10px 14px;
+  background: var(--ml-surface);
+  border: 1px solid var(--ml-line);
+  border-radius: var(--ml-radius-sm);
+  color: var(--ml-strong);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: border-color var(--ml-fast) var(--ml-ease);
+}
+
+.hub-tk-list a:hover {
+  border-color: color-mix(in srgb, var(--ml-cyan) 55%, var(--ml-line));
+}
+
+.hub-tk-list a:focus-visible {
+  outline: 2px solid var(--ml-cyan);
+  outline-offset: 2px;
+}
+
+.hub-tk-n {
+  flex: none;
+  font-family: var(--ml-mono);
+  font-size: var(--ml-t-label);
+  font-weight: 500;
+  color: var(--ml-cyan);
+}
+
+.hub-tk-list a.is-done {
+  border-color: color-mix(in srgb, var(--ml-cyan) 45%, var(--ml-line));
+}
+
+.hub-tk-list a.is-done::after {
+  content: '\2713';
+  margin-left: auto;
+  color: var(--ml-cyan);
+  font-weight: 500;
+}
+
+.complete .toolkit-link {
+  font-size: var(--ml-t-info);
+}
+
+@media (max-width: 760px) {
+  .hub-toolkit {
+    margin-top: 56px;
+    padding-left: 48px;
+  }
+
+  .hub-toolkit .hub-lv {
+    width: 32px;
+    height: 32px;
+    font-size: 0.6875rem;
+  }
+
+  .hub-tk-count {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .hub-tk-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

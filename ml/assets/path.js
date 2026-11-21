@@ -92,6 +92,9 @@ export const PATH = [
 // title is for the lesson's own page.
 export const TOOLKIT = {
   track: 'T',
+  // Same field the levels carry, so findLesson(slug).level.level is never
+  // undefined for a Toolkit lesson.
+  level: 'T',
   name: 'Toolkit: Git',
   lessons: [
     { slug: 'git-save-points', title: 'Save points: commits', navTitle: 'Save points' },
@@ -109,6 +112,9 @@ export const TOTAL_LIVE = PATH.flatMap((l) => l.lessons).length;
 // How many main-path lessons are done; Toolkit lessons never count here.
 // isDone(slug) says whether a lesson is done.
 export const mainDoneCount = (isDone) => PATH.flatMap((l) => l.lessons).filter((l) => isDone(l.slug)).length;
+
+// How many Toolkit lessons are done; main-path lessons never count here.
+export const toolkitDoneCount = (isDone) => TOOLKIT.lessons.filter((l) => isDone(l.slug)).length;
 
 export const lessonHref = (slug) => `/ml/${slug}/`;
 

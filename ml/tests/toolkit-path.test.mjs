@@ -24,7 +24,7 @@ function memory() {
 test('main path unchanged', () => {
   assert.deepEqual(PATH.map((l) => l.level), ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7']);
   assert.equal(TOTAL_LIVE, 42);
-  assert.equal(PATH.flatMap((l) => l.lessons).length, 42);
+  assert.equal(PATH.flatMap((l) => l.lessons).length, TOTAL_LIVE);
   assert.equal(PATH.flatMap((l) => l.lessons).some((l) => l.slug.startsWith('git-')), false);
 });
 
@@ -36,10 +36,12 @@ test('toolkit has seven lessons with the table\'s slugs and titles', () => {
   assert.equal(f.level, TOOLKIT);
   assert.equal(f.lesson.navTitle, 'Automatic checks');
   assert.equal(findLesson('slopes').level.level, 'L1');
+  // Toolkit lessons carry a level too, so no caller shows 'undefined'.
+  for (const l of TOOLKIT.lessons) assert.equal(findLesson(l.slug).level.level, TOOLKIT.track);
 });
 
 test('nextLesson stays inside the track', () => {
-  for (let i = 0; i < 6; i++) assert.equal(nextLesson(TABLE[i][0]).slug, TABLE[i + 1][0]);
+  for (let i = 0; i < TABLE.length - 1; i++) assert.equal(nextLesson(TABLE[i][0]).slug, TABLE[i + 1][0]);
   assert.equal(nextLesson('git-deploy'), null);
   assert.equal(nextLesson('build-an-agent'), null);
 });
@@ -53,14 +55,14 @@ test('firstNotDone and startLink ignore the track', () => {
 
 test('search lists toolkit lessons under Toolkit with nav titles', () => {
   const idx = lessonIndex();
-  assert.equal(idx.length, 49);
+  assert.equal(idx.length, TOTAL_LIVE + TOOLKIT.lessons.length);
   const tk = idx.filter((i) => i.levelName === 'Toolkit');
   assert.deepEqual(tk.map((i) => i.slug), TABLE.map((t) => t[0]));
   assert.deepEqual(tk.map((i) => i.title), TABLE.map((t) => t[2]));
-  assert.deepEqual(tk.map((i) => i.level), ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']);
-  assert.equal(idx.slice(0, 42).some((i) => i.levelName === 'Toolkit'), false);
+  assert.deepEqual(tk.map((i) => i.level), TOOLKIT.lessons.map((_, i) => `${TOOLKIT.track}${i + 1}`));
+  assert.equal(idx.slice(0, TOTAL_LIVE).some((i) => i.levelName === 'Toolkit'), false);
   assert.equal(searchLessons('branches')[0].slug, 'git-branches');
-  assert.equal(searchLessons('toolkit').length, 7);
+  assert.equal(searchLessons('toolkit').length, TOOLKIT.lessons.length);
   assert.equal(searchLessons('undo')[0].slug, 'git-undo');
 });
 

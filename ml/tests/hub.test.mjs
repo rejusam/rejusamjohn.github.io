@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { PATH, TOTAL_LIVE, lessonHref, firstNotDone, startLink, nextLesson } from '../assets/path.js';
+import { PATH, TOOLKIT, TOTAL_LIVE, lessonHref, firstNotDone, startLink, nextLesson, toolkitDoneCount } from '../assets/path.js';
 import { mean, variance, sd, olsFit, mse, mae } from '../assets/maths.js';
 import { sigmoid, logLoss, gini, accuracy, confusion } from '../assets/classify.js';
 import { inertia, pca2 } from '../assets/unsupervised.js';
@@ -116,9 +116,89 @@ test('landing JSON-LD describes the course and every live lesson', () => {
     assert.equal(ld[k].name, 'Reju Sam John');
   }
   assert.deepEqual(
-    ld.hasPart.map((p) => [p['@type'], p.name, p.url]),
+    ld.hasPart.slice(0, LIVE.length).map((p) => [p['@type'], p.name, p.url]),
     LIVE.map((l) => ['LearningResource', l.title, `https://rejusamjohn.pages.dev/ml/${l.slug}/`]),
   );
+});
+
+// The Toolkit side track: brand words are allowed only on its own lesson pages.
+const BRAND = /github|actions|pages|\bgh\b|python/i;
+const TK = TOOLKIT.lessons;
+
+// The Toolkit band on the landing page, up to its closing marker.
+function toolkitBand(html) {
+  const m = /<section class="hub-toolkit"[\s\S]*?<\/section><!-- \/hub-toolkit -->/.exec(html);
+  assert.ok(m, 'landing page has section.hub-toolkit closed by <!-- /hub-toolkit -->');
+  return m[0];
+}
+
+test('landing shows the Toolkit band with seven lessons by nav title and its own count', () => {
+  const html = landing();
+  assert.ok(html.indexOf('<!-- /hub-path -->') < html.indexOf('<section class="hub-toolkit"'), 'band comes after the path');
+  const band = toolkitBand(html);
+  assert.equal(stripTags(/<h2 id="toolkit-title">([\s\S]*?)<\/h2>/.exec(band)[1]), TOOLKIT.name);
+  const links = [...band.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({
+    href: /href="([^"]*)"/.exec(m[1])?.[1],
+    slug: /data-tk-slug="([^"]*)"/.exec(m[1])?.[1],
+    n: stripTags(/<span class="hub-tk-n">([\s\S]*?)<\/span>/.exec(m[2])?.[1] ?? ''),
+    title: stripTags(/<span class="hub-tk-title">([\s\S]*?)<\/span>/.exec(m[2])?.[1] ?? ''),
+  }));
+  assert.deepEqual(
+    links,
+    TK.map((l, i) => ({ href: lessonHref(l.slug), slug: l.slug, n: `${TOOLKIT.track}${i + 1}`, title: l.navTitle })),
+  );
+  // Its own count, separate from the main path's x / 42.
+  const count = /<p class="hub-tk-count" data-tk-count>([\s\S]*?)<\/p>/.exec(band);
+  assert.ok(count, 'band has its own count');
+  assert.equal(stripTags(count[1]), `0 / ${TK.length}`);
+  assert.doesNotMatch(stripTags(band), BRAND, 'band is brand-free');
+  assert.doesNotMatch(band, /class="hub-lesson"|data-slug=/, 'band links are not path lessons');
+});
+
+test('toolkitDoneCount counts only Toolkit lessons, and ml.js wires the band count', () => {
+  assert.equal(toolkitDoneCount(() => false), 0);
+  assert.equal(toolkitDoneCount(() => true), TK.length);
+  assert.equal(toolkitDoneCount((s) => s === TK[1].slug || s === LIVE[0].slug), 1);
+  const js = read('assets/ml.js');
+  assert.match(js, /toolkitDoneCount\(/);
+  assert.match(js, /\[data-tk-count\]/);
+  assert.match(js, /\$\{done\} \/ \$\{TOOLKIT\.lessons\.length\}/);
+});
+
+test('JSON-LD lists the seven Toolkit lessons', () => {
+  const inline = [...landing().matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter((s) => !/\bsrc=/.test(s[1]));
+  const ld = JSON.parse(inline[0][2]);
+  assert.equal(ld.hasPart.length, LIVE.length + TK.length);
+  const tk = ld.hasPart.slice(LIVE.length);
+  assert.deepEqual(
+    tk.map((p) => [p['@type'], p.name, p.url]),
+    TK.map((l) => ['LearningResource', l.navTitle, `https://rejusamjohn.pages.dev/ml/${l.slug}/`]),
+  );
+  for (const t of [ld.name, ld.description, ...ld.hasPart.map((p) => p.name)]) assert.doesNotMatch(t, BRAND, 'JSON-LD is brand-free');
+});
+
+test('L0 complete card links Toolkit: Git', () => {
+  const html = read('what-is-a-model/index.html');
+  const card = /<section class="complete"[\s\S]*?<\/section>/.exec(html)[0];
+  const m = /<a href="\/ml\/git-save-points\/">([^<]*)<\/a>/.exec(card);
+  assert.ok(m, 'complete card links the first Toolkit lesson');
+  assert.equal(decode(m[1]), 'Set up your toolkit any time: Toolkit: Git →');
+  assert.equal(TK[0].slug, 'git-save-points');
+  assert.ok(card.indexOf(m[0]) > card.indexOf('class="next-lesson"'), 'after the next-lesson link');
+  assert.doesNotMatch(stripTags(card), BRAND, 'card is brand-free');
+});
+
+test('every Toolkit page h1 equals its title', () => {
+  for (const l of TK) {
+    const html = read(`${l.slug}/index.html`);
+    assert.equal(stripTags(/<h1>([\s\S]*?)<\/h1>/.exec(html)[1]), l.title, l.slug);
+  }
+});
+
+test('sitemap has seven Toolkit URLs', () => {
+  const xml = readFileSync(`${fileURLToPath(new URL('../../', import.meta.url))}sitemap.xml`, 'utf8');
+  const found = [...xml.matchAll(/<url><loc>https:\/\/rejusamjohn\.pages\.dev\/ml\/(git-[a-z-]+)\/<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><\/url>/g)].map((m) => m[1]);
+  assert.deepEqual(found, TK.map((l) => l.slug));
 });
 
 for (const [name, get, canon] of [
