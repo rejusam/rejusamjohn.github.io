@@ -6,9 +6,9 @@
 // (T2 starts from t1Final(), and so on) and exports tN…StepState(i) and tNFinal().
 // The project's files come from git-kit.js and the data from toy-ci.js; no number is typed here.
 
-import { init, add, commit, edit, log } from './git.js';
+import { init, add, commit, edit, log, restore, revert, checkout, switchTo } from './git.js';
 import { kitFiles } from './git-kit.js';
-import { ROUNDED_DATA } from './toy-ci.js';
+import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, THRESHOLD } from './toy-ci.js';
 
 const KIT = kitFiles();
 const must = (r) => {
@@ -104,3 +104,65 @@ export const t1ClearHistory = () => t1Build().clear;
 export const t1Final = () => t1Build().final;
 // git log of the final state, newest first.
 export const t1Log = () => log(t1Final());
+
+// ==== T2 See changes and undo them ==============================================================
+// Steps: 1 two unsaved edits and their diffs, 2 stage one edit (README.md) and commit it, 3 restore
+// the other (model.py), 4 a bad commit (STEPS = 5) and a look back at an older commit, 5 revert the
+// bad commit, 6 which undo when (the final state).
+
+const setLine = (text, name, from, to) => {
+  const a = `${name} = ${from}\n`, b = `${name} = ${to}\n`;
+  if (!text.includes(a)) throw new Error(`model.py has no line ${a.trim()}: update the T2 story`);
+  return text.replace(a, b);
+};
+
+export const README_V3 = `${README_V2}
+The tests check that the mean miss is below ${THRESHOLD} marks and that the slope is positive.
+`;
+// The unsaved experiment of step 1: a bigger learning rate (discarded in step 3).
+export const MODEL_FAST = setLine(MODEL_V2, 'LEARNING_RATE', SETTINGS_GOOD.learningRate, SETTINGS_FAST.learningRate);
+// The bad commit of step 4: far fewer steps.
+export const MODEL_SHORT = setLine(MODEL_V2, 'STEPS', SETTINGS_GOOD.steps, SETTINGS_SHORT.steps);
+
+export const T2 = Object.freeze({
+  // The two edits waiting at the start, in the order the lesson shows them.
+  edits: Object.freeze([
+    Object.freeze({ path: 'model.py', text: MODEL_FAST }),
+    Object.freeze({ path: 'README.md', text: README_V3 }),
+  ]),
+  // Step 2's commit message, by what is staged (the story stages README.md only).
+  messages: Object.freeze({
+    'README.md': 'Say in the README what the tests check',
+    'model.py': `Try a learning rate of ${SETTINGS_FAST.learningRate}`,
+    both: 'Explain the tests and try a faster learning rate',
+  }),
+  badMessage: `Train for ${SETTINGS_SHORT.steps} steps so the tests run faster`,
+});
+
+let t2Cache = null;
+function t2Build() {
+  if (t2Cache) return t2Cache;
+  let edited = t1Final();
+  for (const e of T2.edits) edited = must(edit(edited, e.path, e.text));
+  const committed = must(commit(must(add(edited, 'README.md')), T2.messages['README.md']));
+  const restored = must(restore(committed, 'model.py'));
+  const bad = must(commit(must(add(must(edit(restored, 'model.py', MODEL_SHORT)), 'model.py')), T2.badMessage));
+  const badId = log(bad)[0].id;
+  const fin = must(revert(bad, badId));
+  t2Cache = Object.freeze({
+    steps: Object.freeze([edited, edited, committed, bad, bad, fin]),
+    badId,
+    final: fin,
+  });
+  return t2Cache;
+}
+
+// The state each T2 step starts from (i = 0…5).
+export const t2StepState = (i) => t2Build().steps[i];
+// The id of the bad commit (STEPS = 5) that step 5 reverts.
+export const t2BadId = () => t2Build().badId;
+// A look back: HEAD detached at `id`, then back on main (both from the step 4 state).
+export const t2LookBack = (id) => must(checkout(t2StepState(3), id));
+export const t2BackOnMain = (id) => must(switchTo(t2LookBack(id), 'main'));
+// Where T2 ends and T3 starts: seven commits on main, the last one a revert; model.py is the kit's.
+export const t2Final = () => t2Build().final;
