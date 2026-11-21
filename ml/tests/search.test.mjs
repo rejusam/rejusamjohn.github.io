@@ -18,8 +18,8 @@ test('the index holds every live lesson once, in path order', () => {
 });
 
 test('an empty query lists every lesson', () => {
-  assert.equal(searchLessons('').length, TOTAL_LIVE + 7);
-  assert.equal(searchLessons('   ').length, TOTAL_LIVE + 7);
+  assert.equal(searchLessons('').length, TOTAL_LIVE + TOOLKIT.lessons.length);
+  assert.equal(searchLessons('   ').length, TOTAL_LIVE + TOOLKIT.lessons.length);
 });
 
 test('a title word finds its lesson first', () => {

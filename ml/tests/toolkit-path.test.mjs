@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PATH, TOTAL_LIVE, TOOLKIT, findLesson, nextLesson, firstNotDone, startLink } from '../assets/path.js';
+import { PATH, TOTAL_LIVE, TOOLKIT, mainDoneCount, findLesson, nextLesson, firstNotDone, startLink } from '../assets/path.js';
 import { lessonIndex, searchLessons } from '../assets/search.js';
 import { createProgress } from '../assets/progress.js';
 
@@ -64,11 +64,16 @@ test('search lists toolkit lessons under Toolkit with nav titles', () => {
   assert.equal(searchLessons('undo')[0].slug, 'git-undo');
 });
 
-test('progress counts toolkit lessons as live', () => {
+test('progress keeps toolkit slugs; the main count ignores them', () => {
   const p = createProgress(memory());
   p.set('git-undo', { done: true });
   p.set('not-a-lesson', { done: true });
   assert.equal(p.doneCount(), 1);
+  for (const l of TOOLKIT.lessons) p.set(l.slug, { done: true });
+  const isDone = (s) => p.get(s).done;
+  assert.equal(mainDoneCount(isDone), 0);
+  p.set('slopes', { done: true });
+  assert.equal(mainDoneCount(isDone), 1);
 });
 
 test('nav titles are brand-free', () => {

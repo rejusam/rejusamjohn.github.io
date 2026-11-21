@@ -1,7 +1,7 @@
 // Entry point for every ML Explorer page:
 // <script type="module" src="/ml/assets/ml.js"></script>
 
-import { PATH, TOOLKIT, TOTAL_LIVE, lessonHref, startLink, firstNotDone } from './path.js';
+import { PATH, TOOLKIT, TOTAL_LIVE, mainDoneCount, lessonHref, startLink, firstNotDone } from './path.js';
 import { createProgress } from './progress.js';
 import { initCoffee } from './coffee.js';
 import { startLesson } from './engine.js';
@@ -126,7 +126,7 @@ function renderProgress(top) {
     box.append(label, bar, count);
     top.appendChild(box);
   }
-  const done = Math.min(progress.doneCount(), TOTAL_LIVE);
+  const done = mainDoneCount((slug) => progress.get(slug).done);
   box.querySelector('.ml-bar i').style.width = `${(done / TOTAL_LIVE) * 100}%`;
   const count = box.querySelector('.ml-progress-count');
   count.textContent = `${done} / ${TOTAL_LIVE}`;

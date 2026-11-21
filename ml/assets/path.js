@@ -106,6 +106,10 @@ export const TOOLKIT = {
 
 export const TOTAL_LIVE = PATH.flatMap((l) => l.lessons).length;
 
+// How many main-path lessons are done; Toolkit lessons never count here.
+// isDone(slug) says whether a lesson is done.
+export const mainDoneCount = (isDone) => PATH.flatMap((l) => l.lessons).filter((l) => isDone(l.slug)).length;
+
 export const lessonHref = (slug) => `/ml/${slug}/`;
 
 // Finds a lesson and its level by slug, or null.
