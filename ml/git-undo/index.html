@@ -82,7 +82,7 @@
             <h2>Read a diff: − and +</h2>
             <p class="lede">The project from the last lesson has two edits that are not saved yet.</p>
             <div class="happening">
-                <p>Look at the diff, what "git diff" prints: each edited file against its staged copy.</p>
+                <p>Look at the diff, the output of "git diff": each edited file compared with its staged copy.</p>
                 <p>A line starting with − was removed; a line starting with + was added. A changed line shows as both: <code>− LEARNING_RATE = <span data-value="lr-good">0.01</span></code>, then <code>+ LEARNING_RATE = <span data-value="lr-fast">0.02</span></code>. <code>README.md</code> has only + lines: a blank line and a new sentence.</p>
                 <p>Lines with no sign did not change; they show where the change sits. The signs carry the meaning, the colours only back them up.</p>
                 <p>Note: as before, this page runs a small model of git's ideas, not git itself.</p>
@@ -103,7 +103,7 @@
             </div>
             <details class="maths">
                 <summary>Unstaging a file</summary>
-                <p>Staged a file by mistake? <code>git restore --staged README.md</code> takes it out of the staging area and leaves your edit in the folder. Here "Start this step again" does the same for both files.</p>
+                <p>Staged a file by mistake? <code>git restore --staged README.md</code> takes it out of the staging area and leaves your edit in the folder. Here "Start this step again" puts the step back as it began: both edits in the folder, nothing staged.</p>
             </details>
         </li>
 
@@ -140,14 +140,13 @@
             <h2>Undo a commit with a new commit</h2>
             <p class="lede">Now undo <code><span data-value="bad-id">adc8d0a</span></code> on main.</p>
             <div class="happening">
-                <p>Press "git revert <span data-value="bad-id">adc8d0a</span>". Git works out the opposite change, <code>− STEPS = <span data-value="steps-short">5</span></code> and <code>+ STEPS = <span data-value="steps-good">2000</span></code>, and saves it as a new commit, <code><span data-value="revert-id">ce5c319</span></code>. Compare the two diffs.</p>
-                <p>The newest commit's mean miss is back to <span data-value="miss-good">5.65</span>. The history grew from <span data-value="n-before">6</span> commits to <span data-value="n-after">7</span>: the bad commit is still there, followed by its undo.</p>
-                <p>So revert is safe on a branch others already have: no commit they have changes.</p>
-                <p>Note: <code>git reset --hard</code> instead moves the branch back, dropping later commits from it. That rewrites history, so avoid it on branches others share.</p>
+                <p>Press "git revert <span data-value="bad-id">adc8d0a</span>". Git works out the opposite change, <code>− STEPS = <span data-value="steps-short">5</span></code> and <code>+ STEPS = <span data-value="steps-good">2000</span></code>, and saves it as a new commit, <code><span data-value="revert-id">ce5c319</span></code>.</p>
+                <p>The newest commit's mean miss is back to <span data-value="miss-good">5.65</span>. The history grew from <span data-value="n-before">6</span> commits to <span data-value="n-after">7</span>: the bad commit is still there, followed by its undo. So revert is safe on a branch others already have: it leaves every commit they have as it was.</p>
+                <p>Note: <code>git reset --hard &lt;id&gt;</code> instead moves the branch back to that commit, dropping later commits from it. That rewrites history, so avoid it on branches others share.</p>
             </div>
             <details class="maths">
                 <summary>The revert message</summary>
-                <p>The page uses the message <code><span data-value="revert-msg">Revert "Train for 5 steps so the tests run faster"</span></code>. Real git suggests a message of its own, which says which commit it reverts. Run from a terminal, it opens your editor so you can add why; <code>--no-edit</code> skips the editor. Git also refuses to revert while you have unsaved changes to tracked files.</p>
+                <p>The page uses the message <code><span data-value="revert-msg">Revert "Train for 5 steps so the tests run faster"</span></code>. Real git suggests the same first line and adds a line saying which commit it reverts, by its full id. Run from a terminal, it opens your editor so you can add why; <code>--no-edit</code> skips the editor. Git also refuses to revert while you have unsaved changes to tracked files.</p>
             </details>
         </li>
 
@@ -157,8 +156,8 @@
             <div class="happening">
                 <p>Look at the list: each row is a situation, the command for it, and what that command changes.</p>
                 <p>An edit you never staged or committed: <code>git restore</code>. It changes only the folder, and the edit is gone.</p>
-                <p>A commit others already have: <code>git revert</code>. It adds a commit, so the history only grows and no commit others have changes.</p>
-                <p>To look without changing anything: check out an old commit, then <code>git switch main</code>.</p>
+                <p>A commit others already have: <code>git revert</code>. It adds a commit, so the history only grows and the commits others have stay as they were.</p>
+                <p>To look at an old version without changing any commit or branch: check out the commit, then <code>git switch main</code>.</p>
                 <p>The next lesson, branches, lets you try an idea like <code>STEPS = <span data-value="steps-short">5</span></code> on its own line of commits, so main keeps working.</p>
             </div>
         </li>
@@ -232,7 +231,7 @@
                 <li><code>git checkout <span data-value="readme-id">dbdb28a</span></code>: moves HEAD and the folder to an old commit (a detached HEAD).</li>
                 <li><code>git switch main</code>: goes back to the branch main.</li>
                 <li><code>git revert <span data-value="bad-id">adc8d0a</span></code>: adds a new commit that undoes that commit.</li>
-                <li><code>git reset --hard</code>: not used here; moves the branch back and discards later commits and unsaved edits.</li>
+                <li><code>git reset --hard &lt;id&gt;</code>: not used here; moves the branch back to that commit, dropping later commits from it, and discards unsaved edits.</li>
             </ul>
         </details>
 

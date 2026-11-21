@@ -300,6 +300,10 @@ test('claims in the step text hold', () => {
   // Step 6's table names the commands the step text names.
   const cmds = S.UNDO_TABLE.map((r) => r.command).join(' ');
   for (const c of ['git restore <file>', 'git revert <id>', 'git switch main', 'git reset --hard']) assert.ok(cmds.includes(c), c);
+  // Review fixes: looking back moves the folder and HEAD, but no commit or branch; reset --hard names its target.
+  assert.match(text(step(6)), /To look at an old version without changing any commit or branch: check out the commit, then git switch main ?\./);
+  assert.match(text(step(5)), /git reset --hard &lt;id&gt; ?instead moves the branch back to that commit, dropping later commits from it\./);
+  assert.match(html, /<code>git reset --hard &lt;id&gt;<\/code>: not used here; moves the branch back to that commit, dropping later commits from it, and discards unsaved edits\./);
   // The revert message matches git.js's.
   assert.equal(v['revert-msg'], `Revert "${v['bad-msg']}"`);
 });
