@@ -6,7 +6,7 @@
 // (T2 starts from t1Final(), and so on) and exports tN…StepState(i) and tNFinal().
 // The project's files come from git-kit.js and the data from toy-ci.js; no number is typed here.
 
-import { init, add, commit, edit, log, restore, revert, checkout, switchTo, merge, deleteBranch } from './git.js';
+import { init, add, commit, edit, log, restore, revert, checkout, switchTo, merge, deleteBranch, resolve } from './git.js';
 import { kitFiles } from './git-kit.js';
 import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, THRESHOLD } from './toy-ci.js';
 
@@ -223,3 +223,73 @@ export const t3MovedBefore = () => t3Build().movedBefore;
 export const t3MovedMerged = () => t3Build().movedMerged;
 // Where T3 ends and T4 starts: the branch merged (fast-forward) and deleted; model.py is the kit's.
 export const t3Final = () => t3Build().final;
+
+// ==== T4 Merge conflicts ========================================================================
+// Steps: 1 two sides change different lines (STEPS in model.py on note-steps, README.md on main):
+// git merges them by itself; 2 two sides change the same LEARNING_RATE line: a conflict, with git's
+// markers; 3 choose main's line, the branch's line or both, and git add; 4 commit the merge (two
+// parents); 5 delete the merged branch, and habits that make conflicts rarer.
+
+export const T4_SIDE = 'note-steps';
+export const T4_BRANCH = 'try-faster-rate';
+// Comments on the settings lines. A comment changes the line for git but not the setting for Python.
+export const STEPS_NOTE = '  # how many times the fit nudges a and b';
+export const RATE_NOTE = '  # how big each nudge is';
+const GOOD_LR = SETTINGS_GOOD.learningRate, FAST_LR = SETTINGS_FAST.learningRate, GOOD_STEPS = SETTINGS_GOOD.steps;
+// note-steps: a comment on the STEPS line. main meanwhile: a README line.
+export const MODEL_STEPS_NOTE = setLine(MODEL_V2, 'STEPS', GOOD_STEPS, `${GOOD_STEPS}${STEPS_NOTE}`);
+export const README_V5 = `${README_V4}
+The settings LEARNING_RATE and STEPS are near the top of model.py.
+`;
+// try-faster-rate: a bigger learning rate. main meanwhile: a comment on the same line.
+export const MODEL_FASTER = setLine(MODEL_STEPS_NOTE, 'LEARNING_RATE', GOOD_LR, FAST_LR);
+export const MODEL_RATE_NOTE = setLine(MODEL_STEPS_NOTE, 'LEARNING_RATE', GOOD_LR, `${GOOD_LR}${RATE_NOTE}`);
+
+export const T4 = Object.freeze({
+  side: T4_SIDE,
+  branch: T4_BRANCH,
+  steps: 'Say what STEPS counts',
+  readme: 'Say in the README where the settings are',
+  faster: `Try a learning rate of ${FAST_LR}`,
+  rate: 'Say what LEARNING_RATE does',
+  // The story keeps main's line: it scores better and keeps the comment.
+  choice: 'ours',
+});
+export const T4_CHOICES = Object.freeze(['ours', 'theirs', 'both']);
+
+let t4Cache = null;
+function t4Build() {
+  if (t4Cache) return t4Cache;
+  const start = t3Final();
+  const commitEdit = (s, path, text, message) => must(commit(must(add(must(edit(s, path, text)), path)), message));
+  // Step 1: note-steps changes the STEPS line; main changes the README.
+  const side = commitEdit(must(switchTo(start, T4_SIDE, { create: true })), 'model.py', MODEL_STEPS_NOTE, T4.steps);
+  const before1 = commitEdit(must(switchTo(side, 'main')), 'README.md', README_V5, T4.readme);
+  const merged1 = must(merge(before1, T4_SIDE));
+  // Step 2: from the merged main, try-faster-rate changes LEARNING_RATE; main comments the same line.
+  const tidy = must(deleteBranch(merged1, T4_SIDE));
+  const fast = commitEdit(must(switchTo(tidy, T4_BRANCH, { create: true })), 'model.py', MODEL_FASTER, T4.faster);
+  const before2 = commitEdit(must(switchTo(fast, 'main')), 'model.py', MODEL_RATE_NOTE, T4.rate);
+  const conflicted = must(merge(before2, T4_BRANCH));
+  const resolved = Object.fromEntries(T4_CHOICES.map((c) => [c, must(resolve(conflicted, 'model.py', c))]));
+  const done = must(commit(resolved[T4.choice]));
+  const fin = must(deleteBranch(done, T4_BRANCH));
+  t4Cache = Object.freeze({
+    steps: Object.freeze([before1, before2, conflicted, resolved[T4.choice], done]),
+    merged1,
+    resolved: Object.freeze(resolved),
+    final: fin,
+  });
+  return t4Cache;
+}
+
+// The state each T4 step starts from (i = 0…4): 0 on main before the clean merge, 1 on main before
+// the conflicting merge, 2 in the conflict, 3 resolved with main's line and staged, 4 merged.
+export const t4StepState = (i) => t4Build().steps[i];
+// Step 1 after its merge (a merge commit made by git with no conflict).
+export const t4CleanMerged = () => t4Build().merged1;
+// The conflict settled with 'ours', 'theirs' or 'both' and staged (git add model.py).
+export const t4Resolved = (choice) => t4Build().resolved[choice];
+// Where T4 ends and T5 starts: the conflict merged with main's line, try-faster-rate deleted; only
+// main, clean. model.py is the kit's with two comments (LEARNING_RATE 0.01, STEPS 2000 unchanged).
+export const t4Final = () => t4Build().final;
