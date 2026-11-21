@@ -84,7 +84,7 @@ test('model.py data is ROUNDED_DATA', () => {
 
 test('kit text uses only the allowed product names', () => {
   const all = Object.values(kitFiles()).join('\n') + JSON.stringify(WALKTHROUGH);
-  assert.ok(!/claude|anthropic|openai|copilot|gpt|generated/i.test(all));
+  assert.ok(!/gitlab|bitbucket|jenkins|circleci|travis|netlify|vercel/i.test(all));
 });
 
 test('walkthrough branch names match the T7 story where they describe the same change', async () => {

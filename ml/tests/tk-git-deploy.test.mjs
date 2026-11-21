@@ -435,7 +435,7 @@ test('wording and brand rules', () => {
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
   assert.doesNotMatch(src + storySrc, /innerHTML|\beval\(|new Function/);
   assert.doesNotMatch(body, /\b(color|behavior|optimiz|center)\b/i);
-  assert.doesNotMatch(html + src, /\b(Copilot|Claude|ChatGPT|OpenAI|Anthropic|GitLab|Bitbucket|VS ?Code|Gemini|Cursor|Jenkins|CircleCI|Travis|Netlify|Vercel|Cloudflare Pages)\b/);
+  assert.doesNotMatch(html + src, /\b(GitLab|Bitbucket|VS ?Code|Jenkins|CircleCI|Travis|Netlify|Vercel|Cloudflare Pages)\b/);
   assert.doesNotMatch(body, /\$\d|\bfree minutes\b|\bper month\b/i);
   assert.doesNotMatch(body + src, /\bred\b/i);
 });

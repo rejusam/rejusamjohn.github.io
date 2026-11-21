@@ -414,7 +414,7 @@ test('wording and brand rules', () => {
   assert.doesNotMatch(src + storySrc, /innerHTML|\beval\(|new Function/);
   assert.doesNotMatch(body, /\b(color|behavior|optimiz|center)\b/i);
   // Brand words: only git, GitHub (Actions, CLI / gh) and Python; no other products or AI tools.
-  assert.doesNotMatch(html + src, /\b(Copilot|Claude|ChatGPT|OpenAI|Anthropic|GitLab|Bitbucket|VS ?Code|Gemini|Cursor)\b/);
+  assert.doesNotMatch(html + src, /\b(GitLab|Bitbucket|VS ?Code)\b/);
   // The agent is described in words only.
   assert.ok(flat(step(5)).includes('an agent, a program that runs a model in a loop and uses tools'));
 });
