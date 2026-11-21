@@ -50,6 +50,24 @@ test('walkthrough renames the branch to main', () => {
   const all = WALKTHROUGH.flatMap(s => s.commands);
   assert.ok(all.includes('git branch -M main'));
   assert.ok(WALKTHROUGH.every(s => s.title && Array.isArray(s.commands)));
+  assert.ok(WALKTHROUGH.some(s => s.note && s.note.includes('differ')), 'says ids will differ');
+});
+
+test('walkthrough reaches main through pull requests once main is protected', () => {
+  const titles = WALKTHROUGH.map(s => s.title);
+  const prot = titles.findIndex(t => /Protect main/.test(t));
+  assert.ok(prot > 0);
+  for (const st of WALKTHROUGH.slice(prot + 1)) {
+    const c = st.commands;
+    if (!c.some(x => x.startsWith('git commit'))) continue;
+    // Either on a new branch, or continuing the failing pull request's branch.
+    assert.ok(c.some(x => x.startsWith('git switch -c')) || st.title === 'Fix it and merge', `${st.title} commits on main`);
+    assert.ok(c.some(x => x.startsWith('gh pr merge')) || c.some(x => x.startsWith('gh pr create')), st.title);
+  }
+  assert.ok(WALKTHROUGH.some(s => s.commands.includes('git add .github/workflows/deploy.yml')));
+  assert.ok(WALKTHROUGH.some(s => /STEPS = 250/.test(s.note)));
+  assert.ok(WALKTHROUGH.some(s => s.commands.some(c => c.startsWith('git revert -m 1'))));
+  assert.match(kitFiles()['.github/workflows/deploy.yml'], /configure-pages@v6[\s\S]*upload-pages-artifact@v5[\s\S]*deploy-pages@v5/);
 });
 
 test('model.py data is ROUNDED_DATA', () => {

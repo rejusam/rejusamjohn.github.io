@@ -180,9 +180,9 @@ jobs:
       - name: Build the page
         run: python build_page.py
       - name: Set up Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: Upload the page
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -199,7 +199,7 @@ jobs:
     steps:
       - name: Publish the page
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 `;
 
 export function kitFiles(settings = SETTINGS_GOOD) {
@@ -225,29 +225,32 @@ export const WALKTHROUGH = [
     note: 'Create the files from this kit in that folder: model.py, test_model.py, build_page.py, README.md and .gitignore. Run python3 model.py and python3 -m unittest to check they work.' },
   { title: 'Make the first commit',
     commands: ['git init', 'git add .', 'git commit -m "First version of the exam-mark model"', 'git branch -M main'],
-    note: 'git branch -M main renames your branch to main, whatever name git started with.' },
+    note: 'git branch -M main renames your branch to main, whatever name git started with. Your commit ids will differ from the ones in the lessons: real ids are longer, and they also depend on your name and the time.' },
   { title: 'Create the repository on GitHub and push',
     commands: ['gh repo create exam-marks --public --source=. --remote=origin --push'],
     note: 'Or create an empty repository on the GitHub website, then run: git remote add origin <the address GitHub shows>, then git push -u origin main.' },
   { title: 'Add the automatic check',
     commands: ['mkdir -p .github/workflows', 'git add .github', 'git commit -m "Run the tests on every push"', 'git push'],
-    note: 'Put ci.yml in .github/workflows first. Open the Actions tab of the repository to see the run.' },
+    note: 'After the first command, put ci.yml in .github/workflows. Open the Actions tab of the repository to see the run.' },
   { title: 'Protect main with a required check',
     commands: [],
-    note: 'In the repository settings, add a branch protection rule (or a ruleset) for main and turn on "Require status checks to pass before merging", choosing the test check. Some protection options depend on your plan and on whether the repository is public or private; GitHub\'s documentation says which.' },
+    note: 'In the repository settings, add a branch protection rule (or a ruleset) for main and turn on "Require status checks to pass before merging", choosing the test check. From now on changes reach main through pull requests. Some protection options depend on your plan and on whether the repository is public or private; GitHub\'s documentation says which.' },
   { title: 'Open a pull request that fails',
     commands: ['git switch -c fewer-steps', 'git add model.py', 'git commit -m "Try fewer steps"', 'git push -u origin fewer-steps', 'gh pr create --fill'],
     note: 'Before committing, change the STEPS line in model.py to STEPS = 5. The check fails, and with main protected the pull request cannot merge.' },
   { title: 'Fix it and merge',
     commands: ['git add model.py', 'git commit -m "Put the steps back"', 'git push', 'gh pr merge --merge'],
     note: 'Restore the original STEPS line before the first command. When the check is green the merge is allowed.' },
-  { title: 'Publish the page with GitHub Pages',
-    commands: ['git switch main', 'git pull'],
-    note: 'Put deploy.yml in .github/workflows. In the repository settings, under Pages, set the source to GitHub Actions. The next push to main runs the tests, builds the page and publishes it.' },
+  { title: 'Add the deploy workflow through a pull request',
+    commands: ['git switch main', 'git pull', 'git switch -c add-deploy', 'git add .github/workflows/deploy.yml', 'git commit -m "Publish the page with GitHub Pages"', 'git push -u origin add-deploy', 'gh pr create --fill', 'gh pr merge --merge', 'git switch main', 'git pull'],
+    note: 'Put deploy.yml in .github/workflows after the third command. Main is protected, so a direct push is refused. Run gh pr merge once the check is green. In the repository settings, under Pages, set the source to GitHub Actions. A push to main then runs the tests, builds the page and publishes it.' },
   { title: 'Tag a release',
     commands: ['git tag v1.0', 'git push origin v1.0'],
     note: 'A tag is a fixed name for one commit.' },
-  { title: 'Roll back a bad release',
-    commands: ['git log --oneline', 'git revert -m 1 <id of the merge commit>', 'git push'],
-    note: 'Revert adds a new commit that undoes the merge. The push to main deploys the earlier page again.' },
+  { title: 'Ship a release that passes the tests but is worse',
+    commands: ['git switch -c fewer-steps-2', 'git add model.py', 'git commit -m "Use 250 steps"', 'git push -u origin fewer-steps-2', 'gh pr create --fill', 'gh pr merge --merge', 'git switch main', 'git pull', 'git log --oneline'],
+    note: 'Before committing, change the STEPS line in model.py to STEPS = 250. The tests still pass, so the merge is allowed, and the published page now shows a larger mean miss. Note the id of the merge commit at the top of the log.' },
+  { title: 'Roll back by reverting the merge',
+    commands: ['git switch -c undo-250', 'git revert -m 1 <id of the merge commit>', 'git push -u origin undo-250', 'gh pr create --fill', 'gh pr merge --merge', 'git switch main', 'git pull'],
+    note: 'Revert adds a new commit that undoes the merge. Merging it to main deploys the earlier page again.' },
 ];
