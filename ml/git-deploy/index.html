@@ -83,9 +83,9 @@
             <h2>Deploy on every merge</h2>
             <p class="lede">Continuous deployment: every change to main is published by itself.</p>
             <div class="happening">
-                <p>Pull request #4 (branch add-deploy, commit <code><span data-value="deploy-id">28b3ea8</span></code>) adds <code>build_page.py</code> and a second workflow, <code>deploy.yml</code>.</p>
+                <p>Pull request #4 (branch add-deploy, commit <code><span data-value="deploy-id">bae83c3</span></code>) adds <code>build_page.py</code> and a second workflow, <code>deploy.yml</code>.</p>
                 <p>Look at the labels on <code>deploy.yml</code>: on a push to main it runs three jobs, test, build, deploy, each waiting (<code>needs</code>) for the one before to pass.</p>
-                <p>Its check passed, so press "gh pr merge 4 --merge": merge commit <code><span data-value="merge4-id">0667e2b</span></code> is a push to main, so both workflows run and deploy publishes the page.</p>
+                <p>Its check passed, so press "gh pr merge 4 --merge": merge commit <code><span data-value="merge4-id">f464e50</span></code> is a push to main, so both workflows run and deploy publishes the page.</p>
                 <p>Note: as before, this page runs a small model of git's ideas, not git itself, and of GitHub's runs.</p>
             </div>
             <details class="maths">
@@ -97,9 +97,9 @@
 
         <li class="step" id="step-2">
             <h2>The published page</h2>
-            <p class="lede">Your copy is back on main, pulled up to <code><span data-value="merge4-id">0667e2b</span></code>.</p>
+            <p class="lede">Your copy is back on main, pulled up to <code><span data-value="merge4-id">f464e50</span></code>.</p>
             <div class="happening">
-                <p>Look at the published page: mean miss <span data-value="miss-good">5.65</span> marks, and the fitted line, mark = <span data-value="a-good">34.17</span> + <span data-value="b-good">5.52</span> x hours, where x means times. The box is a stand-in drawn by this page. GitHub Pages would serve the page at <code>you.github.io/exam-marks</code>.</p>
+                <p>Look at the published page: mean miss <span data-value="miss-good">5.65</span> marks, and the fitted line, mark = <span data-value="a-good">34.17</span> + <span data-value="b-good">5.52</span> × hours. The box is a stand-in drawn by this page. GitHub Pages would serve the page at <code>your-user-name.github.io/exam-marks</code>.</p>
                 <p>Press "python3 build_page.py". It writes the same page to <code>site/index.html</code> in your folder, so you can look at it before a merge.</p>
                 <p>git status shows nothing new, as <code>.gitignore</code> lists <code>site/</code>. The built page is never committed. The workflow builds it fresh from the committed code each time.</p>
             </div>
@@ -110,7 +110,7 @@
             <p class="lede">A release is a version you give a name, so people can refer to it later.</p>
             <div class="happening">
                 <p>A tag is a fixed name for one commit. Unlike a branch, it does not move when you commit.</p>
-                <p>Press "git tag -a v1.0 -m …": v1.0 now names <code><span data-value="tag-id">0667e2b</span></code>, the commit that is live. Look for the tag on the graph. <code>-a</code> makes an annotated tag, which also keeps a message, the way git's manual suggests for releases.</p>
+                <p>Press "git tag -a v1.0 -m …": v1.0 now names <code><span data-value="tag-id">f464e50</span></code>, the commit that is live. Look for the tag on the "Your copy" graph. <code>-a</code> makes an annotated tag, which also keeps a message, the way git's manual suggests for releases.</p>
                 <p>Press "git push origin v1.0". git push sends no tags unless you ask, here by name.</p>
                 <p>The tag push runs <code>ci.yml</code>, which runs on every push. <code>deploy.yml</code> runs only for pushes to main, so the page stays as it is.</p>
             </div>
@@ -121,9 +121,9 @@
             <p class="lede">Pull request #5 sets <code>STEPS = <span data-value="steps-worse">250</span></code>, so training stops early. Its check passed: mean miss <span data-value="miss-worse">6.93</span>, below <span data-value="threshold">7.5</span>.</p>
             <div class="happening">
                 <p>Press "gh pr merge 5 --merge". The tests pass, so nothing stops the deploy: the page now says <span data-value="miss-worse">6.93</span>, worse than <span data-value="miss-good">5.65</span>.</p>
-                <p>To roll back, revert that merge, <code><span data-value="bad-id">21c9c39</span></code>. Main is protected, so this goes through a pull request too. Press the other buttons in order, from "git pull" to "gh pr merge 6 --merge". The revert is commit <code><span data-value="revert-id">4480f70</span></code>.</p>
-                <p>The deploy for <code><span data-value="merge6-id">2ac4655</span></code> publishes <span data-value="miss-good">5.65</span> again.</p>
-                <p>Note: <code>-m 1</code> means "undo it relative to the first parent": main before the merge.</p>
+                <p>To roll back, revert that merge, <code><span data-value="bad-id">0f28634</span></code>. Main is protected, so this goes through a pull request too. Press the other buttons in order: pull, make a branch, revert (commit <code><span data-value="revert-id">414ed69</span></code>), push, open #6, merge #6.</p>
+                <p>The deploy for <code><span data-value="merge6-id">82ef59f</span></code> publishes <span data-value="miss-good">5.65</span> again.</p>
+                <p>Note: <code>-m 1</code> means: undo what the merge brought in, keeping main's side (parent 1).</p>
             </div>
             <details class="maths">
                 <summary>Reverting on GitHub</summary>
@@ -135,9 +135,9 @@
 
         <li class="step" id="step-5">
             <h2>Secrets stay out of files</h2>
-            <p class="lede">The rollback undid the change, but it did not erase it. Your copy is on main, pulled up to <code><span data-value="merge6-id">2ac4655</span></code>.</p>
+            <p class="lede">The rollback undid the change, but it did not erase it. Your copy is on main, pulled up to <code><span data-value="merge6-id">82ef59f</span></code>.</p>
             <div class="happening">
-                <p>Press "git show main:model.py": <code>STEPS = <span data-value="steps-good">2000</span></code>. Press "git show <span data-value="bad-id">21c9c39</span>:model.py": <code>STEPS = <span data-value="steps-worse">250</span></code>. Every committed version stays readable in the history, even after a revert.</p>
+                <p>Press "git show main:model.py": <code>STEPS = <span data-value="steps-good">2000</span></code>. Press "git show <span data-value="bad-id">0f28634</span>:model.py": <code>STEPS = <span data-value="steps-worse">250</span></code>. Every committed version stays readable in the history, even after a revert.</p>
                 <p>So passwords and tokens never go in files. A workflow that needs one reads it from the repository's secrets, set in the repository's settings on GitHub, as <code>${{ secrets.NAME }}</code>.</p>
                 <p>This project needs none: publishing to Pages works with the permissions in <code>deploy.yml</code>.</p>
             </div>
@@ -145,7 +145,7 @@
 
         <li class="step" id="step-6">
             <h2>Take it home</h2>
-            <p class="lede">The kit: <span data-value="kit-files">7</span> files and a <span data-value="walk-steps">13</span>-step walkthrough to rebuild the project on your GitHub account.</p>
+            <p class="lede">The kit: <span data-value="kit-files">7</span> files and a <span data-value="walk-steps">14</span>-step walkthrough to rebuild the project on your GitHub account.</p>
             <div class="happening">
                 <p>Pick a file and press "Copy". If the clipboard is out of reach, it selects the file: then press Ctrl+C, or ⌘C on a Mac.</p>
                 <p>The walkthrough goes from <code>git init</code> to a rollback; each pull request waits for its check (<code>gh pr checks --watch</code>) before merging.</p>
@@ -224,12 +224,12 @@
                 <li><code>git push origin v1.0</code>: sends that one tag to GitHub.</li>
                 <li><code>git switch -c fewer-steps</code>, <code>git add model.py</code>, <code>git commit -m "Train for 250 steps so runs finish sooner"</code>, <code>git push -u origin fewer-steps</code> and <code>gh pr create --base main --head fewer-steps --title "…" --body "…"</code>: make pull request #5 (done before step 4).</li>
                 <li><code>git switch -c undo-fewer-steps</code>: a new branch for the rollback.</li>
-                <li><code>git revert -m 1 <span data-value="bad-id">21c9c39</span></code>: a new commit that undoes the merge of pull request #5, relative to its first parent.</li>
+                <li><code>git revert --no-edit -m 1 <span data-value="bad-id">0f28634</span></code>: a new commit that undoes what the merge of pull request #5 brought in, keeping main's side (parent 1); <code>--no-edit</code> keeps git's message without opening an editor.</li>
                 <li><code>git push -u origin undo-fewer-steps</code>: sends the branch to GitHub.</li>
                 <li><code>gh pr create --base main --head undo-fewer-steps --title "…" --body "…"</code>: opens pull request #6.</li>
                 <li><code>gh pr checks 6 --watch</code>: waits for the pull request's checks to finish (on GitHub they take time; here they are instant).</li>
                 <li><code>git branch -d add-deploy</code>, <code>git branch -d fewer-steps</code> and <code>git branch -d undo-fewer-steps</code>: delete the merged branches in your copy (done before step 5).</li>
-                <li><code>git show main:model.py</code> and <code>git show <span data-value="bad-id">21c9c39</span>:model.py</code>: print <code>model.py</code> as it is in that commit.</li>
+                <li><code>git show main:model.py</code> and <code>git show <span data-value="bad-id">0f28634</span>:model.py</code>: print <code>model.py</code> as it is in that commit.</li>
             </ul>
         </details>
 

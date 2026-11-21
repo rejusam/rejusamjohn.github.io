@@ -167,7 +167,7 @@ export function deployPage(modelPyText) {
     '<body>',
     '<h1>Exam marks model</h1>',
     `<p>Mean miss: ${miss.toFixed(2)} marks</p>`,
-    `<p>Fitted line: mark = ${a.toFixed(2)} + ${b.toFixed(2)} x hours</p>`,
+    `<p>Fitted line: mark = ${a.toFixed(2)} + ${b.toFixed(2)} × hours</p>`,
     '</body>',
     '</html>',
     '',

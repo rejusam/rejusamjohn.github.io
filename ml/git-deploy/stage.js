@@ -51,7 +51,7 @@ export function commandFor(live, id, { full = true } = {}) {
     case 'pr-merge-5': return 'gh pr merge 5 --merge';
     case 'pull': return 'git pull';
     case 'switch-undo': return `git switch -c ${T7_UNDO_BRANCH}`;
-    case 'revert': return `git revert -m 1 ${t7BadId()}`;
+    case 'revert': return `git revert --no-edit -m 1 ${t7BadId()}`;
     case 'push-undo': return `git push -u origin ${T7_UNDO_BRANCH}`;
     case 'pr-create-6': return `gh pr create --base main --head ${T7_UNDO_BRANCH} --title "${full ? T7.pr6.title : short(T7.pr6.title)}" --body "${body(T7.pr6.body)}"`;
     case 'pr-merge-6': return 'gh pr merge 6 --merge';
@@ -134,7 +134,7 @@ export function pageLines(w) {
     url: PAGES_URL,
     title: 'Exam marks model',
     miss: `Mean miss: ${p.score.toFixed(2)} marks`,
-    line: `Fitted line: mark = ${p.a.toFixed(2)} + ${p.b.toFixed(2)} x hours`,
+    line: `Fitted line: mark = ${p.a.toFixed(2)} + ${p.b.toFixed(2)} × hours`,
     from: `Published from commit ${p.sha}`,
   };
 }

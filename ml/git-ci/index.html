@@ -127,13 +127,13 @@
             <p class="lede">A failed check is only a warning until main requires it.</p>
             <div class="happening">
                 <p>Look at the pull request box: main is not protected, so the merge is allowed even though the check failed.</p>
-                <p>Tick "Require status checks to pass before merging". It stands for a protection setting for main in the repository's settings on GitHub, with test as the required check.</p>
+                <p>Tick the "Protect main" box. It stands for two settings for main on GitHub: "Require status checks to pass before merging", with test required, and "Do not allow bypassing the above settings", which binds admins too.</p>
                 <p>Press "gh pr merge 3 --merge": it is refused, and main stays as it was.</p>
-                <p>To compare, untick it and press merge again: the merge goes through, and the run for main fails. "Start this step again" undoes it.</p>
+                <p>Untick it and press merge again: the merge goes through, and the run for main fails. "Start this step again" undoes it.</p>
             </div>
             <details class="maths">
                 <summary>Protection on GitHub</summary>
-                <p>On GitHub this is a branch protection rule, or a ruleset, for main. Other options can require a review before merging. Which repositories can use protected branches depends on the plan and on whether the repository is public or private; "About protected branches" lists which.</p>
+                <p>On GitHub this is a branch protection rule, or a ruleset, for main. By default a branch protection rule does not apply to people with admin permissions; "Do not allow bypassing the above settings" makes it apply to them too. Other options can require a review before merging. Which repositories can use protected branches depends on the plan and on whether the repository is public or private; "About protected branches" lists which.</p>
             </details>
         </li>
 
@@ -217,7 +217,7 @@
                 <li><code>gh pr merge 3 --merge</code>: merges it on GitHub with a merge commit, if the required check allows.</li>
                 <li><code>git add model.py</code> and <code>git commit -m "Put STEPS back to 2000"</code>: stage and commit the fix.</li>
                 <li><code>gh pr close 2</code>: closes a pull request without merging it (done before this lesson).</li>
-                <li>"Require status checks to pass before merging": a protection setting for main on GitHub, not a git command.</li>
+                <li>"Require status checks to pass before merging" and "Do not allow bypassing the above settings": protection settings for main on GitHub, not git commands.</li>
             </ul>
         </details>
 

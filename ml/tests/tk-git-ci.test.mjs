@@ -304,6 +304,8 @@ test('lesson page follows the contract', () => {
   assert.ok(foldText.includes('"Require status checks to pass before merging"'));
   assert.ok(text(step(4)).includes('"Require status checks to pass before merging"'));
   assert.ok(S.PROTECT_LABEL.includes('"Require status checks to pass before merging"'));
+  // Without "Do not allow bypassing the above settings" the rule would not apply to the owner (an admin).
+  for (const t of [S.PROTECT_LABEL, text(step(4)), foldText]) assert.ok(t.includes('"Do not allow bypassing the above settings"'));
   assert.match(html, /"Understanding GitHub Actions" and "Workflow syntax for GitHub Actions"/);
   assert.match(html, /"Events that trigger workflows"/);
   assert.match(html, /"About protected branches" and "Status checks"/);

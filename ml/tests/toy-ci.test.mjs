@@ -113,6 +113,6 @@ test('deploy page shows the computed score and has no script', () => {
   const p = deployPage(files(SETTINGS_GOOD)['model.py']);
   assert.equal(p.score, 5.65);
   assert.ok(p.html.includes('Mean miss: 5.65 marks'));
-  assert.ok(p.html.includes('mark = 34.17 + 5.52 x hours'));
+  assert.ok(p.html.includes('mark = 34.17 + 5.52 × hours'));
   assert.ok(!/<script/i.test(p.html));
 });

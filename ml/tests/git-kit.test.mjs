@@ -66,7 +66,12 @@ test('walkthrough reaches main through pull requests once main is protected', ()
   }
   assert.ok(WALKTHROUGH.some(s => s.commands.includes('git add .github/workflows/deploy.yml')));
   assert.ok(WALKTHROUGH.some(s => /STEPS = 250/.test(s.note)));
-  assert.ok(WALKTHROUGH.some(s => s.commands.some(c => c.startsWith('git revert -m 1'))));
+  assert.ok(WALKTHROUGH.some(s => s.commands.some(c => c.startsWith('git revert --no-edit -m 1'))));
+  // Branch protection applies to the owner too, and gh is installed and signed in before first use.
+  const protStep = WALKTHROUGH.find(s => /Protect main/.test(s.title));
+  assert.ok(protStep.note.includes('"Do not allow bypassing the above settings"'));
+  const all = WALKTHROUGH.flatMap(s => s.commands);
+  assert.ok(all.indexOf('gh auth login') >= 0 && all.indexOf('gh auth login') < all.findIndex(c => c.startsWith('gh ') && c !== 'gh --version' && c !== 'gh auth login'));
   assert.match(kitFiles()['.github/workflows/deploy.yml'], /configure-pages@v6[\s\S]*upload-pages-artifact@v5[\s\S]*deploy-pages@v5/);
 });
 

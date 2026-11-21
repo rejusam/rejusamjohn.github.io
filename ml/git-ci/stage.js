@@ -52,8 +52,8 @@ export function yamlRows(text = CI_YML) {
 }
 
 // The setting step 4's checkbox stands for: a branch protection rule (or ruleset) for main on GitHub.
-export const PROTECT_LABEL = 'Protect main: "Require status checks to pass before merging", with the check test';
-export const PROTECT_NOTE = 'A setting in the repository\'s settings on GitHub, not a git command.';
+export const PROTECT_LABEL = 'Protect main: "Require status checks to pass before merging", with the check test, and "Do not allow bypassing the above settings"';
+export const PROTECT_NOTE = 'Two settings in the repository\'s settings on GitHub, not git commands. The second makes the rule apply to admins too.';
 
 export function commandFor(live, id, { full = true } = {}) {
   const body = (t) => (full ? t : short(t));

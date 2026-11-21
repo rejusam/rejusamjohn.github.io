@@ -643,7 +643,8 @@ export function ciPrMerge(world, n) {
   return Object.freeze({ world: addRun(r.world, ciRun(r.world.github, 'push', 'main')), command });
 }
 
-// The setting "Require status checks to pass before merging" for main, with the check from job test.
+// The settings "Require status checks to pass before merging" for main, with the check from job test, and
+// "Do not allow bypassing the above settings" (without it the rule does not apply to admins, such as the owner).
 export const setProtected = (world, on) => freezeDeep({ ...world, protected: Boolean(on) });
 
 let t6Cache = null;

@@ -35,61 +35,61 @@ test('the T7 story, pinned', () => {
   const s0 = S.stepState(0);
   assert.equal(s0.pages, null);
   assert.equal(s0.protected, true);
-  assert.deepEqual([s0.mine.head.branch, { ...s0.mine.branches }], ['add-deploy', { main: 'e659f7c', 'add-deploy': '28b3ea8' }]);
+  assert.deepEqual([s0.mine.head.branch, { ...s0.mine.branches }], ['add-deploy', { main: 'e659f7c', 'add-deploy': 'bae83c3' }]);
   assert.deepEqual(s0.prs.map((p) => `${p.number} ${p.state}`), ['1 merged', '2 closed', '3 merged', '4 open']);
-  assert.deepEqual(runSig(s0), [['CI', 'push', 'add-deploy', '28b3ea8', null, 'success'], ['CI', 'pull_request', 'add-deploy', '28b3ea8', 4, 'success']]);
+  assert.deepEqual(runSig(s0), [['CI', 'push', 'add-deploy', 'bae83c3', null, 'success'], ['CI', 'pull_request', 'add-deploy', 'bae83c3', 4, 'success']]);
   // The deploy commit adds build_page.py and deploy.yml, exactly the kit's.
   const g = story.t7Final().github;
   const changed = (a, b) => Object.keys({ ...g.commits[a].tree, ...g.commits[b].tree }).filter((k) => g.commits[a].tree[k] !== g.commits[b].tree[k]).sort();
-  assert.deepEqual(changed('e659f7c', '28b3ea8'), ['.github/workflows/deploy.yml', 'build_page.py']);
-  assert.equal(g.commits['28b3ea8'].tree['build_page.py'], KIT['build_page.py']);
-  assert.equal(g.commits['28b3ea8'].tree[story.DEPLOY_PATH], KIT['.github/workflows/deploy.yml']);
+  assert.deepEqual(changed('e659f7c', 'bae83c3'), ['.github/workflows/deploy.yml', 'build_page.py']);
+  assert.equal(g.commits['bae83c3'].tree['build_page.py'], KIT['build_page.py']);
+  assert.equal(g.commits['bae83c3'].tree[story.DEPLOY_PATH], KIT['.github/workflows/deploy.yml']);
   // After each step.
   const at = (i) => {
     const w = story.t7AfterStep(i);
     return [w.mine.head.branch, w.github.branches.main, { ...w.github.tags }, w.prs.map((p) => `${p.number} ${p.state}`).slice(3), score(w), w.pages && w.pages.sha];
   };
-  assert.deepEqual(at(0), ['add-deploy', '0667e2b', {}, ['4 merged'], MISS_GOOD, '0667e2b']);
-  assert.deepEqual(at(1), ['main', '0667e2b', {}, ['4 merged'], MISS_GOOD, '0667e2b']);
-  assert.deepEqual(at(2), ['main', '0667e2b', { 'v1.0': '0667e2b' }, ['4 merged'], MISS_GOOD, '0667e2b']);
-  assert.deepEqual(at(3), ['undo-fewer-steps', '2ac4655', { 'v1.0': '0667e2b' }, ['4 merged', '5 merged', '6 merged'], MISS_GOOD, '2ac4655']);
+  assert.deepEqual(at(0), ['add-deploy', 'f464e50', {}, ['4 merged'], MISS_GOOD, 'f464e50']);
+  assert.deepEqual(at(1), ['main', 'f464e50', {}, ['4 merged'], MISS_GOOD, 'f464e50']);
+  assert.deepEqual(at(2), ['main', 'f464e50', { 'v1.0': 'f464e50' }, ['4 merged'], MISS_GOOD, 'f464e50']);
+  assert.deepEqual(at(3), ['undo-fewer-steps', '82ef59f', { 'v1.0': 'f464e50' }, ['4 merged', '5 merged', '6 merged'], MISS_GOOD, '82ef59f']);
   assert.deepEqual(log(g).slice(0, 6).map((c) => [c.id, c.message, c.parents]), [
-    ['2ac4655', 'Merge pull request #6 from you/undo-fewer-steps', ['21c9c39', '4480f70']],
-    ['4480f70', 'Revert "Merge pull request #5 from you/fewer-steps"', ['21c9c39']],
-    ['21c9c39', 'Merge pull request #5 from you/fewer-steps', ['0667e2b', '5f1e082']],
-    ['5f1e082', 'Train for 250 steps so runs finish sooner', ['0667e2b']],
-    ['0667e2b', 'Merge pull request #4 from you/add-deploy', ['e659f7c', '28b3ea8']],
-    ['28b3ea8', 'Publish the results page with GitHub Pages', ['e659f7c']],
+    ['82ef59f', 'Merge pull request #6 from you/undo-fewer-steps', ['0f28634', '414ed69']],
+    ['414ed69', 'Revert "Merge pull request #5 from you/fewer-steps"', ['0f28634']],
+    ['0f28634', 'Merge pull request #5 from you/fewer-steps', ['f464e50', 'e6ec4f4']],
+    ['e6ec4f4', 'Train for 250 steps so runs finish sooner', ['f464e50']],
+    ['f464e50', 'Merge pull request #4 from you/add-deploy', ['e659f7c', 'bae83c3']],
+    ['bae83c3', 'Publish the results page with GitHub Pages', ['e659f7c']],
   ]);
-  assert.equal(story.t7BadId(), '21c9c39');
-  assert.equal(g.commits['5f1e082'].tree['model.py'], story.MODEL_WORSE);
+  assert.equal(story.t7BadId(), '0f28634');
+  assert.equal(g.commits['e6ec4f4'].tree['model.py'], story.MODEL_WORSE);
   assert.match(story.MODEL_WORSE, /^STEPS = 250  # how many times the fit nudges a and b$/m);
   // Every run of the lesson, in order.
   assert.deepEqual(runSig(story.t7Final()), [
-    ['CI', 'push', 'add-deploy', '28b3ea8', null, 'success'],
-    ['CI', 'pull_request', 'add-deploy', '28b3ea8', 4, 'success'],
-    ['CI', 'push', 'main', '0667e2b', null, 'success'],
-    ['Deploy', 'push', 'main', '0667e2b', null, 'success'],
-    ['CI', 'push', 'tag v1.0', '0667e2b', null, 'success'],
-    ['CI', 'push', 'fewer-steps', '5f1e082', null, 'success'],
-    ['CI', 'pull_request', 'fewer-steps', '5f1e082', 5, 'success'],
-    ['CI', 'push', 'main', '21c9c39', null, 'success'],
-    ['Deploy', 'push', 'main', '21c9c39', null, 'success'],
-    ['CI', 'push', 'undo-fewer-steps', '4480f70', null, 'success'],
-    ['CI', 'pull_request', 'undo-fewer-steps', '4480f70', 6, 'success'],
-    ['CI', 'push', 'main', '2ac4655', null, 'success'],
-    ['Deploy', 'push', 'main', '2ac4655', null, 'success'],
+    ['CI', 'push', 'add-deploy', 'bae83c3', null, 'success'],
+    ['CI', 'pull_request', 'add-deploy', 'bae83c3', 4, 'success'],
+    ['CI', 'push', 'main', 'f464e50', null, 'success'],
+    ['Deploy', 'push', 'main', 'f464e50', null, 'success'],
+    ['CI', 'push', 'tag v1.0', 'f464e50', null, 'success'],
+    ['CI', 'push', 'fewer-steps', 'e6ec4f4', null, 'success'],
+    ['CI', 'pull_request', 'fewer-steps', 'e6ec4f4', 5, 'success'],
+    ['CI', 'push', 'main', '0f28634', null, 'success'],
+    ['Deploy', 'push', 'main', '0f28634', null, 'success'],
+    ['CI', 'push', 'undo-fewer-steps', '414ed69', null, 'success'],
+    ['CI', 'pull_request', 'undo-fewer-steps', '414ed69', 6, 'success'],
+    ['CI', 'push', 'main', '82ef59f', null, 'success'],
+    ['Deploy', 'push', 'main', '82ef59f', null, 'success'],
   ]);
   // Step starts.
   const s1 = S.stepState(1);
-  assert.deepEqual([s1.mine.head.branch, s1.mine.branches.main], ['main', '0667e2b']);
+  assert.deepEqual([s1.mine.head.branch, s1.mine.branches.main], ['main', 'f464e50']);
   assert.equal(s1.mine.files[story.SITE_PATH], undefined);
   const s3 = S.stepState(3);
-  assert.deepEqual([s3.mine.head.branch, s3.mine.branches.main, s3.github.branches.main], ['main', '0667e2b', '0667e2b']);
+  assert.deepEqual([s3.mine.head.branch, s3.mine.branches.main, s3.github.branches.main], ['main', 'f464e50', 'f464e50']);
   assert.equal(s3.prs.find((p) => p.number === 5).state, 'open');
   assert.equal(story.prRun(s3, 5).status, 'success');
   const s4 = S.stepState(4);
-  assert.deepEqual([s4.mine.head.branch, { ...s4.mine.branches }], ['main', { main: '2ac4655' }]);
+  assert.deepEqual([s4.mine.head.branch, { ...s4.mine.branches }], ['main', { main: '82ef59f' }]);
   assert.deepEqual(status(s4.mine), { staged: [], changed: [], untracked: [], conflicted: [] });
   assert.deepEqual(S.stepState(5), s4);
   for (const m of [story.T7.deploy, story.T7.worse, story.T7.pr6.title]) assert.ok(m.length <= 60, m);
@@ -146,18 +146,18 @@ test('pipeline outcomes', () => {
   // Step 1: one press merges, both workflows run, the page appears.
   const l = S.startOf(0);
   const m = S.act(l, 'pr-merge-4');
-  assert.equal(S.resultText(m, l.world), 'gh pr merge 4 --merge: merged on GitHub; main there is now 0667e2b; ci.yml: ✓ passed; deploy.yml: ✓ passed, page published, mean miss 5.65');
+  assert.equal(S.resultText(m, l.world), 'gh pr merge 4 --merge: merged on GitHub; main there is now f464e50; ci.yml: ✓ passed; deploy.yml: ✓ passed, page published, mean miss 5.65');
   assert.deepEqual(m.live.world, story.t7AfterStep(0));
   assert.deepEqual(S.pageLines(m.live.world), {
     url: 'https://you.github.io/exam-marks/', title: 'Exam marks model', miss: 'Mean miss: 5.65 marks',
-    line: `Fitted line: mark = ${fit(SETTINGS_GOOD).a.toFixed(2)} + ${fit(SETTINGS_GOOD).b.toFixed(2)} x hours`, from: 'Published from commit 0667e2b',
+    line: `Fitted line: mark = ${fit(SETTINGS_GOOD).a.toFixed(2)} + ${fit(SETTINGS_GOOD).b.toFixed(2)} × hours`, from: 'Published from commit f464e50',
   });
   assert.equal(S.pageLines(S.stepState(0)), null);
   // Step 3: tag, then push the tag: ci.yml runs for it, deploy.yml does not.
   const l3 = S.startOf(2);
   assert.equal(S.act(l3, 'push-tag').error, 'src refspec v1.0 does not match any');
   const t = press(l3, 'tag');
-  assert.equal(t.world.mine.tags['v1.0'], '0667e2b');
+  assert.equal(t.world.mine.tags['v1.0'], 'f464e50');
   const pt = S.act(t, 'push-tag');
   assert.equal(S.resultText(pt, t.world), 'git push origin v1.0: sent the tag; ci.yml: ✓ passed; deploy.yml did not run, as it runs only for pushes to main');
   assert.deepEqual(pt.live.world, story.t7AfterStep(2));
@@ -179,7 +179,7 @@ test('rollback restores the earlier score', () => {
   assert.ok(MISS_WORSE < THRESHOLD && MISS_WORSE > MISS_GOOD);
   assert.equal(S.mergeBox(l.world, 5).merge, 'Merge allowed: the required check passed.');
   const bad = S.act(l, 'pr-merge-5');
-  assert.equal(S.resultText(bad, l.world), 'gh pr merge 5 --merge: merged on GitHub; main there is now 21c9c39; ci.yml: ✓ passed; deploy.yml: ✓ passed, page published, mean miss 6.93');
+  assert.equal(S.resultText(bad, l.world), 'gh pr merge 5 --merge: merged on GitHub; main there is now 0f28634; ci.yml: ✓ passed; deploy.yml: ✓ passed, page published, mean miss 6.93');
   assert.equal(score(bad.live.world), MISS_WORSE);
   assert.deepEqual(bad.live.world, story.t7Bad());
   // Roll back through a pull request.
@@ -194,23 +194,23 @@ test('rollback restores the earlier score', () => {
     live = r.live;
   }
   assert.deepEqual(lines.slice(0, 4), [
-    'git pull: main moved forward to 21c9c39',
-    'git switch -c undo-fewer-steps: on a new branch undo-fewer-steps, at 21c9c39',
-    'git revert -m 1 21c9c39: made commit 4480f70, Revert "Merge pull request #5 from you/fewer-steps"',
-    'git push -u origin undo-fewer-steps: sent; undo-fewer-steps on GitHub is now 4480f70; ci.yml: ✓ passed',
+    'git pull: main moved forward to 0f28634',
+    'git switch -c undo-fewer-steps: on a new branch undo-fewer-steps, at 0f28634',
+    'git revert --no-edit -m 1 0f28634: made commit 414ed69, Revert "Merge pull request #5 from you/fewer-steps"',
+    'git push -u origin undo-fewer-steps: sent; undo-fewer-steps on GitHub is now 414ed69; ci.yml: ✓ passed',
   ]);
   assert.ok(lines[4].endsWith('opened pull request #6; ci.yml: ✓ passed'));
-  assert.equal(lines[5], 'gh pr merge 6 --merge: merged on GitHub; main there is now 2ac4655; ci.yml: ✓ passed; deploy.yml: ✓ passed, page published, mean miss 5.65');
+  assert.equal(lines[5], 'gh pr merge 6 --merge: merged on GitHub; main there is now 82ef59f; ci.yml: ✓ passed; deploy.yml: ✓ passed, page published, mean miss 5.65');
   assert.deepEqual(live.world, story.t7AfterStep(3));
   // The earlier score and the same page as the first deploy.
   const w = live.world;
   assert.equal(score(w), MISS_GOOD);
   assert.equal(w.pages.html, story.t7AfterStep(0).pages.html);
-  assert.equal(w.github.commits['2ac4655'].tree['model.py'], story.t7AfterStep(0).github.commits['0667e2b'].tree['model.py']);
-  assert.deepEqual(S.pageHistory(w), ['5.65 (commit 0667e2b)', '6.93 (commit 21c9c39)', '5.65 (commit 2ac4655)']);
+  assert.equal(w.github.commits['82ef59f'].tree['model.py'], story.t7AfterStep(0).github.commits['f464e50'].tree['model.py']);
+  assert.deepEqual(S.pageHistory(w), ['5.65 (commit f464e50)', '6.93 (commit 0f28634)', '5.65 (commit 82ef59f)']);
   // The revert changed only model.py.
   const g = w.github;
-  assert.deepEqual(Object.keys(g.commits['4480f70'].tree).filter((k) => g.commits['4480f70'].tree[k] !== g.commits['21c9c39'].tree[k]), ['model.py']);
+  assert.deepEqual(Object.keys(g.commits['414ed69'].tree).filter((k) => g.commits['414ed69'].tree[k] !== g.commits['0f28634'].tree[k]), ['model.py']);
   // Every change to main went through a pull request: main moved only by merges #4, #5, #6.
   const firstParents = [];
   for (let id = g.branches.main; id !== 'e659f7c'; id = g.commits[id].parents[0]) firstParents.push(g.commits[id].message);
@@ -327,7 +327,7 @@ test('every button command is the command its press reports', () => {
 test('page values are computed and match the page', () => {
   const v = S.pageValues();
   assert.deepEqual(v, {
-    'start-id': 'e659f7c', 'deploy-id': '28b3ea8', 'merge4-id': '0667e2b', 'tag-id': '0667e2b', 'bad-id': '21c9c39', 'revert-id': '4480f70', 'merge6-id': '2ac4655',
+    'start-id': 'e659f7c', 'deploy-id': 'bae83c3', 'merge4-id': 'f464e50', 'tag-id': 'f464e50', 'bad-id': '0f28634', 'revert-id': '414ed69', 'merge6-id': '82ef59f',
     'miss-good': MISS_GOOD.toFixed(2), 'miss-worse': MISS_WORSE.toFixed(2),
     'a-good': fit(SETTINGS_GOOD).a.toFixed(2), 'b-good': fit(SETTINGS_GOOD).b.toFixed(2),
     'threshold': String(THRESHOLD), 'steps-good': String(SETTINGS_GOOD.steps), 'steps-worse': String(SETTINGS_WORSE.steps),
@@ -391,34 +391,34 @@ test('claims in the step text hold', () => {
   assert.ok(ov.includes('main is at e659f7c on GitHub and in your copy, and it is protected'));
   assert.equal(story.t6Final().mine.branches.main, story.t6Final().github.branches.main);
   // Step 1.
-  assert.ok(s[1].includes('Pull request #4 (branch add-deploy, commit 28b3ea8) adds build_page.py and a second workflow, deploy.yml'));
+  assert.ok(s[1].includes('Pull request #4 (branch add-deploy, commit bae83c3) adds build_page.py and a second workflow, deploy.yml'));
   assert.equal(story.prRun(S.stepState(0), 4).status, 'success');
   assert.ok(s[1].includes('on a push to main it runs three jobs, test, build, deploy, each waiting (needs) for the one before to pass'));
-  assert.ok(s[1].includes('Its check passed, so press "gh pr merge 4 --merge": merge commit 0667e2b is a push to main, so both workflows run and deploy publishes the page'));
+  assert.ok(s[1].includes('Its check passed, so press "gh pr merge 4 --merge": merge commit f464e50 is a push to main, so both workflows run and deploy publishes the page'));
   // Step 2.
-  assert.ok(lede(2).includes('Your copy is back on main, pulled up to 0667e2b'));
-  assert.ok(s[2].includes(`mean miss 5.65 marks, and the fitted line, mark = ${fit(SETTINGS_GOOD).a.toFixed(2)} + ${fit(SETTINGS_GOOD).b.toFixed(2)} x hours`));
-  assert.ok(s[2].includes('you.github.io/exam-marks'));
-  assert.ok(story.PAGES_URL.includes('you.github.io/exam-marks'));
+  assert.ok(lede(2).includes('Your copy is back on main, pulled up to f464e50'));
+  assert.ok(s[2].includes(`mean miss 5.65 marks, and the fitted line, mark = ${fit(SETTINGS_GOOD).a.toFixed(2)} + ${fit(SETTINGS_GOOD).b.toFixed(2)} × hours`));
+  assert.ok(s[2].includes('your-user-name.github.io/exam-marks'));
+  assert.ok(story.PAGES_URL.includes(`${story.T5_OWNER}.github.io/exam-marks`));
   assert.ok(s[2].includes('git status shows nothing new, as .gitignore lists site/'));
   // Step 3.
-  assert.ok(s[3].includes('v1.0 now names 0667e2b, the commit that is live'));
+  assert.ok(s[3].includes('v1.0 now names f464e50, the commit that is live'));
   assert.equal(story.t7AfterStep(2).pages.sha, story.t7AfterStep(2).github.tags['v1.0']);
   assert.ok(s[3].includes('The tag push runs ci.yml, which runs on every push. deploy.yml runs only for pushes to main, so the page stays as it is'));
   assert.deepEqual(story.t7AfterStep(2).pages, story.t7AfterStep(1).pages);
   // Step 4.
   assert.ok(lede(4).includes('sets STEPS = 250, so training stops early. Its check passed: mean miss 6.93, below 7.5'));
   assert.ok(s[4].includes('the page now says 6.93, worse than 5.65'));
-  assert.ok(s[4].includes('revert that merge, 21c9c39'));
-  assert.ok(s[4].includes('Press the other buttons in order, from "git pull" to "gh pr merge 6 --merge". The revert is commit 4480f70'));
+  assert.ok(s[4].includes('revert that merge, 0f28634'));
+  assert.ok(s[4].includes('Press the other buttons in order: pull, make a branch, revert (commit 414ed69), push, open #6, merge #6'));
   assert.deepEqual(S.ACTIONS[3].slice(1, 2).concat(S.ACTIONS[3].slice(-1)), ['pull', 'pr-merge-6']);
-  assert.ok(s[4].includes('The deploy for 2ac4655 publishes 5.65 again'));
+  assert.ok(s[4].includes('The deploy for 82ef59f publishes 5.65 again'));
   // Step 5.
-  assert.ok(s[5].includes('Press "git show main:model.py": STEPS = 2000. Press "git show 21c9c39:model.py": STEPS = 250'));
+  assert.ok(s[5].includes('Press "git show main:model.py": STEPS = 2000. Press "git show 0f28634:model.py": STEPS = 250'));
   assert.ok(s[5].includes('${{ secrets.NAME }}'));
   assert.ok(!/secrets\./.test(KIT['.github/workflows/deploy.yml'] + KIT['.github/workflows/ci.yml']), 'the project needs no secret');
   // Step 6.
-  assert.ok(lede(6).includes('The kit: 7 files and a 13-step walkthrough to rebuild the project'));
+  assert.ok(lede(6).includes('The kit: 7 files and a 14-step walkthrough to rebuild the project'));
   assert.ok(s[6].includes('If the clipboard is out of reach, it selects the file: then press Ctrl+C, or ⌘C on a Mac'));
   assert.ok(s[6].includes('not a copy of this page\'s history'));
   assert.notEqual(story.t7Final().mine.files['model.py'], KIT['model.py']);
