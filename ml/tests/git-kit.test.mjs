@@ -86,3 +86,13 @@ test('kit text uses only the allowed product names', () => {
   const all = Object.values(kitFiles()).join('\n') + JSON.stringify(WALKTHROUGH);
   assert.ok(!/claude|anthropic|openai|copilot|gpt|generated/i.test(all));
 });
+
+test('walkthrough branch names match the T7 story where they describe the same change', async () => {
+  const story = await import('../assets/toolkit-story.js');
+  const all = WALKTHROUGH.flatMap((s) => s.commands);
+  assert.ok(all.includes(`git switch -c ${story.T7_WORSE_BRANCH}`));
+  assert.ok(all.includes(`git commit -m "${story.T7.worse}"`));
+  assert.ok(all.includes(`git switch -c ${story.T7_UNDO_BRANCH}`));
+  assert.ok(all.includes('git switch -c five-steps'));
+  assert.equal(all.some((c) => /fewer-steps-2|undo-250/.test(c)), false);
+});

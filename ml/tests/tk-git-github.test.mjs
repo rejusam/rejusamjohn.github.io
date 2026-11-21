@@ -365,7 +365,7 @@ test('lesson page follows the contract', () => {
     assert.ok(values.includes(f[2]), f[1]);
     for (const val of values) assert.ok(f[3].includes(`data-for="${val}"`), `${f[1]} ${val}`);
   }
-  assert.match(text(step(1)), /this page runs a small model of git's ideas, not git itself/);
+  assert.match(text(step(1)), /this page runs a small model of git's ideas and of GitHub, not the real thing\./);
   assert.match(html, /<a href="\/ml\/agents\/">What is an agent\?<\/a>/);
   const at = html.indexOf('<summary>Commands in this lesson</summary>');
   const foldText = text(html.slice(at, html.indexOf('</details>', at)));

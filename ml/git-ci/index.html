@@ -85,7 +85,7 @@
                 <p>Look at the labels on <code>ci.yml</code>. <code>on</code> says when: every push and pull request. <code>jobs</code> lists the work, one job called test. <code>runs-on</code> picks the machine. <code>steps</code> run in order: check out the code, set up Python, run the tests.</p>
                 <p>Each job runs on a fresh machine GitHub starts for it, without the project on it, so the first step checks out the code.</p>
                 <p>Press "git add", then "git commit": commit <code><span data-value="ci-id">7b54e2e</span></code>.</p>
-                <p>Note: as before, this page runs a small model of git's ideas, not git itself, and of GitHub's runs.</p>
+                <p>Note: as before, this page runs a small model of git's ideas and of GitHub, not the real thing.</p>
             </div>
             <details class="maths">
                 <summary>The file, line by line</summary>
@@ -133,7 +133,7 @@
             </div>
             <details class="maths">
                 <summary>Protection on GitHub</summary>
-                <p>On GitHub this is a branch protection rule, or a ruleset, for main. By default a branch protection rule does not apply to people with admin permissions; "Do not allow bypassing the above settings" makes it apply to them too. Other options can require a review before merging. Which repositories can use protected branches depends on the plan and on whether the repository is public or private; "About protected branches" lists which.</p>
+                <p>On GitHub this is a branch protection rule, or a ruleset, for main. By default a branch protection rule does not apply to people with admin permissions; "Do not allow bypassing the above settings" makes it apply to them too (for a ruleset, leave its bypass list empty). Other options can require a review before merging. Which repositories can use protected branches depends on the plan and on whether the repository is public or private; "About protected branches" lists which.</p>
             </details>
         </li>
 

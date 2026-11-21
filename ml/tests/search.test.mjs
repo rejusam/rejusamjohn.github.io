@@ -60,3 +60,22 @@ test('opensSearch: slash outside fields, Ctrl/Cmd+K anywhere', () => {
   assert.equal(opensSearch({ key: 'k', target: body }), false);
   assert.equal(opensSearch({ key: '/', ctrlKey: true, target: body }), false);
 });
+
+test('"git" finds the seven Toolkit lessons', () => {
+  assert.deepEqual(searchLessons('git').map((r) => r.slug), TOOLKIT.lessons.map((l) => l.slug));
+  assert.deepEqual(searchLessons('Git').map((r) => r.slug), TOOLKIT.lessons.map((l) => l.slug));
+});
+
+test('git words find their Toolkit lesson', () => {
+  const slugs = (q) => searchLessons(q).map((r) => r.slug);
+  assert.ok(slugs('revert').includes('git-undo'));
+  assert.equal(slugs('commit')[0], TOOLKIT.lessons[0].slug);
+  assert.equal(slugs('branch')[0], 'git-branches');
+  assert.equal(slugs('pull request')[0], TOOLKIT.lessons[4].slug);
+});
+
+test('Toolkit keywords are brand-free', () => {
+  for (const i of lessonIndex()) {
+    for (const k of i.keywords || []) assert.doesNotMatch(k, /github|actions|pages|\bgh\b|python/i);
+  }
+});

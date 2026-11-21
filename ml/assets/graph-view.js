@@ -336,8 +336,9 @@ export function renderPipeline(container, run, {animate = false, reduced = false
 export function createGraphView(container, {onSelect, label = 'Commit graph'} = {}) {
   const doc = container.ownerDocument;
   const box = mk(doc, 'div', 'gv');
+  // Plain visible text, not a live region: each stage announces its own summary, and the focused
+  // commit's own label is read on focus, so a live readout would only repeat them.
   const readout = mk(doc, 'p', 'gv-readout');
-  readout.setAttribute('role', 'status');
   container.append(box, readout);
   let layout = null;
   let optionNodes = [];

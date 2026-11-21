@@ -56,11 +56,11 @@ test('firstNotDone and startLink ignore the track', () => {
 test('search lists toolkit lessons under Toolkit with nav titles', () => {
   const idx = lessonIndex();
   assert.equal(idx.length, TOTAL_LIVE + TOOLKIT.lessons.length);
-  const tk = idx.filter((i) => i.levelName === 'Toolkit');
+  const tk = idx.filter((i) => i.levelName === TOOLKIT.name);
   assert.deepEqual(tk.map((i) => i.slug), TABLE.map((t) => t[0]));
   assert.deepEqual(tk.map((i) => i.title), TABLE.map((t) => t[2]));
   assert.deepEqual(tk.map((i) => i.level), TOOLKIT.lessons.map((_, i) => `${TOOLKIT.track}${i + 1}`));
-  assert.equal(idx.slice(0, TOTAL_LIVE).some((i) => i.levelName === 'Toolkit'), false);
+  assert.equal(idx.slice(0, TOTAL_LIVE).some((i) => i.levelName === TOOLKIT.name), false);
   assert.equal(searchLessons('branches')[0].slug, 'git-branches');
   assert.equal(searchLessons('toolkit').length, TOOLKIT.lessons.length);
   assert.equal(searchLessons('undo')[0].slug, 'git-undo');

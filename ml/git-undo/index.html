@@ -140,8 +140,8 @@
             <h2>Undo a commit with a new commit</h2>
             <p class="lede">Now undo <code><span data-value="bad-id">adc8d0a</span></code> on main.</p>
             <div class="happening">
-                <p>Press "git revert <span data-value="bad-id">adc8d0a</span>". Git works out the opposite change, <code>− STEPS = <span data-value="steps-short">5</span></code> and <code>+ STEPS = <span data-value="steps-good">2000</span></code>, and saves it as a new commit, <code><span data-value="revert-id">ce5c319</span></code>.</p>
-                <p>The newest commit's mean miss is back to <span data-value="miss-good">5.65</span>. The history grew from <span data-value="n-before">6</span> commits to <span data-value="n-after">7</span>: the bad commit is still there, followed by its undo. So revert is safe on a branch others already have: it leaves every commit they have as it was.</p>
+                <p>Press "git revert <span data-value="bad-id">adc8d0a</span>". Git saves the opposite change, <code>− STEPS = <span data-value="steps-short">5</span></code> and <code>+ STEPS = <span data-value="steps-good">2000</span></code>, as a new commit, <code><span data-value="revert-id">ce5c319</span></code>.</p>
+                <p>Look at the picture: the second diff undoes the first, and the graph ends in the new commit, mean miss back to <span data-value="miss-good">5.65</span>. The history grew from <span data-value="n-before">6</span> commits to <span data-value="n-after">7</span>: the bad commit is still there, followed by its undo. So revert is safe on a branch others already have: it removes nothing.</p>
                 <p>Note: <code>git reset --hard &lt;id&gt;</code> instead moves the branch back to that commit, dropping later commits from it. That rewrites history, so avoid it on branches others share.</p>
             </div>
             <details class="maths">

@@ -288,7 +288,7 @@ test('lesson page follows the contract', () => {
     assert.ok(values.includes(f[2]), f[1]);
     for (const val of values) assert.ok(f[3].includes(`data-for="${val}"`), `${f[1]} ${val}`);
   }
-  assert.match(text(step(1)), /this page runs a small model of git's ideas, not git itself/);
+  assert.match(text(step(1)), /this page runs a small model of git's ideas and of GitHub, not the real thing\./);
   const at = html.indexOf('<summary>Commands in this lesson</summary>');
   const foldText = text(html.slice(at, html.indexOf('</details>', at)));
   for (let i = 0; i < S.COUNT; i++) {
@@ -306,6 +306,8 @@ test('lesson page follows the contract', () => {
   assert.ok(S.PROTECT_LABEL.includes('"Require status checks to pass before merging"'));
   // Without "Do not allow bypassing the above settings" the rule would not apply to the owner (an admin).
   for (const t of [S.PROTECT_LABEL, text(step(4)), foldText]) assert.ok(t.includes('"Do not allow bypassing the above settings"'));
+  // A ruleset has no such box: its bypass list must stay empty, as the kit says too.
+  assert.ok(html.includes('(for a ruleset, leave its bypass list empty)'));
   assert.match(html, /"Understanding GitHub Actions" and "Workflow syntax for GitHub Actions"/);
   assert.match(html, /"Events that trigger workflows"/);
   assert.match(html, /"About protected branches" and "Status checks"/);
