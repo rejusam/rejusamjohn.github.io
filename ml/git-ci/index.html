@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automatic checks with GitHub Actions · ML Explorer</title>
+    <meta name="description" content="Add a workflow file that makes GitHub run the exam-mark project's tests on every push and pull request, watch a pull request fail its check, protect main so it cannot merge, then fix it. Every id and score is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/git-ci/">
+    <meta property="og:title" content="Automatic checks with GitHub Actions · ML Explorer">
+    <meta property="og:description" content="Add a workflow file that makes GitHub run the exam-mark project's tests on every push and pull request, watch a pull request fail its check, protect main so it cannot merge, then fix it. Every id and score is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/git-ci/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="git-ci">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Toolkit · Git</p>
+        <h1>Automatic checks with GitHub Actions</h1>
+        <p class="promise">Make GitHub run the exam-mark project's tests on every push and pull request, and keep a change that fails them out of main.</p>
+        <p class="meta">About 10 minutes · Every id and score is computed in your browser</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The project is the one from <a href="/ml/git-github/">GitHub and pull requests</a>: your copy and GitHub's copy agree, with main at <code><span data-value="start-id">816c6a5</span></code>. The agent's pull request #2 was closed without merging (<code>gh pr close 2</code>).</p>
+        <p>So far the tests run only when someone remembers to run them. GitHub Actions is GitHub's way of running jobs for a repository when something happens, such as a push. Here it runs the tests. The score is the mean miss: the average distance, in marks, between the fitted line and the students. The tests pass when it is below <span data-value="threshold">7.5</span>.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>what a workflow file says, part by part</li>
+            <li>how a push or a pull request starts a run, and what a red check means</li>
+            <li>how protecting main keeps a failing pull request from merging</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 150"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>A workflow file</h2>
+            <p class="lede">A workflow file in <code>.github/workflows</code> tells GitHub what to run, and when.</p>
+            <div class="happening">
+                <p>Look at the labels on <code>ci.yml</code>. <code>on</code> says when: every push and pull request. <code>jobs</code> lists the work, one job called test. <code>runs-on</code> picks the machine. <code>steps</code> run in order: check out the code, set up Python, run the tests.</p>
+                <p>Each job runs on a fresh machine GitHub starts for it, without the project on it, so the first step checks out the code.</p>
+                <p>Press "git add", then "git commit": commit <code><span data-value="ci-id">7b54e2e</span></code>.</p>
+                <p>Note: as before, this page runs a small model of git's ideas, not git itself, and of GitHub's runs.</p>
+            </div>
+            <details class="maths">
+                <summary>The file, line by line</summary>
+                <p><code>name: CI</code> is the name GitHub shows for the workflow. <code>permissions: contents: read</code> lets the job read the repository and nothing more. <code>uses:</code> runs an action, a ready-made step: <code>actions/checkout</code> copies the commit onto the machine, and <code>actions/setup-python</code> installs the Python version given under <code>with:</code>. <code>run:</code> runs a command, here <code>python -m unittest</code>, which finds and runs <code>test_model.py</code>.</p>
+                <p>This is the same <code>ci.yml</code> as in the take-home kit.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>A push runs the tests</h2>
+            <p class="lede">Now send the commit to GitHub.</p>
+            <div class="happening">
+                <p>Press "git push". GitHub finds <code>ci.yml</code> in the pushed commit <code><span data-value="ci-id">7b54e2e</span></code> and starts a run.</p>
+                <p>Look at the strip: the trigger, a push to main, then job test and its three steps, each marked ✓ when it works.</p>
+                <p>The last step runs the tests on the project's own files. The mean miss is <span data-value="miss-good">5.65</span>, below <span data-value="threshold">7.5</span>, and the slope is positive, so the run passes.</p>
+                <p>Note: on GitHub a run takes seconds to minutes. Here the page works it out at once, with the same gradient descent and threshold as <code>test_model.py</code>.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>A pull request that fails</h2>
+            <p class="lede">Next, a change with a slip in it. On the branch readme-checks, commit <code><span data-value="branch-id">6902815</span></code> adds a README line.</p>
+            <div class="happening">
+                <p>It was made with <code>git add .</code>, which also staged a leftover experiment in <code>model.py</code>: <code>STEPS = <span data-value="steps-short">5</span></code>.</p>
+                <p>Press "git push -u origin readme-checks", then "gh pr create" to open pull request #3. Each starts a run.</p>
+                <p>Look at the runs: both fail, ✗. The detail says why: mean miss <span data-value="miss-short">10.70</span>, threshold <span data-value="threshold">7.5</span>. Five steps of training leave the line far from the students.</p>
+                <p>The description mentions only the README. The check caught what it left out.</p>
+            </div>
+            <details class="maths">
+                <summary>Which commit a pull request's run tests</summary>
+                <p>For a pull request, GitHub tests the branch as if it were merged into main, so a change that breaks only in combination with main shows up too. Here main has not moved, so the result is the same as for the branch alone.</p>
+                <p>The page lists the push run and the pull request run separately, as GitHub runs both for this <code>on:</code> line. A new push to the branch runs both again.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Protect main</h2>
+            <p class="lede">A red check is only a warning until main requires it.</p>
+            <div class="happening">
+                <p>Look at the pull request box: main is not protected, so the merge is allowed even though the check failed.</p>
+                <p>Tick "Require status checks to pass before merging". It stands for a protection setting for main in the repository's settings on GitHub, with test as the required check.</p>
+                <p>Press "gh pr merge 3 --merge": it is refused, and main stays as it was.</p>
+                <p>To compare, untick it and press merge again: the merge goes through, and the run for main fails. "Start this step again" undoes it.</p>
+            </div>
+            <details class="maths">
+                <summary>Protection on GitHub</summary>
+                <p>On GitHub this is a branch protection rule, or a ruleset, for main. Other options can require a review before merging. Which options a repository can use depends on the plan and on whether the repository is public or private; GitHub's documentation says which.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Fix it and merge</h2>
+            <p class="lede">Last, fix the slip: <code>STEPS</code> is back to <span data-value="steps-good">2000</span> in <code>model.py</code>.</p>
+            <div class="happening">
+                <p>Press "git add model.py", "git commit" and "git push". Commit <code><span data-value="fix-id">6aeaf0c</span></code> gets a run for the push and one for the pull request. Both pass, ✓: mean miss <span data-value="miss-good">5.65</span>.</p>
+                <p>Press "gh pr merge 3 --merge". The required check passed, so GitHub makes the merge commit <code><span data-value="merge-id">e659f7c</span></code>. Main moved, so it gets a run too: ✓.</p>
+                <p>Pressing merge before that push is refused: the newest check still fails.</p>
+                <p>Note: a green check means the tests passed, nothing more. They check only what they test.</p>
+                <p>The next lesson, Deploy and release, adds a second workflow that publishes a page from main.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="fresh">
+            <fieldset>
+                <legend>Why does the job start by checking out the code?</legend>
+                <label><input type="radio" name="q1" value="fresh"> Each job runs on a fresh machine that does not have the code yet</label>
+                <label><input type="radio" name="q1" value="yours"> To update the copy on your own computer</label>
+                <label><input type="radio" name="q1" value="habit"> It is only tidiness; the code is already there</label>
+            </fieldset>
+            <p class="why" data-for="fresh">Right. GitHub starts a new machine for the job, so the first step copies the commit onto it.</p>
+            <p class="why" data-for="yours">The run happens on GitHub's machine, not yours; your folder is not touched.</p>
+            <p class="why" data-for="habit">The machine is new for each job, so without that step there would be no code to test.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="merges">
+            <fieldset>
+                <legend>A pull request's check fails and main is not protected. What happens if you merge it?</legend>
+                <label><input type="radio" name="q2" value="merges"> It merges: the red check is only a warning</label>
+                <label><input type="radio" name="q2" value="blocked"> GitHub refuses the merge</label>
+                <label><input type="radio" name="q2" value="fixed"> GitHub fixes the code first</label>
+            </fieldset>
+            <p class="why" data-for="merges">Right. In step 4, with the box unticked, the merge went through and the run for main failed.</p>
+            <p class="why" data-for="blocked">Only when main requires the check, as with the box ticked in step 4.</p>
+            <p class="why" data-for="fixed">A run only reports; changing the code is your job, as in step 5.</p>
+        </form>
+
+        <form class="q" id="q3" data-answer="push">
+            <fieldset>
+                <legend>Main is protected and your pull request's required check fails. How do you get it merged?</legend>
+                <label><input type="radio" name="q3" value="push"> Push a fix to the branch; the check runs again</label>
+                <label><input type="radio" name="q3" value="describe"> Change the description to mention the failure</label>
+                <label><input type="radio" name="q3" value="again"> Press merge until it goes through</label>
+            </fieldset>
+            <p class="why" data-for="push">Right. The push to the branch starts new runs; once the check passes, the merge is allowed.</p>
+            <p class="why" data-for="describe">The check runs the tests on the code; the description does not change the result.</p>
+            <p class="why" data-for="again">Nothing has changed, so it is refused again.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>A workflow file in <code>.github/workflows</code> says when to run (<code>on</code>), what to run (<code>jobs</code> and their <code>steps</code>) and on which machine (<code>runs-on</code>).</li>
+            <li>Every push and pull request starts a run; a red check shows the tests failed, with the detail of which test and why.</li>
+            <li>With main protected and the check required, a failing pull request cannot merge until a fix turns it green.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"The workflow runs on my computer." It runs on a fresh machine GitHub starts for each job.</li>
+            <li>"A red check stops the merge by itself." Only when main requires the check.</li>
+            <li>"A green check means the change is right." It means the tests passed. They check only what they test: in the last lesson, a loosened threshold let a worse model pass.</li>
+        </ul>
+
+        <details class="maths">
+            <summary>Commands in this lesson</summary>
+            <ul>
+                <li><code>git add .github/workflows/ci.yml</code>: stages the workflow file.</li>
+                <li><code>git commit -m "Run the tests on every push and pull request"</code>: commits it.</li>
+                <li><code>git push</code>: sends the commit; GitHub runs the workflow in it.</li>
+                <li><code>git push -u origin readme-checks</code>: sends the branch to GitHub, which runs the workflow for that push too.</li>
+                <li><code>gh pr create --base main --head readme-checks --title "…" --body "…"</code>: opens the pull request; GitHub runs the workflow on it.</li>
+                <li><code>gh pr merge 3 --merge</code>: merges it on GitHub with a merge commit, if the required check allows.</li>
+                <li><code>git add model.py</code> and <code>git commit -m "Put STEPS back to 2000"</code>: stage and commit the fix.</li>
+                <li><code>gh pr close 2</code>: closes a pull request without merging it (done before this lesson starts).</li>
+                <li>"Require status checks to pass before merging": a protection setting for main on GitHub, not a git command.</li>
+            </ul>
+        </details>
+
+        <a class="next-lesson" href="/ml/git-deploy/">Next lesson: Deploy and release →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>GitHub Docs: "Understanding GitHub Actions" and "Workflow syntax for GitHub Actions".</li>
+            <li>GitHub Docs: "Events that trigger workflows", on push and pull_request.</li>
+            <li>GitHub Docs: "About protected branches" and "Status checks".</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The project and its students are the same as in <a href="/ml/git-save-points/">Save points: commits</a>. The history is scripted: the commits, the slip, the pull request and its text are fixed choices, and each step starts from the same state however you arrive. Each run is computed here from the commit's own <code>model.py</code> and <code>test_model.py</code>. The ids come from this page's own hash, not from real git.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

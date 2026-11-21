@@ -8,7 +8,7 @@
 
 import { init, add, commit, edit, log, restore, revert, checkout, switchTo, merge, deleteBranch, resolve, clone, push, fetch, pull, diff, shortId } from './git.js';
 import { kitFiles } from './git-kit.js';
-import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, THRESHOLD, fit, meanMiss } from './toy-ci.js';
+import { ROUNDED_DATA, SETTINGS_GOOD, SETTINGS_FAST, SETTINGS_SHORT, THRESHOLD, fit, meanMiss, runWorkflow, runTests, canMerge } from './toy-ci.js';
 
 const KIT = kitFiles();
 const must = (r) => {
@@ -544,3 +544,156 @@ export const t5Added = () => t5Build().added;
 // #2 (STEPS = 5, THRESHOLD loosened) is still open with changes requested; show-students is deleted in
 // your copy but still on GitHub.
 export const t5Final = () => t5Build().final;
+
+// ==== T6 Automatic checks with GitHub Actions ===================================================
+// The world gains `runs` (the workflow runs GitHub has made, oldest first) and `protected` (whether
+// main requires the check to pass before a pull request can merge). GitHub runs a workflow only when
+// the commit it is given holds the workflow file. Before T6 starts, the agent's pull request #2 is
+// closed without merging (gh pr close 2).
+// Steps: 1 ci.yml in the folder: git add, git commit; 2 git push: a run for the push to main, which
+// passes; 3 on the branch readme-checks a README line was committed with git add ., and with it a
+// leftover experiment in model.py (STEPS = 5): push the branch and open pull request #3: both runs
+// fail; 4 protect main: with the required check on, merging is refused; 5 put STEPS back, commit, push:
+// the runs pass, and the merge goes through (a run for the push to main follows).
+
+export const CI_PATH = '.github/workflows/ci.yml';
+export const CI_YML = KIT[CI_PATH];
+export const T6_BRANCH = 'readme-checks';
+export const README_V8 = `${README_V7}
+GitHub runs the tests on every push and pull request.
+`;
+// The leftover experiment: the short run, on the story's own model.py (its comment kept).
+export const MODEL_SLIP = setLine(MODEL_STUDENTS, 'STEPS', SETTINGS_GOOD.steps, SETTINGS_SHORT.steps);
+
+export const T6 = Object.freeze({
+  branch: T6_BRANCH,
+  ci: 'Run the tests on every push and pull request',
+  readme: 'Say in the README that GitHub runs the tests',
+  fix: `Put STEPS back to ${SETTINGS_GOOD.steps}`,
+  pr3: Object.freeze({
+    number: 3, branch: T6_BRANCH, author: 'you',
+    title: 'Say in the README that GitHub runs the tests',
+    body: 'Adds one line to the README: GitHub runs the tests on every push and pull request.',
+  }),
+});
+
+// `gh pr close <n>`: closes a pull request without merging it.
+export function prClose(world, n) {
+  const command = `gh pr close ${n}`;
+  const pr = world.prs.find((p) => p.number === n);
+  if (!pr) return Object.freeze({ world, command, error: `no pull request #${n}` });
+  if (pr.state !== 'open') return Object.freeze({ world, command, error: `pull request #${n} is not open` });
+  const prs = world.prs.map((p) => (p.number === n ? { ...p, state: 'closed' } : p));
+  return Object.freeze({ world: freezeDeep({ ...world, prs }), command });
+}
+
+// One run of ci.yml on GitHub's copy, or null when the commit has no ci.yml. A push runs on the
+// pushed commit. A pull request runs on the merge of its branch into main, as GitHub tests it.
+// runWorkflow is given a commit id, not a branch name, so only ci.yml's job "test" runs (the deploy
+// workflow arrives in T7). The record keeps the test's own lines (runTests) for the detail.
+export function ciRun(github, event, branch, pr = null) {
+  let state = github, id = github.branches[branch];
+  if (event === 'pull_request') {
+    const r = merge(github, branch);
+    if (r.error || r.kind === 'conflict') return null;
+    state = r.state;
+    id = r.state.branches.main;
+  }
+  const tree = state.commits[id].tree;
+  if (tree[CI_PATH] === undefined) return null;
+  const result = runWorkflow(state, event, id);
+  const tests = runTests(tree['model.py'], tree['test_model.py']);
+  return freezeDeep({ event, branch, sha: github.branches[branch], pr, status: result.status, jobs: result.jobs, checks: tests.checks });
+}
+const addRun = (world, run) => (run ? freezeDeep({ ...world, runs: [...world.runs, run] }) : world);
+
+// The newest pull_request run of pull request n (null if none).
+export function prRun(world, n) {
+  const runs = world.runs.filter((r) => r.event === 'pull_request' && r.pr === n);
+  return runs.length ? runs[runs.length - 1] : null;
+}
+
+// git push from your copy: when a branch on GitHub moves, GitHub runs ci.yml for the push, and for an
+// open pull request from that branch it runs again (the "synchronize" activity).
+export function ciPush(world) {
+  const r = onRepo(world, 'mine', push);
+  if (r.error) return r;
+  const name = world.mine.head.branch;
+  if (r.world.github.branches[name] === world.github.branches[name]) return r;
+  let w = addRun(r.world, ciRun(r.world.github, 'push', name));
+  for (const p of w.prs) if (p.state === 'open' && p.branch === name) w = addRun(w, ciRun(w.github, 'pull_request', name, p.number));
+  return Object.freeze({ world: w, command: r.command });
+}
+
+// gh pr create: the pull request opens and GitHub runs ci.yml on it (the "opened" activity).
+export function ciPrOpen(world, spec) {
+  const r = prOpen(world, spec);
+  if (r.error) return r;
+  return Object.freeze({ world: addRun(r.world, ciRun(r.world.github, 'pull_request', spec.branch, spec.number)), command: r.command });
+}
+
+// gh pr merge: refused while main is protected and the pull request's check has not passed
+// (canMerge); otherwise the merge commit lands on main, a push to main, so ci.yml runs on it.
+export function ciPrMerge(world, n) {
+  const command = `gh pr merge ${n} --merge`;
+  const gate = canMerge(prRun(world, n), world.protected);
+  if (!gate.ok) return Object.freeze({ world, command, error: gate.reason });
+  const r = prMerge(world, n);
+  if (r.error) return r;
+  return Object.freeze({ world: addRun(r.world, ciRun(r.world.github, 'push', 'main')), command });
+}
+
+// The setting "Require status checks to pass before merging" for main, with the check from job test.
+export const setProtected = (world, on) => freezeDeep({ ...world, protected: Boolean(on) });
+
+let t6Cache = null;
+function t6Build() {
+  if (t6Cache) return t6Cache;
+  const t5 = t5Final();
+  const closed = mustW(prClose(t5, 2));
+  const w0 = freezeDeep({ ...closed, runs: [], protected: false });
+  // Step 1: ci.yml in the folder, then git add and git commit.
+  const s0 = mustW(onRepo(w0, 'mine', edit, CI_PATH, CI_YML));
+  let a0 = mustW(onRepo(s0, 'mine', add, CI_PATH));
+  a0 = mustW(onRepo(a0, 'mine', commit, T6.ci));
+  // Step 2: git push; ci.yml runs for the push to main.
+  const a1 = mustW(ciPush(a0));
+  // Step 3 starts on readme-checks with one commit: the README line and the leftover STEPS = 5.
+  let s2 = mustW(onRepo(a1, 'mine', switchTo, T6_BRANCH, { create: true }));
+  s2 = mustW(onRepo(s2, 'mine', edit, 'README.md', README_V8));
+  s2 = mustW(onRepo(s2, 'mine', edit, 'model.py', MODEL_SLIP));
+  s2 = mustW(onRepo(s2, 'mine', add, '.'));
+  s2 = mustW(onRepo(s2, 'mine', commit, T6.readme));
+  const pushed = mustW(ciPush(s2));
+  const a2 = mustW(ciPrOpen(pushed, T6.pr3));
+  // Step 4: protect main; the merge is refused.
+  const a3 = setProtected(a2, true);
+  if (!ciPrMerge(a3, 3).error) throw new Error('T6 story: the merge should be refused');
+  // Step 5 starts with STEPS put back in the folder: git add, git commit, git push, then the merge.
+  const s4 = mustW(onRepo(a3, 'mine', edit, 'model.py', MODEL_STUDENTS));
+  let a4 = mustW(onRepo(s4, 'mine', add, 'model.py'));
+  a4 = mustW(onRepo(a4, 'mine', commit, T6.fix));
+  a4 = mustW(ciPush(a4));
+  a4 = mustW(ciPrMerge(a4, 3));
+  // After the lesson: back on main, git pull, and the merged branch's label deleted in your copy.
+  let fin = mustW(onRepo(a4, 'mine', switchTo, 'main'));
+  fin = mustW(onRepo(fin, 'mine', pull));
+  fin = mustW(onRepo(fin, 'mine', deleteBranch, T6_BRANCH));
+  t6Cache = Object.freeze({
+    steps: Object.freeze([s0, a0, s2, a2, s4]),
+    afterStep: Object.freeze([a0, a1, a2, a3, a4]),
+    pushed,
+    final: fin,
+  });
+  return t6Cache;
+}
+
+// The world each T6 step starts from (i = 0…4): {mine, team, agent, github, prs, runs, protected}.
+export const t6StepState = (i) => t6Build().steps[i];
+// The world after the story's actions in step i (i = 0…4).
+export const t6AfterStep = (i) => t6Build().afterStep[i];
+// Step 3 after git push -u, before the pull request is opened.
+export const t6Pushed = () => t6Build().pushed;
+// Where T6 ends and T7 starts: pull request #3 merged on GitHub (its net change: one README line),
+// main protected, every run listed; your copy back on main, pulled, readme-checks deleted there.
+export const t6Final = () => t6Build().final;
