@@ -237,6 +237,14 @@ test('claims in the step text hold', () => {
   assert.equal(added(story.MODEL_V1, story.MODEL_V2), 2);
   // Step 4: "git add ." stages only .gitignore once it exists (tested above); the commit saves it.
   assert.ok('.gitignore' in log(S.stepState(4))[0].tree);
+  // Quiz: a commit holds every tracked file; the ignored export is in no commit.
+  const fin = story.t1Final();
+  for (const c of log(fin)) assert.ok(!('marks-export.csv' in c.tree), c.id);
+  assert.match(html, /Every commit holds every tracked file, changed or not/);
+  // The page's first branch is main; the fold says real git may say master and how the kit renames it.
+  assert.deepEqual(fin.head, { branch: 'main' });
+  assert.match(html, /names the first branch master unless set otherwise; the take-home steps at the end of the Toolkit rename it with <code>git branch -M main<\/code>/);
+  assert.match(text(step(3)), /A message like "Changed model\.py" adds nothing: git already shows which files changed\./);
   // Step 5: "the last holds 4, with .gitignore" and only that file is new.
   assert.match(text(step(5)), /Files a commit did not change read "same as parent"/);
 });
