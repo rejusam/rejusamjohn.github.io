@@ -51,9 +51,9 @@ export function commandFor(live, id, { full = true } = {}) {
     case 'fetch': return 'git fetch';
     case 'merge-origin': return 'git merge origin/main';
     case 'push-branch': return `git push -u origin ${T5_BRANCH}`;
-    case 'pr-create': return `gh pr create --base main --head ${T5_BRANCH} --title "${T5.pr1.title}"`;
+    case 'pr-create': return `gh pr create --base main --head ${T5_BRANCH} --title "${T5.pr1.title}" --body "${body(T5.pr1.body)}"`;
     case 'team-comment': return reviewCommand(1, 'comment', body(T5.pr1.comment));
-    case 'team-approve': return reviewCommand(1, 'approve', '');
+    case 'team-approve': return reviewCommand(1, 'approve', body(T5.pr1.approve));
     case 'pr-merge': return 'gh pr merge 1 --merge';
     case 'request-changes': return reviewCommand(2, 'changes', body(T5.pr2.review));
     case 'switch-main': return 'git switch main';
@@ -77,7 +77,7 @@ export function offReason(live, id) {
     if (p.state === 'merged') return 'Off: pull request #1 is merged.';
   }
   if (id === 'request-changes' && pr(w, 2).events.some((e) => e.who === 'you')) return 'Off: your review is in.';
-  if (id === 'delete-branch' && !mainHasBranch(w.mine)) return 'Off until main holds the merged pull request: press git switch main, then git pull.';
+  if (id === 'delete-branch' && Object.hasOwn(w.mine.branches, T5_BRANCH) && !mainHasBranch(w.mine)) return 'Off until main holds the merged pull request: press git switch main, then git pull.';
   return '';
 }
 
@@ -86,12 +86,11 @@ function mainHasBranch(s) {
   return log(s, 'main').some((c) => c.id === s.branches[T5_BRANCH]);
 }
 
-// Can the button be pressed? Commands git would refuse stay pressable, so the refusal shows; the
-// page keeps a button off only where pressing it would need a step it skips (offReason says which).
+// Can the button be pressed? Commands git would refuse stay pressable, so the refusal shows (a second
+// clone, deleting a branch already deleted); the page keeps a button off only where pressing it would
+// need a step it skips, and offReason says which.
 export function canAct(live, id) {
   if (offReason(live, id)) return false;
-  if (id === 'clone') return !live.world.team;
-  if (id === 'delete-branch') return Object.hasOwn(live.world.mine.branches, T5_BRANCH);
   return true;
 }
 

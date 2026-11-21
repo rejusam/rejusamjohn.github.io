@@ -147,8 +147,11 @@ test('steps 1 and 2: remote, clone, push and the lagging origin/main', () => {
   assert.equal(log(pushed.world.github).length, 15);
   const done = press(pushed, 'clone');
   assert.deepEqual(done.world, story.t5AfterStep(0));
-  assert.equal(S.canAct(done, 'clone'), false);
-  assert.equal(S.act(done, 'clone').error, "destination path 'exam-marks' already exists and is not an empty directory");
+  // A second clone stays pressable and shows git's refusal, state unchanged.
+  assert.equal(S.canAct(done, 'clone'), true);
+  const again = S.act(done, 'clone');
+  assert.equal(again.error, "destination path 'exam-marks' already exists and is not an empty directory");
+  assert.equal(again.live, done);
   assert.equal(log(done.world.team).length, 15);
   // Step 2: one commit ahead; push moves GitHub and origin/main; the teammate lags until fetch.
   const l2 = S.startOf(1);
@@ -264,6 +267,12 @@ test('step 6: back on main, pull, delete', () => {
   assert.equal(S.resultText(p), 'git pull: fetched, then moved main forward to 816c6a5 (a fast-forward)');
   const d = press(p.live, 'delete-branch');
   assert.deepEqual(d.world, story.t5Final());
+  // Deleting it again stays pressable and shows git's refusal, state unchanged.
+  assert.equal(S.canAct(d, 'delete-branch'), true);
+  assert.equal(S.offReason(d, 'delete-branch'), '');
+  const twice = S.act(d, 'delete-branch');
+  assert.equal(twice.error, "branch 'show-students' not found");
+  assert.equal(twice.live, d);
   assert.deepEqual(Object.keys(d.world.mine.branches), ['main']);
   assert.ok(Object.hasOwn(d.world.github.branches, 'show-students'));
   assert.equal(S.trackLine(d.world.mine), 'main is up to date with origin/main (as last seen).');
@@ -286,6 +295,22 @@ test('stepState(i) is the same after any prior clicks', () => {
   assert.ok(Object.isFrozen(S.stepState(4)) && Object.isFrozen(S.stepState(4).prs[0].events));
   assert.equal(log(story.t4Final())[0].id, '1339b1d');
   assert.equal(log(story.t3Final())[0].id, 'af65b8e');
+});
+
+test('every off button says why', () => {
+  for (let i = 0; i < S.COUNT; i++) {
+    let live = S.startOf(i);
+    for (let k = 0; k < 2; k++) {
+      for (const id of S.ACTIONS[i]) {
+        for (const b of S.ACTIONS[i]) if (!S.canAct(live, b)) assert.ok(S.offReason(live, b), `step ${i + 1} ${b}`);
+        if (S.canAct(live, id)) { const r = S.act(live, id); if (!r.error) live = r.live; }
+      }
+    }
+  }
+  // The descriptions the page shows are in the commands that make them.
+  const l = S.startOf(3);
+  assert.ok(S.commandFor(l, 'pr-create').endsWith(`--body "${story.T5.pr1.body}"`));
+  assert.equal(S.commandFor(l, 'team-approve'), 'gh pr review 1 --approve --body "Looks good to me."');
 });
 
 test('every button command is the command its press reports', () => {
@@ -346,7 +371,7 @@ test('lesson page follows the contract', () => {
   const foldText = text(html.slice(at, html.indexOf('</details>', at)));
   for (let i = 0; i < S.COUNT; i++) {
     for (const id of S.ACTIONS[i]) {
-      const c = S.commandFor(S.startOf(i), id).replace(/ --(title|body) ".*"$/, ' --$1 "…"');
+      const c = S.commandFor(S.startOf(i), id).replace(/ --(title|body) "[^"]*"/g, ' --$1 "…"');
       assert.ok(foldText.includes(c), `${id}: ${c}`);
     }
   }
@@ -368,9 +393,9 @@ test('claims in the step text hold', () => {
   assert.ok(s[3].includes('moves origin/main to ec6e7e7; your main and your files stay as they were'));
   assert.ok(s[3].includes('The two changes are in different files, so git makes the merge commit 390e265'));
   assert.ok(flat(step(3)).includes('"git merge origin/main" before the fetch says "already up to date"'));
-  assert.ok(lede(4).includes('one commit, cfaaed0: model.py also prints the number of students'));
+  assert.ok(lede(4).includes('on the branch show-students, commit cfaaed0 makes model.py print the number of students'));
   assert.ok(s[4].includes('GitHub makes the merge commit 816c6a5 on its main. Your copy does not have it yet.'));
-  assert.ok(s[4].includes('(authors cannot approve their own)'));
+  assert.ok(s[4].includes('Press the teammate\'s two buttons: a comment, then an approval (authors cannot approve their own)'));
   assert.ok(s[5].includes('It sets STEPS = 5 (it was 2000), and raises THRESHOLD in test_model.py from 7.5 to 11'));
   assert.ok(s[5].includes('The mean miss, 10.70, passes under the pull request\'s threshold and fails under main\'s.'));
   assert.ok(s[6].includes('a fast-forward to 816c6a5, the merge made on GitHub'));

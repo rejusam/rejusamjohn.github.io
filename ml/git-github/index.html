@@ -123,11 +123,11 @@
 
         <li class="step" id="step-4">
             <h2>A pull request</h2>
-            <p class="lede">Next, a change goes through review. Your branch show-students has one commit, <code><span data-value="branch-id">cfaaed0</span></code>: <code>model.py</code> also prints the number of students.</p>
+            <p class="lede">Next, a change goes through review: on the branch show-students, commit <code><span data-value="branch-id">cfaaed0</span></code> makes <code>model.py</code> print the number of students.</p>
             <div class="happening">
                 <p>Press "git push -u origin show-students", then "gh pr create". A pull request asks to merge a branch into main; the box shows its description and diff (− line out, + line in).</p>
-                <p>The teammate comments, then approves (authors cannot approve their own). Press "gh pr merge 1 --merge": GitHub makes the merge commit <code><span data-value="pr1-merge-id">816c6a5</span></code> on its main. Your copy does not have it yet.</p>
-                <p>Note: with no protection on main, GitHub would merge without the approval; the next lesson shows how to require checks.</p>
+                <p>Press the teammate's two buttons: a comment, then an approval (authors cannot approve their own). Press "gh pr merge 1 --merge": GitHub makes the merge commit <code><span data-value="pr1-merge-id">816c6a5</span></code> on its main. Your copy does not have it yet.</p>
+                <p>Note: main has no protection here, so GitHub would also merge it unapproved.</p>
             </div>
             <details class="maths">
                 <summary>The buttons, on the website and in gh</summary>
@@ -225,8 +225,8 @@
                 <li><code>git merge origin/main</code>: brings the fetched commits into your branch.</li>
                 <li><code>git pull</code>: fetch, then bring the commits in; here a fast-forward.</li>
                 <li><code>git push -u origin show-students</code>: sends a branch to GitHub, ready for a pull request.</li>
-                <li><code>gh pr create --base main --head show-students --title "…"</code>: opens a pull request.</li>
-                <li><code>gh pr review 1 --comment --body "…"</code>, <code>gh pr review 1 --approve</code>, <code>gh pr review 2 --request-changes --body "…"</code>: the three kinds of review.</li>
+                <li><code>gh pr create --base main --head show-students --title "…" --body "…"</code>: opens a pull request with a title and a description.</li>
+                <li><code>gh pr review 1 --comment --body "…"</code>, <code>gh pr review 1 --approve --body "…"</code>, <code>gh pr review 2 --request-changes --body "…"</code>: the three kinds of review.</li>
                 <li><code>gh pr merge 1 --merge</code>: merges the pull request on GitHub with a merge commit.</li>
                 <li><code>git switch main</code>: back to main.</li>
                 <li><code>git branch -d show-students</code>: deletes the merged branch's label in your copy.</li>

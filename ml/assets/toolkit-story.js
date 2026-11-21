@@ -407,7 +407,7 @@ export function cloneInto(world, who) {
 // commit when it was opened), events [{who, kind: 'opened'|'comment'|'approve'|'changes', text}],
 // state 'open'|'merged', merge (the merge commit's id)}.
 export function prOpen(world, spec) {
-  const command = `gh pr create --base main --head ${spec.branch} --title "${spec.title}"`;
+  const command = `gh pr create --base main --head ${spec.branch} --title "${spec.title}" --body "${spec.body}"`;
   const gh = world.github;
   if (!gh || !Object.hasOwn(gh.branches, spec.branch)) return Object.freeze({ world, command, error: `the branch ${spec.branch} is not on GitHub: push it first` });
   if (world.prs.some((p) => p.branch === spec.branch && p.state === 'open')) return Object.freeze({ world, command, error: `a pull request for ${spec.branch} is already open` });
