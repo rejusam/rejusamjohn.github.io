@@ -16,7 +16,7 @@ export const GEO = Object.freeze({
   LANE_GAP: 20,
   CHAR_W: 6.6,    // estimated width of one 11px mono character
   LABEL_PAD: 12,
-  MAX_WIDTH: 358, // the stage's 390px content width less its gutter
+  MAX_WIDTH: 328, // fallback: a .stage's content width at 390px (14px padding + 1px border each side)
 });
 
 const labelWidth = (t) => Math.ceil(t.length * GEO.CHAR_W + GEO.LABEL_PAD);
@@ -229,7 +229,7 @@ function bindRows(host, rows, onPick) {
     n.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (onPick) onPick(i); return; }
       const to = rove(items, i, e.key);
-      if (to >= 0) { e.preventDefault(); if (to !== i && onPick) onPick(to, true); }
+      if (to >= 0) e.preventDefault(); // arrows only move focus; Enter, Space and a click pick
     });
     n.addEventListener('click', () => {
       items.forEach((m, j) => m.setAttribute('tabindex', j === i ? '0' : '-1'));
@@ -331,8 +331,8 @@ export function renderPipeline(container, run, {animate = false, reduced = false
 
 // createGraphView(container, {onSelect, label}) → {draw(state, {highlight}), select(id), stop()}
 // The graph is an SVG listbox: each commit is an option that can take focus (one holds tabindex 0).
-// Arrow keys move to the next or previous commit (oldest left) and select it; Enter, Space and a click
-// select too. onSelect(id) runs for each. The box scrolls sideways when the drawing is wider than it.
+// Arrow keys move to the next or previous commit (oldest left) and mark it (focus + aria-selected);
+// Enter, Space and a click call onSelect(id). A redraw keeps focus on the kept commit. The box (overflow-x auto in CSS) scrolls sideways when the drawing is wider than it.
 export function createGraphView(container, {onSelect, label = 'Commit graph'} = {}) {
   const doc = container.ownerDocument;
   const box = mk(doc, 'div', 'gv');
@@ -361,9 +361,9 @@ export function createGraphView(container, {onSelect, label = 'Commit graph'} = 
   }
 
   function draw(s, {highlight} = {}) {
-    layout = layoutGraph(s);
+    const hadFocus = box.contains(doc.activeElement);
+    layout = layoutGraph(s, {maxWidth: box.clientWidth || GEO.MAX_WIDTH});
     box.replaceChildren();
-    box.style.overflowX = layout.scroll ? 'auto' : 'visible';
     if (!layout.nodes.length) {
       box.append(mk(doc, 'p', 'gv-empty', 'No commits yet.'));
       optionNodes = [];
@@ -414,12 +414,12 @@ export function createGraphView(container, {onSelect, label = 'Commit graph'} = 
         else if (e.key === 'End') to = optionNodes.length - 1;
         else return;
         e.preventDefault();
-        if (to !== i) pick(layout.nodes[to].id, true);
+        if (to !== i) mark(layout.nodes[to].id, true);
       });
     });
     box.append(svg);
     const keep = current && byId[current] ? current : (layout.nodes.find((n) => n.head) || layout.nodes[layout.nodes.length - 1]).id;
-    mark(keep, false);
+    mark(keep, hadFocus);
     if (layout.scroll) box.scrollLeft = box.scrollWidth; // the newest commits sit at the right
     return layout;
   }

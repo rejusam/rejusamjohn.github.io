@@ -3653,13 +3653,13 @@ html:not(.js) .hub-demo {
 .gf,
 .gd,
 .gp {
-  --gv-bad: #fb7185; /* ~6:1 on --ml-surface */
-  --gv-add: rgba(34, 211, 238, 0.14);
-  --gv-del: rgba(251, 113, 133, 0.16);
+  --gv-add: rgba(34, 211, 238, 0.14);  /* cyan tint */
+  --gv-del: rgba(167, 139, 250, 0.18); /* violet tint */
 }
 
 .gv {
   max-width: 100%;
+  overflow-x: auto;
   padding: var(--ml-s2) 0;
 }
 
@@ -3780,7 +3780,7 @@ html:not(.js) .hub-demo {
 .gf-path { font-family: var(--ml-mono); overflow-wrap: anywhere; }
 .gf-word { color: var(--ml-muted); }
 .gf-w-changed, .gf-w-modified, .gf-w-new, .gf-w-untracked, .gf-w-deleted { border-left: 3px solid var(--ml-cyan); }
-.gf-w-conflict { border-left: 3px dashed var(--gv-bad); }
+.gf-w-conflict { border-left: 3px dashed var(--ml-violet); }
 .gf-w-ignored { border-style: dashed; }
 .gf-w-ignored .gf-path { color: var(--ml-muted); }
 .gf-empty { padding: var(--ml-s2); color: var(--ml-muted); font-size: var(--ml-t-small); }
@@ -3796,18 +3796,18 @@ html:not(.js) .hub-demo {
   border-radius: var(--ml-radius-sm);
   background: var(--ml-surface);
 }
-.gp-job.gp-failure { border: 2px dashed var(--gv-bad); }
+.gp-job.gp-failure { border: 2px dashed var(--ml-violet); }
 .gp-job.gp-skipped { border-style: dotted; color: var(--ml-muted); }
 .gp-jobhead { margin: 0 0 var(--ml-s2); display: flex; gap: var(--ml-s2); align-items: baseline; flex-wrap: wrap; }
 .gp-step { display: flex; gap: var(--ml-s2); align-items: baseline; font-size: var(--ml-t-small); padding: 2px 0; }
 .gp-mark { flex: none; width: 1.2em; text-align: center; font-weight: 700; }
 .gp-success > .gp-mark, .gp-success > .gp-jobhead .gp-mark { color: var(--ml-cyan); }
-.gp-failure > .gp-mark, .gp-failure > .gp-jobhead .gp-mark { color: var(--gv-bad); }
+.gp-failure > .gp-mark, .gp-failure > .gp-jobhead .gp-mark { color: var(--ml-violet); }
 .gp-stepname { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .gp-word { flex: none; font-family: var(--ml-mono); font-size: var(--ml-t-label); color: var(--ml-muted); }
 .gp-waiting, .gp-running { color: var(--ml-muted); }
 .gp-result { flex: 1 1 100%; margin: 0; font-weight: 600; }
-.gp-result.gp-failure { color: var(--gv-bad); }
+.gp-result.gp-failure { color: var(--ml-violet); }
 .gp-result.gp-success { color: var(--ml-cyan); }
 
 @media (max-width: 640px) {

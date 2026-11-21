@@ -43,7 +43,7 @@ test('a fast-forwarded branch shares its node with main, labels stacked not over
   assert.equal(new Set(n.labelY).size, 3);
 });
 
-test('graph layout width bound: three lanes, 12 commits fit 358 px or scroll', () => {
+test('graph layout width bound: three lanes, 12 commits fit 328 px (stage content at 390 px) or scroll', () => {
   let s = base();
   for (let i = 0; i < 3; i++) s = save(s, `a = ${10 + i}\n`, `m${i}`);
   s = run(s, (x) => branch(x, 'try-more-steps'), (x) => switchTo(x, 'try-more-steps'));
@@ -53,8 +53,9 @@ test('graph layout width bound: three lanes, 12 commits fit 358 px or scroll', (
   const L = layoutGraph(s);
   assert.equal(L.nodes.length, 12);
   assert.equal(L.lanes, 3);
-  assert.ok(L.width <= 358 || L.scroll === true);
-  assert.equal(L.scroll, L.width > 358);
+  assert.equal(L.scroll, L.width > 328);
+  assert.equal(layoutGraph(s, {maxWidth: 10000}).scroll, false);
+  assert.equal(layoutGraph(s, {maxWidth: 100}).scroll, true);
   assert.ok(L.nodes.every((n) => n.x + GEO.R <= L.width));
   // no two labels overlap: same lane, same row, overlapping x ranges
   const boxes = [];
