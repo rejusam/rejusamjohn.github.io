@@ -5,10 +5,10 @@ import { log, push, fetch, merge, status } from '../assets/git.js';
 import { kitFiles } from '../assets/git-kit.js';
 import { fit, meanMiss, runTests, SETTINGS_GOOD, SETTINGS_SHORT, THRESHOLD, ROUNDED_DATA } from '../assets/toy-ci.js';
 import * as story from '../assets/toolkit-story.js';
-import * as S from '../git-github/stage.js';
+import * as S from '../git-remotes/stage.js';
 
-const html = readFileSync(new URL('../git-github/index.html', import.meta.url), 'utf8');
-const src = readFileSync(new URL('../git-github/stage.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../git-remotes/index.html', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../git-remotes/stage.js', import.meta.url), 'utf8');
 const storySrc = readFileSync(new URL('../assets/toolkit-story.js', import.meta.url), 'utf8');
 const KIT = kitFiles();
 const step = (n) => html.slice(html.indexOf(`id="step-${n}"`), n < 6 ? html.indexOf(`id="step-${n + 1}"`) : html.indexOf('<section class="quiz"'));
@@ -352,8 +352,8 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<h1>GitHub and pull requests<\/h1>/);
   assert.equal((html.match(/<h1>/g) || []).length, 1);
   assert.match(html, /<p class="crumbs"><a href="\/ml\/">ML Explorer<\/a> · Toolkit · Git<\/p>/);
-  assert.match(html, /data-lesson="git-github"/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/git-github\/">/);
+  assert.match(html, /data-lesson="git-remotes"/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/git-remotes\/">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/git-ci\/">Next lesson: Automatic checks with GitHub Actions →<\/a>/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);
   assert.match(html, /<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='\{"token": "e46c62f910fe4def882feaed064efced"\}'><\/script>/);

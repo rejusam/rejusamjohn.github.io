@@ -11,7 +11,7 @@ const TABLE = [
   ['git-undo', 'See changes and undo them', 'See and undo changes'],
   ['git-branches', 'Branches: try ideas safely', 'Branches'],
   ['git-conflicts', 'Merge conflicts', 'Merge conflicts'],
-  ['git-github', 'GitHub and pull requests', 'Remotes and pull requests'],
+  ['git-remotes', 'GitHub and pull requests', 'Remotes and pull requests'],
   ['git-ci', 'Automatic checks with GitHub Actions', 'Automatic checks'],
   ['git-deploy', 'Deploy and release', 'Deploy and release'],
 ];

@@ -101,7 +101,7 @@ export const TOOLKIT = {
     { slug: 'git-undo', title: 'See changes and undo them', navTitle: 'See and undo changes' },
     { slug: 'git-branches', title: 'Branches: try ideas safely', navTitle: 'Branches' },
     { slug: 'git-conflicts', title: 'Merge conflicts', navTitle: 'Merge conflicts' },
-    { slug: 'git-github', title: 'GitHub and pull requests', navTitle: 'Remotes and pull requests' },
+    { slug: 'git-remotes', title: 'GitHub and pull requests', navTitle: 'Remotes and pull requests' },
     { slug: 'git-ci', title: 'Automatic checks with GitHub Actions', navTitle: 'Automatic checks' },
     { slug: 'git-deploy', title: 'Deploy and release', navTitle: 'Deploy and release' },
   ],

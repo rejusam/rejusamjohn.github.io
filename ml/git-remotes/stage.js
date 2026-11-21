@@ -1,5 +1,5 @@
 // Toolkit T5, "GitHub and pull requests": the stage.
-// The pure helpers at the top are tested in Node (ml/tests/tk-git-github.test.mjs); the DOM is only
+// The pure helpers at the top are tested in Node (ml/tests/tk-git-remotes.test.mjs); the DOM is only
 // touched inside createStage. Every step starts from the scripted history in toolkit-story.js
 // (stepState), never from earlier clicks. Every id, score and message in the page's text comes from
 // pageValues. All text goes in with textContent.

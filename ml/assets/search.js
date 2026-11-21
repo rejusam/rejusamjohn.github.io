@@ -21,7 +21,7 @@ export const TOOLKIT_KEYWORDS = {
   'git-undo': ['diff', 'revert', 'restore', 'status'],
   'git-branches': ['branch', 'switch', 'merge'],
   'git-conflicts': ['conflict', 'merge'],
-  'git-github': ['remote', 'push', 'pull', 'clone', 'fetch', 'review'],
+  'git-remotes': ['remote', 'push', 'pull', 'clone', 'fetch', 'review'],
   'git-ci': ['tests', 'workflow', 'protection', 'ci'],
   'git-deploy': ['deploy', 'publish', 'website', 'site', 'tag', 'version'],
 };
