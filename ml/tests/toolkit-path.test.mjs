@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PATH, TOTAL_LIVE, TOOLKIT, findLesson, nextLesson, firstNotDone, startLink } from '../assets/path.js';
+import { lessonIndex, searchLessons } from '../assets/search.js';
+import { createProgress } from '../assets/progress.js';
+
+const BRAND = /github|actions|pages|\bgh\b/i;
+
+const TABLE = [
+  ['git-save-points', 'Save points: commits', 'Save points'],
+  ['git-undo', 'See changes and undo them', 'See and undo changes'],
+  ['git-branches', 'Branches: try ideas safely', 'Branches'],
+  ['git-conflicts', 'Merge conflicts', 'Merge conflicts'],
+  ['git-github', 'GitHub and pull requests', 'Remotes and pull requests'],
+  ['git-ci', 'Automatic checks with GitHub Actions', 'Automatic checks'],
+  ['git-deploy', 'Deploy and release', 'Deploy and release'],
+];
+
+function memory() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) };
+}
+
+test('main path unchanged', () => {
+  assert.deepEqual(PATH.map((l) => l.level), ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7']);
+  assert.equal(TOTAL_LIVE, 42);
+  assert.equal(PATH.flatMap((l) => l.lessons).length, 42);
+  assert.equal(PATH.flatMap((l) => l.lessons).some((l) => l.slug.startsWith('git-')), false);
+});
+
+test('toolkit has seven lessons with the table\'s slugs and titles', () => {
+  assert.equal(TOOLKIT.track, 'T');
+  assert.equal(TOOLKIT.name, 'Toolkit: Git');
+  assert.deepEqual(TOOLKIT.lessons.map((l) => [l.slug, l.title, l.navTitle]), TABLE);
+  const f = findLesson('git-ci');
+  assert.equal(f.level, TOOLKIT);
+  assert.equal(f.lesson.navTitle, 'Automatic checks');
+  assert.equal(findLesson('slopes').level.level, 'L1');
+});
+
+test('nextLesson stays inside the track', () => {
+  for (let i = 0; i < 6; i++) assert.equal(nextLesson(TABLE[i][0]).slug, TABLE[i + 1][0]);
+  assert.equal(nextLesson('git-deploy'), null);
+  assert.equal(nextLesson('build-an-agent'), null);
+});
+
+test('firstNotDone and startLink ignore the track', () => {
+  const toolkitOnly = (s) => s.startsWith('git-');
+  assert.equal(firstNotDone(toolkitOnly).slug, 'what-is-a-model');
+  assert.equal(firstNotDone(() => true), null);
+  assert.equal(startLink(toolkitOnly).href, '/ml/what-is-a-model/');
+});
+
+test('search lists toolkit lessons under Toolkit with nav titles', () => {
+  const idx = lessonIndex();
+  assert.equal(idx.length, 49);
+  const tk = idx.filter((i) => i.levelName === 'Toolkit');
+  assert.deepEqual(tk.map((i) => i.slug), TABLE.map((t) => t[0]));
+  assert.deepEqual(tk.map((i) => i.title), TABLE.map((t) => t[2]));
+  assert.deepEqual(tk.map((i) => i.level), ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']);
+  assert.equal(idx.slice(0, 42).some((i) => i.levelName === 'Toolkit'), false);
+  assert.equal(searchLessons('branches')[0].slug, 'git-branches');
+  assert.equal(searchLessons('toolkit').length, 7);
+  assert.equal(searchLessons('undo')[0].slug, 'git-undo');
+});
+
+test('progress counts toolkit lessons as live', () => {
+  const p = createProgress(memory());
+  p.set('git-undo', { done: true });
+  p.set('not-a-lesson', { done: true });
+  assert.equal(p.doneCount(), 1);
+});
+
+test('nav titles are brand-free', () => {
+  assert.doesNotMatch(TOOLKIT.name, BRAND);
+  for (const l of TOOLKIT.lessons) assert.doesNotMatch(l.navTitle, BRAND);
+  for (const i of lessonIndex()) {
+    assert.doesNotMatch(`${i.title} ${i.level} ${i.levelName}`, BRAND);
+  }
+});

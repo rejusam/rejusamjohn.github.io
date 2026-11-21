@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fold, lessonIndex, searchLessons, opensSearch } from '../assets/search.js';
-import { PATH, TOTAL_LIVE } from '../assets/path.js';
+import { PATH, TOOLKIT, TOTAL_LIVE } from '../assets/path.js';
 
 test('fold lowers case, drops accents and punctuation', () => {
   assert.equal(fold('  Naïve   Bayes! '), 'naive bayes');
@@ -11,15 +11,15 @@ test('fold lowers case, drops accents and punctuation', () => {
 
 test('the index holds every live lesson once, in path order', () => {
   const idx = lessonIndex();
-  assert.equal(idx.length, TOTAL_LIVE);
+  assert.equal(idx.length, TOTAL_LIVE + TOOLKIT.lessons.length);
   assert.equal(new Set(idx.map((i) => i.slug)).size, idx.length);
   const order = PATH.filter((l) => !l.soon).flatMap((l) => l.lessons.map((x) => x.slug));
-  assert.deepEqual(idx.map((i) => i.slug), order);
+  assert.deepEqual(idx.map((i) => i.slug), [...order, ...TOOLKIT.lessons.map((x) => x.slug)]);
 });
 
 test('an empty query lists every lesson', () => {
-  assert.equal(searchLessons('').length, TOTAL_LIVE);
-  assert.equal(searchLessons('   ').length, TOTAL_LIVE);
+  assert.equal(searchLessons('').length, TOTAL_LIVE + 7);
+  assert.equal(searchLessons('   ').length, TOTAL_LIVE + 7);
 });
 
 test('a title word finds its lesson first', () => {

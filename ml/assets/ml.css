@@ -1855,6 +1855,14 @@ kbd {
   color: var(--ml-cyan);
 }
 
+/* Toolkit items carry their T1 to T7 mark before the title. */
+.ml-tn {
+  margin-right: 6px;
+  font-family: var(--ml-mono);
+  font-size: var(--ml-t-label);
+  color: var(--ml-muted);
+}
+
 /* ---------- Quick check ---------- */
 
 .quiz {

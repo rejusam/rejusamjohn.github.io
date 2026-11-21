@@ -1,7 +1,7 @@
 // Entry point for every ML Explorer page:
 // <script type="module" src="/ml/assets/ml.js"></script>
 
-import { PATH, TOTAL_LIVE, lessonHref, startLink, firstNotDone } from './path.js';
+import { PATH, TOOLKIT, TOTAL_LIVE, lessonHref, startLink, firstNotDone } from './path.js';
 import { createProgress } from './progress.js';
 import { initCoffee } from './coffee.js';
 import { startLesson } from './engine.js';
@@ -75,6 +75,39 @@ function renderPath(nav) {
     li.append(make('span', 'ml-lv', level.level), body);
     levels.appendChild(li);
   }
+
+  // The Toolkit side track: one folded block after the levels.
+  const tk = make('li', 'ml-level ml-toolkit');
+  if (TOOLKIT.lessons.some((l) => l.slug === here)) tk.classList.add('is-here');
+  const tkBody = make('div', 'ml-level-body');
+  const tkBox = make('details', 'ml-fold');
+  tkBox.open = TOOLKIT.lessons.some((l) => l.slug === here);
+  const tkSummary = make('summary');
+  const tkDone = TOOLKIT.lessons.filter((l) => progress.get(l.slug).done).length;
+  const tkTally = make('span', 'ml-tally');
+  const tkShown = make('span', null, `${tkDone}/${TOOLKIT.lessons.length}`);
+  tkShown.setAttribute('aria-hidden', 'true');
+  tkTally.append(tkShown, make('span', 'vh', `${tkDone} of ${TOOLKIT.lessons.length} done`));
+  tkSummary.append(make('span', 'ml-lt', TOOLKIT.name), tkTally);
+  tkBox.appendChild(tkSummary);
+  const tkList = make('ul', 'ml-lessons');
+  TOOLKIT.lessons.forEach((lesson, i) => {
+    const item = make('li');
+    const a = make('a');
+    a.append(make('span', 'ml-tn', `${TOOLKIT.track}${i + 1}`), document.createTextNode(lesson.navTitle));
+    a.href = lessonHref(lesson.slug);
+    if (lesson.slug === here) a.setAttribute('aria-current', 'page');
+    if (progress.get(lesson.slug).done) {
+      a.classList.add('is-done');
+      a.appendChild(make('span', 'vh', ' (done)'));
+    }
+    item.appendChild(a);
+    tkList.appendChild(item);
+  });
+  tkBox.appendChild(tkList);
+  tkBody.appendChild(tkBox);
+  tk.append(make('span', 'ml-lv', TOOLKIT.track), tkBody);
+  levels.appendChild(tk);
 
   nav.replaceChildren(...(drawerClose ? [drawerClose] : []), cap, levels);
 }

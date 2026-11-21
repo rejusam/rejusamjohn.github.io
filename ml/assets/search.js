@@ -2,7 +2,7 @@
 // Explorer page. searchLessons is pure and tested in Node; initSearch builds
 // the dialog. Every string is set with textContent, never as HTML.
 
-import { PATH, lessonHref } from './path.js';
+import { PATH, TOOLKIT, lessonHref } from './path.js';
 
 // Lower case, no accents, single spaces.
 export function fold(s) {
@@ -14,7 +14,8 @@ export function fold(s) {
     .trim();
 }
 
-// Every live lesson, in path order, with its level.
+// Every live lesson, in path order, with its level, then the Toolkit lessons
+// (shown by their nav titles, marked T1 to T7).
 export function lessonIndex(path = PATH) {
   const out = [];
   for (const level of path) {
@@ -28,6 +29,17 @@ export function lessonIndex(path = PATH) {
         order: out.length,
       });
     }
+  }
+  if (path === PATH) {
+    TOOLKIT.lessons.forEach((lesson, i) => {
+      out.push({
+        slug: lesson.slug,
+        title: lesson.navTitle,
+        level: `${TOOLKIT.track}${i + 1}`,
+        levelName: 'Toolkit',
+        order: out.length,
+      });
+    });
   }
   return out;
 }

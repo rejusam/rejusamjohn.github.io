@@ -87,6 +87,23 @@ export const PATH = [
   { level: 'L7', name: 'In practice', lessons: [], soon: true, topics: 'Evaluation, calibration, interpretability, fairness' },
 ];
 
+// The Toolkit is a side track, not part of the numbered path. Its navTitles
+// are what the sidebar and search show, so they name no product; the longer
+// title is for the lesson's own page.
+export const TOOLKIT = {
+  track: 'T',
+  name: 'Toolkit: Git',
+  lessons: [
+    { slug: 'git-save-points', title: 'Save points: commits', navTitle: 'Save points' },
+    { slug: 'git-undo', title: 'See changes and undo them', navTitle: 'See and undo changes' },
+    { slug: 'git-branches', title: 'Branches: try ideas safely', navTitle: 'Branches' },
+    { slug: 'git-conflicts', title: 'Merge conflicts', navTitle: 'Merge conflicts' },
+    { slug: 'git-github', title: 'GitHub and pull requests', navTitle: 'Remotes and pull requests' },
+    { slug: 'git-ci', title: 'Automatic checks with GitHub Actions', navTitle: 'Automatic checks' },
+    { slug: 'git-deploy', title: 'Deploy and release', navTitle: 'Deploy and release' },
+  ],
+};
+
 export const TOTAL_LIVE = PATH.flatMap((l) => l.lessons).length;
 
 export const lessonHref = (slug) => `/ml/${slug}/`;
@@ -97,11 +114,15 @@ export function findLesson(slug) {
     const i = level.lessons.findIndex((l) => l.slug === slug);
     if (i !== -1) return { level, lesson: level.lessons[i] };
   }
-  return null;
+  const t = TOOLKIT.lessons.find((l) => l.slug === slug);
+  return t ? { level: TOOLKIT, lesson: t } : null;
 }
 
-// The lesson after this one along the path, or null at the end.
+// The lesson after this one along the path (or along the Toolkit for a
+// Toolkit lesson), or null at the end.
 export function nextLesson(slug) {
+  const t = TOOLKIT.lessons.findIndex((l) => l.slug === slug);
+  if (t !== -1) return TOOLKIT.lessons[t + 1] || null;
   const all = PATH.flatMap((l) => l.lessons);
   const i = all.findIndex((l) => l.slug === slug);
   return i === -1 || i === all.length - 1 ? null : all[i + 1];
