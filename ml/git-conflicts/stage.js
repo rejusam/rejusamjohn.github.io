@@ -4,9 +4,9 @@
 // (stepState), never from earlier clicks. Every id, score and message in the page's text comes from
 // pageValues. All text goes in with textContent.
 
-import { commit, merge, resolve, deleteBranch, status, log, diff, merge3 } from '../assets/git.js';
+import { commit, merge, add, deleteBranch, status, log, diff, merge3 } from '../assets/git.js';
 import {
-  T4, T4_SIDE, T4_BRANCH, T4_CHOICES, t4StepState, t4CleanMerged, t4Resolved, t3Final,
+  T4_SIDE, T4_BRANCH, T4_CHOICES, t4StepState, t4CleanMerged, t4Edited, t4Resolved, t3Final,
 } from '../assets/toolkit-story.js';
 import { fit, meanMiss, parseSettings, THRESHOLD, SETTINGS_GOOD, SETTINGS_FAST } from '../assets/toy-ci.js';
 import { createGraphView } from '../assets/graph-view.js';
@@ -46,8 +46,9 @@ export function scoreOf(modelText) {
 }
 export const passes = (score) => Number.isFinite(score) && score < THRESHOLD;
 
-// What the stage holds while the reader clicks: a git state and the step 3 choice.
-export const startOf = (i, choice = T4.choice) => ({ state: stepState(i), choice });
+// What the stage holds while the reader clicks: a git state and the step 3 choice (null until the
+// reader picks; step 3 then starts with that choice already written into the folder).
+export const startOf = (i, choice = null) => ({ state: i === 2 && choice ? t4Edited(choice) : stepState(i), choice });
 
 export function commandFor(live, id) {
   switch (id) {
@@ -64,7 +65,8 @@ export const labelFor = (live, id) => commandFor(live, id) || id;
 // Can the button be pressed? Commands git would refuse stay pressable, so the refusal shows.
 export function canAct(live, id) {
   const s = live.state;
-  if (id === 'add-model') return Boolean(s.conflict && s.conflict.paths.includes('model.py'));
+  // git add would stage a file that still holds markers; the page waits for a pick in the menu.
+  if (id === 'add-model') return Boolean(s.conflict && s.conflict.paths.includes('model.py') && !hasMarkers(s.files['model.py']));
   if (id === 'delete') return Object.hasOwn(s.branches, T4_BRANCH);
   if (id === 'commit-merge') return Boolean(s.conflict);
   return true;
@@ -77,7 +79,7 @@ export function act(live, id) {
   let r;
   if (id === 'merge-side') r = merge(s, T4_SIDE);
   else if (id === 'merge') r = merge(s, T4_BRANCH);
-  else if (id === 'add-model') r = resolve(s, 'model.py', live.choice);
+  else if (id === 'add-model') r = add(s, 'model.py');
   else if (id === 'commit-merge') r = commit(s);
   else if (id === 'delete') r = deleteBranch(s, T4_BRANCH);
   else return { live, command, error: `unknown action ${id}` };
@@ -87,8 +89,20 @@ export function act(live, id) {
   return out;
 }
 
-// Step 3's menu: start the step again with that choice (a choice already added is undone).
-export const pickChoice = (choice) => startOf(2, choice);
+// Step 3's menu: edit model.py in the folder with that choice (git.js edit()). The conflict stays
+// open until git add. Picking after git add (or after the commit) starts the step again from the
+// conflict, so `undone` says what had to be undone.
+export function pickChoice(choice, from = startOf(2)) {
+  const was = from.state;
+  const undone = !was.conflict ? 'commit' : was.conflict.paths.length ? '' : 'add';
+  return { live: startOf(2, choice), undone };
+}
+export function pickText(r) {
+  const label = CHOICES.find((c) => c.id === r.live.choice).label;
+  const tail = r.undone === 'add' ? ' git add undone; press it again.'
+    : r.undone === 'commit' ? ' git add and the merge commit undone; press git add again.' : '';
+  return `model.py edited: kept ${label}.${tail}`;
+}
 
 export function resultText(r) {
   if (r.error) return `${r.command}: refused, ${r.error}`;
@@ -280,11 +294,14 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   const menu = make('select', {}, { font: 'inherit', fontSize: '0.8125rem', padding: '4px 6px', borderRadius: '6px', border: `1px solid ${LINE}`, background: 'var(--ml-bg, #0f172a)', color: STRONG, maxWidth: '100%' });
   for (const c of CHOICES) menu.append(make('option', { value: c.id, textContent: c.label }));
   menuWrap.append('Keep', menu);
+  menu.prepend(make('option', { value: '', textContent: 'pick a version…', disabled: true }));
   menu.addEventListener('change', () => {
-    live = pickChoice(menu.value);
-    result.textContent = '';
+    const r = pickChoice(menu.value, live);
+    live = r.live;
+    result.style.color = STRONG;
+    result.textContent = pickText(r);
     refresh();
-    announce(`Keep ${CHOICES.find((c) => c.id === live.choice).label}. ${choiceLine(live.choice)}.`);
+    announce(`${pickText(r)} ${choiceLine(live.choice)}. ${statusLines(live.state).join('. ')}.`);
   });
 
   const folder = make('p', {}, { margin: '10px 0 0', fontFamily: MONO, fontSize: '0.8125rem', color: STRONG, overflowWrap: 'anywhere' });
@@ -321,7 +338,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       b.disabled = !canAct(live, id);
       Object.assign(b.style, b.disabled ? { opacity: '0.45', cursor: 'default' } : { opacity: '1', cursor: 'pointer' });
     }
-    if (step === 2) menu.value = live.choice;
+    if (step === 2) menu.value = live.choice || '';
   }
 
   function press(id) {
@@ -383,14 +400,17 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     const nodes = [];
     if (step === 0) nodes.push(...threeWayBox(T4_SIDE));
     else if (step === 1 && !s.conflict) nodes.push(...threeWayBox(T4_BRANCH));
-    if ((step === 1 && s.conflict) || (step === 2 && s.conflict && s.conflict.paths.length)) {
-      nodes.push(heading('model.py in the folder, with git\'s conflict markers'));
-      nodes.push(codeBox(excerpt(s.files['model.py']), 'model.py around the conflict'));
-    }
-    if (step === 2) {
-      nodes.push(heading(s.conflict && !s.conflict.paths.length ? 'model.py after git add' : 'model.py with your choice'));
-      nodes.push(codeBox(excerpt(choiceOutcome(live.choice).text), 'model.py with the chosen lines'));
-      nodes.push(make('p', { textContent: choiceLine(live.choice) }, { margin: '6px 0 0', fontFamily: MONO, fontSize: '0.8125rem', color: STRONG, overflowWrap: 'anywhere' }));
+    if (step === 1 || step === 2) {
+      const text = s.files['model.py'];
+      if (hasMarkers(text)) {
+        nodes.push(heading('model.py in the folder, with git\'s conflict markers'));
+        nodes.push(codeBox(excerpt(text), 'model.py around the conflict'));
+      } else if (step === 2) {
+        const staged = !s.conflict || !s.conflict.paths.length;
+        nodes.push(heading(staged ? 'model.py in the folder, edited and staged' : 'model.py in the folder, edited, not staged yet'));
+        nodes.push(codeBox(excerpt(text), 'model.py with the chosen lines'));
+        nodes.push(make('p', { textContent: choiceLine(live.choice) }, { margin: '6px 0 0', fontFamily: MONO, fontSize: '0.8125rem', color: STRONG, overflowWrap: 'anywhere' }));
+      }
     }
     if (step === 3 || step === 4) {
       nodes.push(heading('The newest commit on main'));
@@ -414,7 +434,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   }
 
   function restart() {
-    live = startOf(step, live.choice);
+    live = startOf(step);
     result.textContent = '';
     refresh();
   }

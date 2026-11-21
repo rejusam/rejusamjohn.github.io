@@ -80,9 +80,9 @@
     <ol class="steps">
         <li class="step" id="step-1">
             <h2>Different lines merge by themselves</h2>
-            <p class="lede">The project from the last lesson has two lines of work again.</p>
+            <p class="lede">The project from the last lesson has two branches again.</p>
             <div class="happening">
-                <p>Look at the box under the buttons. On the branch note-steps, commit <code><span data-value="side-id">28438ac</span></code> adds a comment to the <code>STEPS</code> line of <code>model.py</code>. Meanwhile main got commit <code><span data-value="readme-id">20d9fa0</span></code>, a new line in <code>README.md</code>.</p>
+                <p>Look at the box. On the branch note-steps, commit <code><span data-value="side-id">28438ac</span></code> adds a comment (a note after #, which Python skips) to the <code>STEPS</code> line of <code>model.py</code>. Meanwhile main got commit <code><span data-value="readme-id">20d9fa0</span></code>, a new line in <code>README.md</code>.</p>
                 <p>Press "git merge note-steps". Git compares each side with the commit where they split, <code><span data-value="start-id">af65b8e</span></code>. Each change is in a place the other side left alone, so git keeps both and makes the merge commit <code><span data-value="merge1-id">ca389a1</span></code> without asking.</p>
                 <p>Note: as before, this page runs a small model of git's ideas, not git itself.</p>
             </div>
@@ -102,9 +102,8 @@
             <h2>The same line on both sides</h2>
             <p class="lede">Next, two sides change the same line.</p>
             <div class="happening">
-                <p>Look at the box: starting from <code><span data-value="merge1-id">ca389a1</span></code>, the branch try-faster-rate sets <code>LEARNING_RATE = <span data-value="lr-fast">0.02</span></code> (commit <code><span data-value="fast-id">6925205</span></code>). Meanwhile main adds a comment to that line and keeps <span data-value="lr-good">0.01</span> (commit <code><span data-value="rate-id">268750d</span></code>).</p>
-                <p>Press "git merge try-faster-rate". Git cannot choose a line for you, so it stops with no merge commit and writes both versions into <code>model.py</code>.</p>
-                <p><code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> starts main's version (HEAD is the branch you are on). <code>=======</code> divides the two. <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; try-faster-rate</code> ends the branch's version.</p>
+                <p>note-steps is merged, so its label was deleted; its commit stays, on the lower line of the graph. In the box (− a line taken out, + a line put in), try-faster-rate sets <code>LEARNING_RATE = <span data-value="lr-fast">0.02</span></code> (<code><span data-value="fast-id">6925205</span></code>). main comments that line and keeps <span data-value="lr-good">0.01</span> (<code><span data-value="rate-id">268750d</span></code>); for git, that still changes the line.</p>
+                <p>Press "git merge try-faster-rate". Git stops with no merge commit and writes both versions into <code>model.py</code>. <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> starts main's version (HEAD: the branch you are on). <code>=======</code> divides them. <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; try-faster-rate</code> ends the branch's version.</p>
                 <p>Note: the markers are not Python, so the file cannot run until they are gone.</p>
             </div>
             <details class="maths">
@@ -116,12 +115,11 @@
 
         <li class="step" id="step-3">
             <h2>Choose what to keep</h2>
-            <p class="lede">To settle a conflict, edit the file until it holds only the lines you mean to keep, with no markers.</p>
+            <p class="lede">To settle a conflict, edit the file to hold only the lines you mean to keep. The "Keep" menu edits <code>model.py</code> for you.</p>
             <div class="happening">
-                <p>Pick in the "Keep" menu, then look at <code>model.py</code> and the score line under it.</p>
-                <p>main's line keeps <span data-value="lr-good">0.01</span>: mean miss <span data-value="miss-ours">5.65</span>. The branch's line gives <span data-value="lr-fast">0.02</span>: <span data-value="miss-theirs">5.66</span>. The faster rate does not help, so the story keeps main's line.</p>
-                <p>"Both lines" keeps the two, one after the other. Python runs them in order, so the later one wins: <span data-value="lr-fast">0.02</span>, mean miss <span data-value="miss-both">5.66</span>, and the first line does nothing. Edit until the file says one thing.</p>
-                <p>Then press "git add model.py". Staging the file tells git the conflict is resolved.</p>
+                <p>Pick one and look at the score under the file. main's line keeps <span data-value="lr-good">0.01</span>: mean miss <span data-value="miss-ours">5.65</span>. The branch's line gives <span data-value="lr-fast">0.02</span>: <span data-value="miss-theirs">5.66</span>. The faster rate does not help, so the story keeps main's line.</p>
+                <p>"Both lines" keeps the two. Python runs them in order, so the later one wins: <span data-value="lr-fast">0.02</span>, mean miss <span data-value="miss-both">5.66</span>, and the first line does nothing. Edit until the file says one thing.</p>
+                <p>Press "git commit --no-edit" before git add and git refuses: the conflict is still open. Press "git add model.py": staging the file tells git the conflict is resolved.</p>
             </div>
             <details class="maths">
                 <summary>Editing by hand</summary>
@@ -135,7 +133,7 @@
             <div class="happening">
                 <p>Press "git commit --no-edit". Look at the box: merge commit <code><span data-value="merge2-id">1339b1d</span></code> has two parents, <code><span data-value="rate-id">268750d</span></code> (main's last commit) and <code><span data-value="fast-id">6925205</span></code> (the branch's).</p>
                 <p>Look at the graph: the two lines join there. The folder line shows <code>LEARNING_RATE = <span data-value="lr-good">0.01</span></code>, mean miss <span data-value="miss-ours">5.65</span>, so the tests pass.</p>
-                <p>Note: committing before git add is refused, because the conflict is still open. To give up on a merge instead, <code>git merge --abort</code> tries to put everything back as it was before it.</p>
+                <p>Note: to give up on a merge instead, <code>git merge --abort</code> tries to put everything back as it was before the merge.</p>
             </div>
             <details class="maths">
                 <summary>The merge message</summary>
@@ -166,7 +164,7 @@
                 <label><input type="radio" name="q1" value="branch"> Keeps the branch's version of every file</label>
             </fieldset>
             <p class="why" data-for="combine">Right. Each change is in a place the other side left alone, so git takes both, as with note-steps.</p>
-            <p class="why" data-for="conflict">A conflict needs both sides to change the same lines. Here each side changed a different file.</p>
+            <p class="why" data-for="conflict">A conflict needs both sides to change the same lines, or lines right next to each other. Here each side changed a different file.</p>
             <p class="why" data-for="branch">Git takes each change from the side that made it: the STEPS line from the branch and the README line from main.</p>
         </form>
 
@@ -205,7 +203,7 @@
 
         <h3>Common misconceptions</h3>
         <ul class="misconceptions">
-            <li>"A conflict means something is broken." Both sides changed the same lines, and git leaves the choice to you.</li>
+            <li>"A conflict means something is broken." Both sides changed the same lines, or lines right next to each other, and git leaves the choice to you.</li>
             <li>"Keeping both sides is the safe choice." With both LEARNING_RATE lines, Python uses the later one; the file must say one thing.</li>
             <li>"git add fixes the conflict." You fix it by editing; git add only marks it resolved, and git commit finishes the merge.</li>
         </ul>
@@ -218,7 +216,7 @@
                 <li><code>git status</code>: lists files with a conflict as unmerged, "both modified".</li>
                 <li><code>git add model.py</code>: stages the edited file, which marks its conflict resolved.</li>
                 <li><code>git commit --no-edit</code>: makes the merge commit with the suggested message; plain <code>git commit</code> opens your editor first.</li>
-                <li><code>git merge --abort</code>: not used here; gives up on the merge and tries to put things back as they were.</li>
+                <li><code>git merge --abort</code>: not used here; gives up on the merge and tries to put things back as they were before the merge.</li>
                 <li><code>git branch -d try-faster-rate</code>: deletes the label once its commits are merged.</li>
             </ul>
         </details>

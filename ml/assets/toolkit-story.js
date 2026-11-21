@@ -110,10 +110,12 @@ export const t1Log = () => log(t1Final());
 // the other (model.py), 4 a bad commit (STEPS = 5) and a look back at an older commit, 5 revert the
 // bad commit, 6 which undo when (the final state).
 
-const setLine = (text, name, from, to) => {
-  const a = `${name} = ${from}\n`, b = `${name} = ${to}\n`;
-  if (!text.includes(a)) throw new Error(`model.py has no line ${a.trim()}: update the T2 story`);
-  return text.replace(a, b);
+// Change the line `NAME = from` to `NAME = to`. A trailing comment (`  # …`) on the line is kept.
+export const setLine = (text, name, from, to) => {
+  const esc = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^${esc(name)} = ${esc(from)}(\\s*#.*)?$`, 'm');
+  if (!re.test(text)) throw new Error(`model.py has no line ${name} = ${from}: update the story`);
+  return text.replace(re, (_, note = '') => `${name} = ${to}${note}`);
 };
 
 export const README_V3 = `${README_V2}
@@ -271,12 +273,15 @@ function t4Build() {
   const fast = commitEdit(must(switchTo(tidy, T4_BRANCH, { create: true })), 'model.py', MODEL_FASTER, T4.faster);
   const before2 = commitEdit(must(switchTo(fast, 'main')), 'model.py', MODEL_RATE_NOTE, T4.rate);
   const conflicted = must(merge(before2, T4_BRANCH));
-  const resolved = Object.fromEntries(T4_CHOICES.map((c) => [c, must(resolve(conflicted, 'model.py', c))]));
+  // Settling it: edit model.py in the folder (the conflict stays open), then git add stages it.
+  const edited = Object.fromEntries(T4_CHOICES.map((c) => [c, must(edit(conflicted, 'model.py', must(resolve(conflicted, 'model.py', c)).files['model.py']))]));
+  const resolved = Object.fromEntries(T4_CHOICES.map((c) => [c, must(add(edited[c], 'model.py'))]));
   const done = must(commit(resolved[T4.choice]));
   const fin = must(deleteBranch(done, T4_BRANCH));
   t4Cache = Object.freeze({
     steps: Object.freeze([before1, before2, conflicted, resolved[T4.choice], done]),
     merged1,
+    edited: Object.freeze(edited),
     resolved: Object.freeze(resolved),
     final: fin,
   });
@@ -288,6 +293,8 @@ function t4Build() {
 export const t4StepState = (i) => t4Build().steps[i];
 // Step 1 after its merge (a merge commit made by git with no conflict).
 export const t4CleanMerged = () => t4Build().merged1;
+// The conflict settled with 'ours', 'theirs' or 'both' in the folder, not yet staged: still unmerged.
+export const t4Edited = (choice) => t4Build().edited[choice];
 // The conflict settled with 'ours', 'theirs' or 'both' and staged (git add model.py).
 export const t4Resolved = (choice) => t4Build().resolved[choice];
 // Where T4 ends and T5 starts: the conflict merged with main's line, try-faster-rate deleted; only

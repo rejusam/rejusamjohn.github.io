@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { status, log, merge3, commit, merge, add } from '../assets/git.js';
+import { status, log, merge3, commit, merge, add, edit, resolve } from '../assets/git.js';
 import { kitFiles } from '../assets/git-kit.js';
 import { fit, meanMiss, parseSettings, runTests, SETTINGS_GOOD, SETTINGS_FAST, THRESHOLD } from '../assets/toy-ci.js';
 import * as story from '../assets/toolkit-story.js';
@@ -85,7 +85,7 @@ test('marker text exact', () => {
   // The page's own marker text matches.
   const s2 = flat(happening(2));
   assert.ok(s2.includes('<<<<<<< HEAD starts main\'s version'));
-  assert.ok(s2.includes('======= divides the two'));
+  assert.ok(s2.includes('======= divides them'));
   assert.ok(s2.includes('>>>>>>> try-faster-rate ends the branch\'s version'));
   assert.deepEqual(S.excerpt(s.files['model.py']).filter((r) => r.marker).map((r) => [r.n, r.text]),
     [[8, '<<<<<<< HEAD'], [10, '======='], [12, '>>>>>>> try-faster-rate']]);
@@ -137,11 +137,36 @@ test('each choice\'s score', () => {
   assert.ok(!src.includes('0.05') && !html.includes('0.05'));
   assert.equal(S.choiceLine('both'), 'Python keeps the later line, so it runs with LEARNING_RATE = 0.02: mean miss 5.66 ✓ tests pass');
   assert.equal(S.choiceLine('ours'), 'Python runs with LEARNING_RATE = 0.01: mean miss 5.65 ✓ tests pass');
-  // The menu restarts step 3 with the choice; git add then uses it.
+  // The menu edits model.py in the folder (edit()); the conflict stays open until git add, which
+  // only stages (add()), as git.js resolve() would in one go.
+  const open = S.startOf(2);
+  assert.equal(S.canAct(open, 'add-model'), false);
   for (const c of story.T4_CHOICES) {
-    const live = S.pickChoice(c);
-    assert.equal(live.state, S.stepState(2));
-    assert.deepEqual(press(live, 'add-model').state, story.t4Resolved(c));
+    const r = S.pickChoice(c, open);
+    assert.equal(r.undone, '');
+    const s = r.live.state;
+    assert.deepEqual(s, edit(S.stepState(2), 'model.py', S.choiceOutcome(c).text).state);
+    assert.deepEqual(s, story.t4Edited(c));
+    assert.deepEqual(s.conflict.paths, ['model.py']);
+    assert.equal(s.index['model.py'], S.stepState(2).index['model.py']);
+    assert.deepEqual(status(s).conflicted, ['model.py']);
+    assert.ok(S.statusLines(s).includes('Unmerged, both modified: model.py'));
+    const o = S.choiceOutcome(c);
+    assert.equal(S.folderLine(s), `In the folder: model.py has LEARNING_RATE = ${o.learningRate}, STEPS = 2000; mean miss ${o.score.toFixed(2)} ✓ tests pass`);
+    assert.equal(S.pickText(r), `model.py edited: kept ${S.CHOICES.find((x) => x.id === c).label}.`);
+    assert.equal(S.canAct(r.live, 'add-model'), true);
+    const added = S.act(r.live, 'add-model');
+    assert.deepEqual(added.live.state, add(s, 'model.py').state);
+    assert.deepEqual(added.live.state, story.t4Resolved(c));
+    assert.deepEqual(added.live.state, resolve(S.stepState(2), 'model.py', c).state);
+    assert.equal(added.live.state.files['model.py'], s.files['model.py']);
+    // Changing the menu after git add (or after the commit) undoes them, and says so.
+    const again = S.pickChoice(c, added.live);
+    assert.equal(again.undone, 'add');
+    assert.deepEqual(again.live.state, story.t4Edited(c));
+    assert.ok(S.pickText(again).endsWith(' git add undone; press it again.'));
+    const committed = S.act(added.live, 'commit-merge').live;
+    assert.equal(S.pickChoice(c, committed).undone, 'commit');
   }
   assert.deepEqual(S.CHOICES.map((c) => c.label), ["main's line (HEAD)", "try-faster-rate's line", 'both lines, one after the other']);
 });
@@ -200,8 +225,11 @@ test('merge commit has two parents', () => {
   assert.equal(early.error, 'unresolved conflicts in model.py: resolve them and add them first');
   assert.equal(early.live, open);
   assert.equal(S.resultText(early), 'git commit --no-edit: refused, unresolved conflicts in model.py: resolve them and add them first');
-  assert.equal(S.canAct(open, 'add-model'), true);
-  const added = press(open, 'add-model');
+  assert.equal(S.canAct(open, 'add-model'), false);
+  const picked = S.pickChoice('ours', open).live;
+  const early2 = S.act(picked, 'commit-merge');
+  assert.equal(early2.error, 'unresolved conflicts in model.py: resolve them and add them first');
+  const added = press(picked, 'add-model');
   assert.equal(S.canAct(added, 'add-model'), false);
   assert.deepEqual(S.statusLines(added.state), ['On branch main', 'All conflicts fixed, still merging: git commit finishes the merge']);
   // Step 4: the story's commit.
@@ -255,7 +283,7 @@ test('stepState(i) is the same after any prior clicks', () => {
       }
     }
     for (let j = 0; j < S.COUNT; j++) assert.equal(JSON.stringify(S.stepState(j)), fresh[j]);
-    assert.deepEqual(S.startOf(i), { state: S.stepState(i), choice: 'ours' });
+    assert.deepEqual(S.startOf(i), { state: S.stepState(i), choice: null });
   }
   assert.ok(Object.isFrozen(S.stepState(2)) && Object.isFrozen(S.stepState(2).conflict));
   // Earlier lessons' states are untouched by T4's section.
@@ -331,13 +359,20 @@ test('claims in the step text hold', () => {
   const s1 = flat(happening(1)), s2 = flat(happening(2)), s3 = flat(happening(3)), s4 = flat(happening(4)), s5 = flat(happening(5));
   assert.ok(s1.includes('so git keeps both and makes the merge commit ca389a1 without asking'));
   assert.ok(s1.includes('the commit where they split, af65b8e'));
-  assert.ok(s2.includes('it stops with no merge commit and writes both versions into model.py'));
+  assert.ok(s2.includes('Git stops with no merge commit and writes both versions into model.py'));
   assert.ok(s2.includes('the markers are not Python, so the file cannot run until they are gone'));
   assert.ok(s3.includes("main's line keeps 0.01: mean miss 5.65. The branch's line gives 0.02: 5.66."));
   assert.ok(s3.includes('Python runs them in order, so the later one wins: 0.02, mean miss 5.66, and the first line does nothing'));
-  assert.ok(s3.includes('Staging the file tells git the conflict is resolved'));
+  assert.ok(s3.includes('staging the file tells git the conflict is resolved'));
+  assert.ok(flat(step(3)).includes('The "Keep" menu edits model.py for you'));
+  assert.ok(s3.includes('Press "git commit --no-edit" before git add and git refuses: the conflict is still open'));
   assert.ok(s4.includes('merge commit 1339b1d has two parents, 268750d (main\'s last commit) and 6925205 (the branch\'s)'));
-  assert.ok(s4.includes('committing before git add is refused'));
+  assert.ok(!s4.includes('refused'));
+  assert.ok(s4.includes('git merge --abort tries to put everything back as it was before the merge'));
+  assert.ok(s1.includes('a comment (a note after #, which Python skips)'));
+  assert.ok(s2.includes('for git, that still changes the line'));
+  assert.ok(s2.includes('note-steps is merged, so its label was deleted; its commit stays, on the lower line of the graph'));
+  assert.ok(s2.includes('(− a line taken out, + a line put in)'));
   assert.ok(s5.includes('its commit, 6925205, stays, because main reaches it through the merge commit'));
   // Step 5's advice is advice, not a guarantee; pull is fetch + merge (as the next lesson shows).
   assert.ok(s5.includes('Some habits tend to make them rarer and smaller'));
@@ -361,4 +396,17 @@ test('wording and brand rules', () => {
   assert.doesNotMatch(body, /\b(color|behavior|optimiz|center)\b/i);
   // GitHub is named only to point at the next lesson.
   assert.equal((body.match(/GitHub/g) || []).length, 2);
+});
+
+test('setLine keeps a trailing comment', () => {
+  const fin = story.t4Final().files['model.py'];
+  const five = story.setLine(fin, 'STEPS', 2000, 5);
+  assert.ok(five.includes('\nSTEPS = 5  # how many times the fit nudges a and b\n'));
+  assert.equal(five.replace('STEPS = 5 ', 'STEPS = 2000 '), fin);
+  assert.equal(parseSettings(five).steps, 5);
+  assert.equal(story.setLine('LEARNING_RATE = 0.01\n', 'LEARNING_RATE', 0.01, 0.02), 'LEARNING_RATE = 0.02\n');
+  // Only the exact value matches: 0.01 is not 0.015, and 2000 is not 20000.
+  assert.throws(() => story.setLine('LEARNING_RATE = 0.015\n', 'LEARNING_RATE', 0.01, 1));
+  assert.throws(() => story.setLine('STEPS = 20000\n', 'STEPS', 2000, 5));
+  assert.throws(() => story.setLine('STEPS = 2000x\n', 'STEPS', 2000, 5));
 });
