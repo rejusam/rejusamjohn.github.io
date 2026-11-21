@@ -113,7 +113,7 @@ export const t1Log = () => log(t1Final());
 // Change the line `NAME = from` to `NAME = to`. A trailing comment (`  # …`) on the line is kept.
 export const setLine = (text, name, from, to) => {
   const esc = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`^${esc(name)} = ${esc(from)}(\\s*#.*)?$`, 'm');
+  const re = new RegExp(`^${esc(name)} = ${esc(from)}([ \\t]*#.*)?$`, 'm');
   if (!re.test(text)) throw new Error(`model.py has no line ${name} = ${from}: update the story`);
   return text.replace(re, (_, note = '') => `${name} = ${to}${note}`);
 };

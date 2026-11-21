@@ -141,6 +141,8 @@ test('each choice\'s score', () => {
   // only stages (add()), as git.js resolve() would in one go.
   const open = S.startOf(2);
   assert.equal(S.canAct(open, 'add-model'), false);
+  assert.equal(S.offReason(open, 'add-model'), 'Off until you pick in the Keep menu: real git would stage the conflict markers too.');
+  assert.equal(S.offReason(S.pickChoice('ours', open).live, 'add-model'), '');
   for (const c of story.T4_CHOICES) {
     const r = S.pickChoice(c, open);
     assert.equal(r.undone, '');
@@ -370,8 +372,8 @@ test('claims in the step text hold', () => {
   assert.ok(!s4.includes('refused'));
   assert.ok(s4.includes('git merge --abort tries to put everything back as it was before the merge'));
   assert.ok(s1.includes('a comment (a note after #, which Python skips)'));
-  assert.ok(s2.includes('for git, that still changes the line'));
-  assert.ok(s2.includes('note-steps is merged, so its label was deleted; its commit stays, on the lower line of the graph'));
+  assert.ok(s2.includes('for git, that still changes it'));
+  assert.ok(s2.includes('The branch note-steps is merged: its label is gone, its commit stays on the graph\'s lower line'));
   assert.ok(s2.includes('(− a line taken out, + a line put in)'));
   assert.ok(s5.includes('its commit, 6925205, stays, because main reaches it through the merge commit'));
   // Step 5's advice is advice, not a guarantee; pull is fetch + merge (as the next lesson shows).
@@ -409,4 +411,7 @@ test('setLine keeps a trailing comment', () => {
   assert.throws(() => story.setLine('LEARNING_RATE = 0.015\n', 'LEARNING_RATE', 0.01, 1));
   assert.throws(() => story.setLine('STEPS = 20000\n', 'STEPS', 2000, 5));
   assert.throws(() => story.setLine('STEPS = 2000x\n', 'STEPS', 2000, 5));
+  // The comment must be on the same line: a # on the next line is not taken along.
+  assert.equal(story.setLine('STEPS = 2000\n# note\n', 'STEPS', 2000, 5), 'STEPS = 5\n# note\n');
+  assert.ok(flat(step(3)).includes('real git would stage the markers too. The page keeps "git add model.py" off until you pick.'));
 });

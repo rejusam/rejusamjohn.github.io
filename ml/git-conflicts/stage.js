@@ -62,10 +62,20 @@ export function commandFor(live, id) {
 }
 export const labelFor = (live, id) => commandFor(live, id) || id;
 
-// Can the button be pressed? Commands git would refuse stay pressable, so the refusal shows.
+// Why a button is off, when the page (not git) keeps it off.
+export function offReason(live, id) {
+  const s = live.state;
+  if (id === 'add-model' && s.conflict && s.conflict.paths.includes('model.py') && hasMarkers(s.files['model.py'])) {
+    return 'Off until you pick in the Keep menu: real git would stage the conflict markers too.';
+  }
+  return '';
+}
+
+// Can the button be pressed? Commands git would refuse stay pressable, so the refusal shows. One
+// exception: real git would stage a file that still holds markers, so the page keeps git add off
+// until a pick in the menu (and says why: offReason).
 export function canAct(live, id) {
   const s = live.state;
-  // git add would stage a file that still holds markers; the page waits for a pick in the menu.
   if (id === 'add-model') return Boolean(s.conflict && s.conflict.paths.includes('model.py') && !hasMarkers(s.files['model.py']));
   if (id === 'delete') return Object.hasOwn(s.branches, T4_BRANCH);
   if (id === 'commit-merge') return Boolean(s.conflict);
@@ -318,6 +328,9 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   const gv = createGraphView(graphBox, { label: 'Commits, oldest on the left' });
 
   let buttons = {};
+  // The reason a button is off, read out with it (aria-describedby); not shown on screen.
+  const offNote = make('span', { id: 'tk-off-reason', hidden: true });
+  host.append(offNote);
   function buildBar() {
     buttons = {};
     const parts = [];
@@ -337,6 +350,11 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       b.textContent = labelFor(live, id);
       b.disabled = !canAct(live, id);
       Object.assign(b.style, b.disabled ? { opacity: '0.45', cursor: 'default' } : { opacity: '1', cursor: 'pointer' });
+      const why = b.disabled ? offReason(live, id) : '';
+      if (why) {
+        offNote.textContent = why;
+        b.setAttribute('aria-describedby', offNote.id);
+      } else b.removeAttribute('aria-describedby');
     }
     if (step === 2) menu.value = live.choice || '';
   }
