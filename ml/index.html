@@ -285,6 +285,41 @@
         },
         {
           "@type": "LearningResource",
+          "name": "Choosing a metric",
+          "url": "https://rejusamjohn.pages.dev/ml/evaluation/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Do the probabilities mean what they say?",
+          "url": "https://rejusamjohn.pages.dev/ml/calibration/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Leakage and honest scores",
+          "url": "https://rejusamjohn.pages.dev/ml/data-leakage/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Explaining a model",
+          "url": "https://rejusamjohn.pages.dev/ml/interpretability/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Fairness",
+          "url": "https://rejusamjohn.pages.dev/ml/fairness/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "When the world changes",
+          "url": "https://rejusamjohn.pages.dev/ml/drift/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "A project, start to finish",
+          "url": "https://rejusamjohn.pages.dev/ml/ml-project/"
+        },
+        {
+          "@type": "LearningResource",
           "name": "Save points",
           "url": "https://rejusamjohn.pages.dev/ml/git-save-points/"
         },
@@ -352,7 +387,7 @@
     <header class="hub-head">
         <p class="hub-cap">Machine learning, one idea at a time</p>
         <h1>ML Explorer</h1>
-        <p class="promise">How machine learning works, for students and complete beginners: from what a model is to fitting one, testing it fairly and keeping it from overfitting, and on to the classic methods: nearest neighbours, trees and forests, clustering and PCA, then neural networks, AI agents and learning from reward.</p>
+        <p class="promise">How machine learning works, for students and complete beginners: from what a model is to fitting one, testing it fairly and keeping it from overfitting, and on to the classic methods: nearest neighbours, trees and forests, clustering and PCA, then neural networks, AI agents and learning from reward, and finally how to judge a model and look after it once it is in use.</p>
         <div class="hub-intro">
             <p>Each lesson shows one idea on a single picture, in a few short steps. Move the controls and watch what changes. Every number in the pictures is computed in your browser from the lesson&#8217;s data as you go.</p>
             <p>The main text needs no maths. The formulas, and the reasons behind them, sit one click deeper under &#8220;The maths&#8221;.</p>
@@ -375,7 +410,7 @@
 
     <section class="hub-path-sec" id="path" aria-labelledby="path-title">
         <h2 id="path-title">The path</h2>
-        <p class="hub-sub">Each lesson builds on the ones before it. L0 to L7 are ready; L8 is coming next. Your progress is kept in this browser only.</p>
+        <p class="hub-sub">Each lesson builds on the ones before it. All levels, L0 to L8, are ready. Your progress is kept in this browser only.</p>
         <!-- Safari drops list semantics when list-style is none; role="list" restores them. -->
         <!-- [html-validate-disable-next no-redundant-role, prefer-native-element] -->
         <ol class="hub-path" role="list">
@@ -667,10 +702,46 @@
                     </li>
                 </ol>
             </li>
-            <li class="hub-level is-soon" data-level="L8">
+            <li class="hub-level" data-level="L8">
                 <div class="hub-level-head"><span class="hub-lv">L8</span> <h3 class="hub-lt">In practice</h3></div>
-                <p class="hub-topics">Evaluation, calibration, interpretability, fairness</p>
-                <p class="hub-soon">Coming next</p>
+                <!-- [html-validate-disable-next no-redundant-role, prefer-native-element] -->
+                <ol class="hub-lessons" role="list">
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 49 · About 12 min</p>
+                        <a data-slug="evaluation" href="/ml/evaluation/"><span class="hub-title">Choosing a metric</span></a>
+                        <p class="hub-promise">Accuracy can mislead when one class is rare. ROC and precision–recall curves show every threshold at once, and a bootstrap shows how sure a test score is.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 50 · About 10 min</p>
+                        <a data-slug="calibration" href="/ml/calibration/"><span class="hub-title">Do the probabilities mean what they say?</span></a>
+                        <p class="hub-promise">A model can rank students well and still be too sure of its probabilities. A reliability diagram shows it, the Brier score measures it, and one temperature, fitted on validation students, fixes it without changing the ranking.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 51 · About 10 min</p>
+                        <a data-slug="data-leakage" href="/ml/data-leakage/"><span class="hub-title">Leakage and honest scores</span></a>
+                        <p class="hub-promise">A test score is honest only if nothing from the test data, or from the future, reached training. Three common mistakes on invented students each make a model look better than it is, and each has a simple fix.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 52 · About 12 min</p>
+                        <a data-slug="interpretability" href="/ml/interpretability/"><span class="hub-title">Explaining a model</span></a>
+                        <p class="hub-promise">A trained model gives a chance of failing, but which inputs does it rely on, and why did it give one student their number? Three tools answer that on invented students: permutation importance, partial dependence and Shapley values.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 53 · About 12 min</p>
+                        <a data-slug="fairness" href="/ml/fairness/"><span class="hub-title">Fairness</span></a>
+                        <p class="hub-promise">Two invented groups of students, group A and group B, get calibrated scores. One threshold for both gives them different error rates; matching the error rates makes a flag mean different things. When the groups' base rates differ, both cannot hold, and a choice has to be made.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 54 · About 12 min</p>
+                        <a data-slug="drift" href="/ml/drift/"><span class="hub-title">When the world changes</span></a>
+                        <p class="hub-promise">A model is trained on one week of invented students, then used week after week while the students slowly change. Watch its accuracy slip, see a check on the inputs raise the alarm before the answers are in, and retrain on recent weeks.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 55 · About 12 min</p>
+                        <a data-slug="ml-project" href="/ml/ml-project/"><span class="hub-title">A project, start to finish</span></a>
+                        <p class="hub-promise">One small project on invented students, from the question to a plan for watching the model once it is in use. Each decision comes from an earlier lesson. Then take the project home and run it yourself.</p>
+                    </li>
+                </ol>
             </li>
         </ol><!-- /hub-path -->
     </section>

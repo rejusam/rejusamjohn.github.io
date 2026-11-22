@@ -82,9 +82,8 @@ test('a stored quiz with __proto__ and unknown keys does not pollute', () => {
 });
 
 test('saved progress survives the renumbering', () => {
-  // Progress saved while L7 was "In practice" (no lessons) and the path ran
-  // L0 to L6: keyed by slug, so opening L7 and moving In practice to L8
-  // changes no stored entry and no done count.
+  // Progress saved while the path ran L0 to L6: keyed by slug, so opening
+  // L7 and L8 changes no stored entry and no done count.
   const before = { L0: ['what-is-a-model'], L2: ['gradient-descent', 'overfitting'], L5: ['attention'], L6: ['build-an-agent'] };
   const doneMain = Object.values(before).flat();
   const doneTk = ['git-save-points', 'git-deploy'];
@@ -104,8 +103,9 @@ test('saved progress survives the renumbering', () => {
   assert.equal(mainDoneCount(isDone), doneMain.length);
   assert.equal(toolkitDoneCount(isDone), doneTk.length);
   assert.equal(p.doneCount(), doneMain.length + doneTk.length);
-  assert.equal(TOTAL_LIVE, 48);
+  assert.equal(TOTAL_LIVE, 55);
   assert.equal(TOOLKIT.lessons.length, 7);
   assert.equal(PATH.find((l) => l.level === 'L8').name, 'In practice');
+  assert.equal(PATH.find((l) => l.level === 'L8').lessons.length, 7);
   assert.equal(s.dump().get('rsj-ml:v1'), raw, 'reading changes nothing stored');
 });

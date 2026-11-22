@@ -527,27 +527,6 @@ button {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ml-cyan) 22%, transparent);
 }
 
-.ml-level.is-soon .ml-lt,
-.ml-level.is-soon .ml-lv {
-  color: var(--ml-muted);
-}
-
-.ml-topics {
-  margin-top: 3px;
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--ml-muted);
-}
-
-.ml-soon {
-  margin-top: 2px;
-  font-family: var(--ml-mono);
-  font-size: 0.625rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ml-muted);
-}
-
 /* ---------- Lesson: shared pieces ---------- */
 
 .lesson {
@@ -2412,7 +2391,6 @@ html:not(.js) .coffee-line {
 
 .hub-cap,
 .hub-n,
-.hub-soon,
 .hub .sym-k {
   font-family: var(--ml-mono);
   font-size: var(--ml-t-label);
@@ -2633,20 +2611,6 @@ html:not(.js) .coffee-line {
   border-color: color-mix(in srgb, var(--ml-cyan) 45%, var(--ml-line));
 }
 
-.hub-level.is-soon .hub-lv,
-.hub-level.is-soon .hub-lt {
-  color: var(--ml-muted);
-}
-
-.hub-topics {
-  font-size: var(--ml-t-info);
-  color: var(--ml-muted);
-}
-
-.hub-soon {
-  margin-top: 2px;
-}
-
 .hub-foot {
   margin-top: var(--ml-s7);
   font-size: var(--ml-t-small);
@@ -2800,10 +2764,6 @@ html:not(.js) .coffee-line {
 
   .hub-level > :not(.hub-level-head) {
     grid-column: 1;
-  }
-
-  .hub-level.is-soon .hub-level-head {
-    margin-bottom: var(--ml-s1);
   }
 
   .hub-lesson {
@@ -3309,11 +3269,6 @@ html:not(.js) .hub-demo {
   color: var(--ml-bg);
 }
 
-.hub-landing .hub-level.is-soon .hub-lv {
-  border-style: dashed;
-  border-color: var(--ml-muted);
-}
-
 .hub-landing .hub-lt {
   font-size: 1.25rem;
   font-weight: 700;
@@ -3389,11 +3344,6 @@ html:not(.js) .hub-demo {
   color: var(--ml-bg);
   font-weight: 500;
   letter-spacing: 0.06em;
-}
-
-.hub-landing .hub-level.is-soon .hub-topics {
-  margin-top: var(--ml-s3);
-  max-width: 60ch;
 }
 
 @media (max-width: 960px) {
@@ -3993,3 +3943,34 @@ html:not(.js) .hub-demo {
 .gw-cell[tabindex]:focus-visible .gw-bg { stroke: var(--ml-cyan); stroke-width: 3; }
 .gw-cell[tabindex]:hover .gw-bg { stroke: var(--ml-ink); }
 /* The grid is drawn in SVG units, so it scales with the viewBox at any width. */
+
+/* ---------- In practice (practice-view.js) ----------
+   Cyan is the first series or a rise, violet the second series or a fall. Meaning is also
+   carried by dashes, a pointed bar end, outlines and printed numbers, never colour alone.
+   The pictures are drawn in SVG units, so they scale with the viewBox at any width. */
+.pv text { font-family: var(--ml-mono); }
+.pv-label { fill: var(--ml-ink); font-size: 12px; }
+.pv-axis { fill: var(--ml-muted); font-size: 11px; }
+.pv-note { fill: var(--ml-muted); font-size: 11px; }
+.pv-count { fill: var(--ml-strong); font-size: 22px; font-weight: 600; }
+.pv-cell-name { fill: var(--ml-muted); font-size: 10px; }
+.pv-series-label { font-size: 11px; font-weight: 600; }
+.pv-s0-text { fill: var(--ml-cyan); }
+.pv-s1-text { fill: var(--ml-violet); }
+.pv-cell-bg { fill: var(--ml-surface); stroke: var(--ml-line); stroke-width: 1; }
+.pv-right .pv-cell-bg { stroke: var(--ml-cyan); stroke-width: 2.5; }
+.pv-wrong .pv-cell-bg { stroke: var(--ml-violet); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.pv-line { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.pv-s0 { stroke: var(--ml-cyan); }
+.pv-s1 { stroke: var(--ml-violet); }
+.pv-dashed { stroke-dasharray: 7 4; }
+.pv-diagonal { fill: none; stroke: var(--ml-muted); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.pv-cross { fill: none; stroke: var(--ml-ink); stroke-width: 1.5; }
+.pv-dot { fill: var(--ml-bg); stroke: var(--ml-strong); stroke-width: 2.5; }
+.pv-bin { fill: var(--ml-cyan); fill-opacity: 0.55; stroke: var(--ml-cyan); stroke-width: 1.5; }
+.pv-guide { stroke: var(--ml-line); stroke-width: 1; stroke-dasharray: 3 3; }
+.pv-total { fill: var(--ml-muted); fill-opacity: 0.55; stroke: var(--ml-muted); stroke-width: 1; }
+.pv-step { stroke-width: 1.5; stroke-linejoin: round; }
+.pv-up { fill: var(--ml-cyan); fill-opacity: 0.55; stroke: var(--ml-cyan); }
+.pv-down { fill: var(--ml-violet); fill-opacity: 0.45; stroke: var(--ml-violet); stroke-dasharray: 4 3; }
+.pv-value { fill: var(--ml-strong); font-size: 12px; font-weight: 600; }

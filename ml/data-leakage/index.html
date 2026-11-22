@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leakage and honest scores · ML Explorer</title>
+    <meta name="description" content="Three common mistakes make a model's test score look better than it is: choosing columns on all the rows, a column recorded after the result, and a random split of data in time order. See each inflated score beside the honest one. Every number is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/data-leakage/">
+    <meta property="og:title" content="Leakage and honest scores · ML Explorer">
+    <meta property="og:description" content="Three common mistakes make a model's test score look better than it is: choosing columns on all the rows, a column recorded after the result, and a random split of data in time order. See each inflated score beside the honest one. Every number is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/data-leakage/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="data-leakage">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Level 8 · In practice</p>
+        <h1>Leakage and honest scores</h1>
+        <p class="promise">A test score is honest only if nothing from the test data, or from the future, reached training. Three common mistakes on invented students each make a model look better than it is, and each has a simple fix.</p>
+        <p class="meta">About 10 minutes · Every split, fit and score is computed in your browser; the formulas are in The maths</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The last lesson, <a href="/ml/calibration/">Do the probabilities mean what they say?</a>, fitted one setting on validation students so the test students could stay a fair check. This lesson is about the ways that check stops being fair.</p>
+        <p>When information from the test rows, or from after the moment of prediction, slips into training, it is called leakage. The score it gives can look excellent and still fall apart on new students.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>why choosing or scaling columns on all the rows, before the split, flatters the score</li>
+            <li>how a column recorded after the result leaks the answer</li>
+            <li>why data that come in time order should be tested on later rows</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 330"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>An honest score needs untouched test data</h2>
+            <p class="lede">A test score is honest only if nothing from the test students reached training: not their rows, not their results, and no choice made by looking at them.</p>
+            <div class="happening">
+                <p>Look at the picture: the model is fitted on <span data-value="n-train">600</span> training students, then scored once on <span data-value="n-test">400</span> test students kept apart, as in <a href="/ml/train-test/">Train, validate, test</a>.</p>
+                <p>The score is the AUC from <a href="/ml/evaluation/">Choosing a metric</a>: the chance that a student who fails gets a higher score than one who passes (the positive class is "fails"). 0.5 is a coin toss.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>With <span class="tex" data-tex="s_i"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>s</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">s_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span> the model's score for student <span class="tex" data-tex="i"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span></span>, over the <span class="tex" data-tex="P"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi></mrow><annotation encoding="application/x-tex">P</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">P</span></span></span></span></span> test students who fail and the <span class="tex" data-tex="N"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span></span></span> who pass,</p>
+                <div class="eq"><span class="tex" data-display data-tex="\text{AUC} = \frac{1}{P\,N} \sum_{i \in \text{fails}} \sum_{j \in \text{passes}} \Big( [\,s_i > s_j\,] + \tfrac{1}{2}[\,s_i = s_j\,] \Big)"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>AUC</mtext><mo>=</mo><mfrac><mn>1</mn><mrow><mi>P</mi><mtext> </mtext><mi>N</mi></mrow></mfrac><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mtext>fails</mtext></mrow></munder><munder><mo>∑</mo><mrow><mi>j</mi><mo>∈</mo><mtext>passes</mtext></mrow></munder><mo fence="false" stretchy="true" minsize="1.8em" maxsize="1.8em">(</mo><mo stretchy="false">[</mo><mtext> </mtext><msub><mi>s</mi><mi>i</mi></msub><mo>&gt;</mo><msub><mi>s</mi><mi>j</mi></msub><mtext> </mtext><mo stretchy="false">]</mo><mo>+</mo><mstyle displaystyle="false" scriptlevel="0"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mo stretchy="false">[</mo><mtext> </mtext><msub><mi>s</mi><mi>i</mi></msub><mo>=</mo><msub><mi>s</mi><mi>j</mi></msub><mtext> </mtext><mo stretchy="false">]</mo><mo fence="false" stretchy="true" minsize="1.8em" maxsize="1.8em">)</mo></mrow><annotation encoding="application/x-tex">\text{AUC} = \frac{1}{P\,N} \sum_{i \in \text{fails}} \sum_{j \in \text{passes}} \Big( [\,s_i &gt; s_j\,] + \tfrac{1}{2}[\,s_i = s_j\,] \Big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">AUC</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.7352em;vertical-align:-1.4138em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8479em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">∈</span><span class="mord text mtight"><span class="mord mtight">fails</span></span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3295em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span><span class="mrel mtight">∈</span><span class="mord text mtight"><span class="mord mtight">passes</span></span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.4138em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="delimsizing size2">(</span></span><span class="mopen">[</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mclose">]</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.1901em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">2</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mopen">[</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.8em;vertical-align:-0.65em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05724em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mclose">]</span><span class="mord"><span class="delimsizing size2">)</span></span></span></span></span></span></span></div>
+                <p>where a bracket is 1 when the statement inside is true and 0 when not. A tie counts as half.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>Choosing columns with all the rows</h2>
+            <p class="lede">Each of <span data-value="sel-n">200</span> students gets <span data-value="noise-cols">500</span> columns (features) of pure noise: random numbers with no link to who fails. The model uses only the <span data-value="keep-k">10</span> that match failing best.</p>
+            <div class="happening">
+                <p>With the mistake, they are chosen on all <span data-value="sel-n">200</span> rows, so the <span data-value="sel-half">100</span> test rows help choose. Noise columns that match those test students' results by chance get kept: test AUC <span data-value="sel-leaky">0.826</span>.</p>
+                <p>Press "Fixed": chosen on the <span data-value="sel-half">100</span> training rows only. This run scores <span data-value="sel-honest">0.484</span>. Over <span data-value="seed-count">12</span> seeds the fixed score is on average about 0.5 (<span data-value="sel-mean">0.496</span>).</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>Scaling inputs with means and spreads worked out on all rows lets the test rows in the same way; this page scales with the training rows only.</p>
+                <p>For each noise column <span class="tex" data-tex="x"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span></span></span></span></span>, the correlation with <span class="tex" data-tex="y"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi></mrow><annotation encoding="application/x-tex">y</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span></span></span></span> (1 for a fail, 0 for a pass) over the rows used to choose is</p>
+                <div class="eq"><span class="tex" data-display data-tex="r = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sqrt{\sum_i (x_i - \bar x)^2 \, \sum_i (y_i - \bar y)^2}}"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>r</mi><mo>=</mo><mfrac><mrow><munder><mo>∑</mo><mi>i</mi></munder><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mover accent="true"><mi>x</mi><mo>ˉ</mo></mover><mo stretchy="false">)</mo><mo stretchy="false">(</mo><msub><mi>y</mi><mi>i</mi></msub><mo>−</mo><mover accent="true"><mi>y</mi><mo>ˉ</mo></mover><mo stretchy="false">)</mo></mrow><msqrt><mrow><munder><mo>∑</mo><mi>i</mi></munder><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mover accent="true"><mi>x</mi><mo>ˉ</mo></mover><msup><mo stretchy="false">)</mo><mn>2</mn></msup><mtext> </mtext><munder><mo>∑</mo><mi>i</mi></munder><mo stretchy="false">(</mo><msub><mi>y</mi><mi>i</mi></msub><mo>−</mo><mover accent="true"><mi>y</mi><mo>ˉ</mo></mover><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow></msqrt></mfrac></mrow><annotation encoding="application/x-tex">r = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sqrt{\sum_i (x_i - \bar x)^2 \, \sum_i (y_i - \bar y)^2}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.5697em;vertical-align:-1.13em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.4397em;"><span style="top:-2.1999em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9101em;"><span class="svg-align" style="top:-3.2em;"><span class="pstrut" style="height:3.2em;"></span><span class="mord" style="padding-left:1em;"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">ˉ</span></span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7401em;"><span style="top:-2.989em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">ˉ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7401em;"><span style="top:-2.989em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span><span style="top:-2.8701em;"><span class="pstrut" style="height:3.2em;"></span><span class="hide-tail" style="min-width:1.02em;height:1.28em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.28em" viewBox="0 0 400000 1296" preserveAspectRatio="xMinYMin slice"><path d="M263,681c0.7,0,18,39.7,52,119
+c34,79.3,68.167,158.7,102.5,238c34.3,79.3,51.8,119.3,52.5,120
+c340,-704.7,510.7,-1060.3,512,-1067
+l0 -0
+c4.7,-7.3,11,-11,19,-11
+H40000v40H1012.3
+s-271.3,567,-271.3,567c-38.7,80.7,-84,175,-136,283c-52,108,-89.167,185.3,-111.5,232
+c-22.3,46.7,-33.8,70.3,-34.5,71c-4.7,4.7,-12.3,7,-23,7s-12,-1,-12,-1
+s-109,-253,-109,-253c-72.7,-168,-109.3,-252,-110,-252c-10.7,8,-22,16.7,-34,26
+c-22,17.3,-33.3,26,-34,26s-26,-26,-26,-26s76,-59,76,-59s76,-60,76,-60z
+M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3299em;"><span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.6897em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">x</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.2222em;"><span class="mord">ˉ</span></span></span></span></span></span></span><span class="mclose">)</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">ˉ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.13em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></span></div>
+                <p>and the <span data-value="keep-k">10</span> columns with the largest <span class="tex" data-tex="|r|"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∣</mi><mi>r</mi><mi mathvariant="normal">∣</mi></mrow><annotation encoding="application/x-tex">|r|</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="mord">∣</span></span></span></span></span> are kept. With only <span data-value="sel-half">100</span> test students (<span data-value="sel-test-fails">26</span> fail), one run's fixed score moves a lot with the seed: over seeds 1 to <span data-value="seed-count">12</span> it ranged from <span data-value="sel-min">0.383</span> to <span data-value="sel-max">0.625</span>.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>A column that records the answer</h2>
+            <p class="lede">Each student now has a column "resit booked": 1 if a resit exam was booked. It is recorded after the result, and it carries much of the answer.</p>
+            <div class="happening">
+                <p>In this invented data, a resit is booked with chance <span data-value="resit-fail">85%</span> for a student who fails and <span data-value="resit-pass">5%</span> for one who passes. Look at the picture: with the mistake, the model also gets resit booked. Test AUC: <span data-value="ans-leaky">0.948</span>.</p>
+                <p>Press "Fixed": resit booked is left out. The same <span data-value="n-test">400</span> test students give <span data-value="ans-honest">0.789</span>.</p>
+                <p>Note: the model is meant for use before the exam, when resit booked does not exist yet.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Shuffled time</h2>
+            <p class="lede">The students now come in <span data-value="terms">5</span> terms of <span data-value="term-n">200</span>, in order. In this data, the practice-quiz score tells less about who fails from term <span data-value="first-late">4</span>, and nothing by term <span data-value="quiz-gone">5</span>; hours studied tells more.</p>
+            <div class="happening">
+                <p>With the mistake, a random split takes its <span data-value="n-test">400</span> test rows from all <span data-value="terms">5</span> terms (dashed violet), so the model has already seen some later terms. Test AUC: <span data-value="time-leaky">0.823</span>.</p>
+                <p>Press "Fixed": train on terms 1 to <span data-value="stable-terms">3</span>, test on the later ones. The model meets the change for the first time, as it would in use: <span data-value="time-honest">0.752</span>.</p>
+                <p>Note: the two scores use different test rows.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>The random split puts <span data-value="term-test-1">85</span>, <span data-value="term-test-2">82</span>, <span data-value="term-test-3">78</span>, <span data-value="term-test-4">85</span> and <span data-value="term-test-5">70</span> of each term's <span data-value="term-n">200</span> rows in the test set. The fixed split trains on <span data-value="time-train">600</span> rows and tests on <span data-value="time-test">400</span>.</p>
+                <p>By the rule of this data, the gap between the quiz scores of students who fail and pass shrinks to <span data-value="quiz-left-late">50%</span> in term <span data-value="first-late">4</span> and to nothing in term <span data-value="quiz-gone">5</span>, while the hours gap grows so the total signal stays the same. The later terms are no harder in themselves; the pattern has moved.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Three questions before trusting a score</h2>
+            <p class="lede">Each mistake made the score look better than it would be in use. None is a bug: each runs without an error. Three questions catch them.</p>
+            <div class="happening">
+                <p>First, was anything chosen, scaled or tuned on rows that end up in the test set?</p>
+                <p>Second, would every input be known when the prediction is made?</p>
+                <p>Third, if the data come in time order, is the test set later than the training set?</p>
+                <p>The picture shows all three pairs: each dashed violet bar (mistake) is taller than its solid cyan bar (fixed).</p>
+                <p>The next lesson, "Explaining a model", asks which inputs a trained model relies on.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="chance">
+            <fieldset>
+                <legend>Picking features on all rows before the split, why is the score too high?</legend>
+                <label><input type="radio" name="q1" value="more"> More rows make the chosen columns genuinely better at predicting</label>
+                <label><input type="radio" name="q1" value="chance"> The test rows helped choose, so columns were kept partly because they match those test students' results by chance</label>
+                <label><input type="radio" name="q1" value="fewer"> The test set ends up smaller</label>
+            </fieldset>
+            <p class="why" data-for="chance">Right. Pure noise scored <span data-value="sel-leaky">0.826</span> once the test rows helped choose; chosen on the training rows only, it scores on average about 0.5.</p>
+            <p class="why" data-for="more">No. The columns are pure noise. Chosen on the training rows only, they score on average about 0.5 (<span data-value="sel-mean">0.496</span> over <span data-value="seed-count">12</span> seeds): there is nothing real to find.</p>
+            <p class="why" data-for="fewer">No. Both ways score the same <span data-value="sel-half">100</span> test students; only the rows used to choose the columns differ.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="later">
+            <fieldset>
+                <legend>Why test on later terms when data come in time order?</legend>
+                <label><input type="radio" name="q2" value="more"> Later terms hold more students</label>
+                <label><input type="radio" name="q2" value="miss"> A random split leaves whole terms out of training</label>
+                <label><input type="radio" name="q2" value="later"> The model will be used on students who come later, and the pattern can change; a later test set checks that</label>
+            </fieldset>
+            <p class="why" data-for="later">Right. Trained on terms 1 to <span data-value="stable-terms">3</span> and tested on the later ones, the model met the change for the first time and scored <span data-value="time-honest">0.752</span>, not <span data-value="time-leaky">0.823</span>.</p>
+            <p class="why" data-for="more">No: every term holds <span data-value="term-n">200</span> students. The point is the order: use comes after training.</p>
+            <p class="why" data-for="miss">No. The random split took test rows from every term and trained on rows from every term. That is the trouble: the model had already seen some of the later terms.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>A test score is honest only if nothing from the test rows, or from after the moment of prediction, reached training.</li>
+            <li>In this lesson's runs, choosing columns on all rows made pure noise score <span data-value="sel-leaky">0.826</span>; a column recorded after the result raised <span data-value="ans-honest">0.789</span> to <span data-value="ans-leaky">0.948</span>; a random split of terms in order gave <span data-value="time-leaky">0.823</span> against <span data-value="time-honest">0.752</span> earlier to later.</li>
+            <li>Three questions: was anything chosen on test rows, is every input known at prediction time, and is the test set later than the training set?</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"A high test score proves the model found something real." Columns of pure noise scored <span data-value="sel-leaky">0.826</span> when chosen on all rows.</li>
+            <li>"Leakage needs a bug in the code." Each mistake here runs without an error: a step done on the wrong rows, a column recorded too late, a split that ignores time.</li>
+            <li>"A random split is always fair." With terms in order it gave <span data-value="time-leaky">0.823</span>, against <span data-value="time-honest">0.752</span> when tested on later terms.</li>
+        </ul>
+
+        <a class="next-lesson" href="/ml/interpretability/">Next lesson: Explaining a model →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Kaufman, Rosset, Perlich &amp; Stitelman, "Leakage in data mining: formulation, detection, and avoidance", <em>ACM Transactions on Knowledge Discovery from Data</em> 6(4), 2012 (<a href="https://doi.org/10.1145/2382577.2382579">doi:10.1145/2382577.2382579</a>): names leakage, gives real examples of it, and suggests ways to find and avoid it.</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The students are invented, as in Choosing a metric, and each mistake has its own. Choosing columns: <span data-value="sel-n">200</span> students (seed <span data-value="seed-sel">104</span>), the first <span data-value="sel-half">100</span> for training, each given <span data-value="noise-cols">500</span> noise columns. Resit booked: <span data-value="n-train">600</span> training and <span data-value="n-test">400</span> test students (seeds <span data-value="seed-ans-train">204</span> and <span data-value="seed-ans-test">205</span>). Time: <span data-value="terms">5</span> terms of <span data-value="term-n">200</span> (seeds <span data-value="seed-term-first">304</span> to <span data-value="seed-term-last">308</span>), random split with seed <span data-value="seed-split">404</span>. The noise columns and resit bookings are drawn with seed <span data-value="leak-seed">4</span>; the average in step 2 repeats the whole column-choosing run with seeds 1 to <span data-value="seed-count">12</span> (students seeds <span data-value="seed-sel-first">101</span> to <span data-value="seed-sel-last">112</span>). Every model is a logistic regression scaled with its training rows.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

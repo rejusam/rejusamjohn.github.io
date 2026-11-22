@@ -31,7 +31,6 @@ export const TOOLKIT_KEYWORDS = {
 export function lessonIndex(path = PATH) {
   const out = [];
   for (const level of path) {
-    if (level.soon) continue;
     for (const lesson of level.lessons) {
       out.push({
         slug: lesson.slug,

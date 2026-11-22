@@ -13,7 +13,7 @@ test('the index holds every live lesson once, in path order', () => {
   const idx = lessonIndex();
   assert.equal(idx.length, TOTAL_LIVE + TOOLKIT.lessons.length);
   assert.equal(new Set(idx.map((i) => i.slug)).size, idx.length);
-  const order = PATH.filter((l) => !l.soon).flatMap((l) => l.lessons.map((x) => x.slug));
+  const order = PATH.flatMap((l) => l.lessons.map((x) => x.slug));
   assert.deepEqual(idx.map((i) => i.slug), [...order, ...TOOLKIT.lessons.map((x) => x.slug)]);
 });
 
