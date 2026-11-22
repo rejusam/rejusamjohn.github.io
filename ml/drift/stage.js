@@ -6,7 +6,7 @@
 
 import {
   DRIFT_WEEKS, DRIFT_DEFAULT_SPEED, DRIFT_N, DRIFT_SEED, DRIFT_THRESHOLD, RETRAIN_WINDOW,
-  PSI_ALARM, ALARM_WEEK, FEATURES,
+  PSI_ALARM, ALARM_WEEK, FEATURES, STUDENT_RULES,
   weeklyBatches, linkOnlyBatches, driftSteps,
 } from '../assets/practice.js';
 import { createTrainLoop } from '../assets/train-loop.js';
@@ -107,6 +107,21 @@ export function checkMarks(base, retr = null, k = null) {
   });
 }
 
+// How far each input's average has moved in week w, in spreads, against the same students at
+// speed 0 (the realised move: the push, the link change and the inputs' limits together).
+export function meanShift(batches, w, still = batchesFor(0)) {
+  const out = {};
+  for (const f of FEATURES) {
+    out[f] = (mean(batches[w].map((r) => r[f])) - mean(still[w].map((r) => r[f]))) / STUDENT_RULES[f].spread;
+  }
+  return out;
+}
+// A retrained line's gain as a count of students: right answers gained over weeks k … LAST_WEEK.
+export function retrainCount(base, retr, k) {
+  return retr.filter((r) => r.week >= k)
+    .reduce((u, r) => u + Math.round(r.accuracy * DRIFT_N) - Math.round(base[r.week - 1].accuracy * DRIFT_N), 0);
+}
+
 // The timelines the text quotes: at the starting speed (no retrain, retrain at K_START and at
 // K_MIN, only the link moving) and at speed 0.
 export const TEXT_JOBS = [
@@ -124,7 +139,6 @@ export function textTimelines() {
 // ---- formatting -------------------------------------------------------------------------
 
 export const f3 = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : v.toFixed(3));
-export const f4 = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : v.toFixed(4));
 export const f2 = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : v.toFixed(2));
 export const big = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
@@ -132,8 +146,11 @@ export const big = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 // Worked out from the starting sliders only, so the text never follows a slider (it says
 // "with the sliders where they start"). T holds the timelines (tests may pass their own).
-export function pageValues(T = textTimelines(), pass = passShares(SPEED_START)) {
+export function pageValues(T = textTimelines(), pass = passShares(SPEED_START),
+  W = { drift: batchesFor(SPEED_START), link: batchesFor(SPEED_START, 'link'), still: batchesFor(0) }) {
   const { base, retr, still, early, link } = T;
+  const moved = meanShift(W.drift, LAST_WEEK, W.still);
+  const linkMoved = meanShift(W.link, LAST_WEEK, W.still);
   const alarm = alarmWeek(base);
   const gain = retrainGain(base, retr, K_START);
   const earlyGain = retrainGain(base, early, K_MIN);
@@ -180,7 +197,13 @@ export function pageValues(T = textTimelines(), pass = passShares(SPEED_START)) 
     're-gain': f3(gain.mean),
     're-acc-last': f3(retr[LAST_WEEK - 1].accuracy),
     're-alarm': String(alarmWeek(retr, K_START)),
-    'early-gain': f4(earlyGain.mean),
+    'early-count': String(retrainCount(base, early, K_MIN)),
+    'early-total': big(earlyGain.weeks * DRIFT_N),
+    'shift-hours': f2(moved.hours),
+    'shift-attendance': f2(moved.attendance),
+    'shift-quiz': f2(moved.quiz),
+    'link-quiz-up': f2(linkMoved.quiz),
+    'link-hours-down': f2(-linkMoved.hours),
     'early-above': String(earlyGain.above),
     'early-weeks': String(earlyGain.weeks),
     'seed': String(DRIFT_SEED),
@@ -398,15 +421,15 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     label(0, 16, step >= 3 ? `Retrain at week ${k}, drift speed ${f2(speed)}` : `Watching the inputs, drift speed ${f2(speed)}`, { fill: STRONG, weight: 700 });
     const ya = panel(42, 126, ACC_LO, ACC_HI, [0.65, 0.75, 0.85], (t) => t.toFixed(2), 'accuracy');
     const top = psiTop([...base.rows, ...(retr ? retr.rows : [])]);
-    const yp = panel(160, 250, 0, top, top <= 1 ? [0, 0.5, 1].filter((t) => t <= top) : [0, top / 2, top], (t) => String(Number(t.toFixed(2))), 'largest input PSI', 266);
+    const yp = panel(160, 250, 0, top, top <= 1 ? [0, 0.5, 1].filter((t) => t <= top) : [0, top / 2, top], (t) => String(Number(t.toFixed(2))), `largest input PSI · dotted line: alarm ${PSI_ALARM}`, 266);
     el('path', { d: pathFrom(pass.map((v, i) => [i + 1, v]), xs, ya), fill: 'none', stroke: MUTED, 'stroke-width': 1.5, 'stroke-dasharray': '2 4' }, svg);
     // The alarm line.
     line(X0, yp(PSI_ALARM), X1, yp(PSI_ALARM), { stroke: STRONG, 'stroke-dasharray': '2 3' });
-    label(X1, yp(PSI_ALARM) + 13, `alarm ${PSI_ALARM}`, { anchor: 'end', fill: STRONG, size: 11, grow: false });
     if (retr) {
       const xk = xs(k - 0.5);
       line(xk, 34, xk, 250, { stroke: VIOLET, 'stroke-dasharray': '1 3' });
-      label(k >= 10 ? xk - 3 : xk + 3, 36, 'retrain', { anchor: k >= 10 ? 'end' : 'start', fill: VIOLET, size: 11, grow: false });
+      // Clear of the "accuracy" title for early weeks, and of the right edge for late ones.
+      label(k >= 10 ? xk - 3 : xk + 3, k <= 3 ? 54 : 36, 'retrain', { anchor: k >= 10 ? 'end' : 'start', fill: VIOLET, size: 11, grow: false });
     }
     series(base.rows.map((r) => [r.week, r.accuracy]), ya, { colour: CYAN });
     series(base.rows.map((r) => [r.week, r.psiMax]), yp, { colour: CYAN });
@@ -422,7 +445,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       const left = alarm >= 5; // room on the left of the ring from week 5 on
       label(xs(alarm) + (left ? -9 : 9), yp(r.psiMax) - 6, `first alarm: week ${alarm}`, { anchor: left ? 'end' : 'start', fill: STRONG, size: 11, grow: false });
     } else if (base.done) {
-      label(X0 + 8, yp(PSI_ALARM) - 6, `no week reaches ${PSI_ALARM}`, { fill: STRONG, size: 11, grow: false });
+      label(xs(7), yp(PSI_ALARM) - 6, `no week reaches ${PSI_ALARM}`, { anchor: 'middle', fill: STRONG, size: 11, grow: false });
     }
     let marks = null;
     if (step === 4 && base.done && retr && retr.done) {

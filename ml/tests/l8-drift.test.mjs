@@ -41,7 +41,7 @@ test('practice.js: the sliced fit and timeline equal the one-go versions', () =>
   }
 });
 
-test('practice.js: link-only weeks keep the students and labels, move only the link', () => {
+test("practice.js: link-only weeks keep the students and labels; only failing students' inputs move", () => {
   const L = linkOnlyBatches({ weeks: DRIFT_WEEKS, speed: DRIFT_DEFAULT_SPEED, seed: DRIFT_SEED, n: DRIFT_N });
   assert.deepEqual(L[0], B[0]);
   const still = batchesAt(0);
@@ -169,7 +169,7 @@ test('alarm week quoted equals ALARM_WEEK at the default speed', () => {
   assert.match(s3, /At the starting speed, PSI first reaches it in week <span data-value="alarm-week">5<\/span>, before that week's answers are in\./);
   assert.match(s3, /a rule of thumb, not a law/);
   assert.match(s3, /The inputs arrive with the students, so they can be checked at once\./);
-  assert.match(s3, /Note: PSI sees only inputs\. When only the link between inputs and answers moves, PSI stays low while accuracy falls/);
+  assert.match(s3, /Note: PSI sees only inputs\. With the push off and only the link moving, the inputs move a little: PSI stays below the line while accuracy falls/);
   assert.match(s3, /The lower panel shows the largest of the three inputs' PSI/);
 });
 
@@ -185,7 +185,10 @@ test('retrain recovers as quoted', () => {
   assert.equal(S.alarmWeek(T.retr, S.K_START), 8);
   // Retrain at week 2: little gain, ahead in only 7 of 10 weeks; printed to 4 places because
   // the mean is exactly 0.0025 (25 students in 10,000), a rounding edge at 3 places.
-  assert.deepEqual([V['early-gain'], V['early-above'], V['early-weeks']], ['0.0025', '7', '10']);
+  // Quoted as a count of students (no rounding edge): 25 right answers over 10,000 students.
+  assert.deepEqual([V['early-count'], V['early-total'], V['early-above'], V['early-weeks']], ['25', '10,000', '7', '10']);
+  assert.equal(S.retrainCount(T.base, T.early, S.K_MIN), Math.round(S.retrainGain(T.base, T.early, S.K_MIN).mean * 10 * DRIFT_N));
+  for (const [, key, text] of spansIn(html)) assert.doesNotMatch(text, /\d\.\d{4}/, key);
   // At the starting speed every later slider week gains in every week from the retrain on.
   for (const k of S.KS.filter((x) => x >= 3)) {
     const g = S.retrainGain(T.base, S.timeline('retrain', S.SPEED_START, k), k);
@@ -200,6 +203,39 @@ test('retrain recovers as quoted', () => {
   assert.match(s4, /Look at the violet dashed lines, sliders where they start/);
   assert.match(s4, /and it stays above it every week to week/);
   assert.match(beforeFold(stepText(5)), /Sliders where they start, week <span data-value="alarm-week">5<\/span> fires and the model is retrained; the checks fire again from week <span data-value="re-alarm">8<\/span>\./);
+});
+
+test('the realised input shifts are quoted as measured', () => {
+  // The knob pushes every student 0.88 spreads by week 11; the averages move by other amounts.
+  const m = S.meanShift(B, S.LAST_WEEK);
+  assert.deepEqual([V['shift-hours'], V['shift-attendance'], V['shift-quiz'], V['d-last']], ['0.68', '0.78', '1.13', '0.88']);
+  assert.ok(m.quiz > 0.88 + 0.2 && m.hours < 0.88 - 0.15 && m.attendance < 0.88 - 0.05);
+  // Large n, per week: the quiz average rises faster than the push, hours slower (not a seed accident).
+  const bigN = (speed, kind) => (kind === 'link' ? linkOnlyBatches : weeklyBatches)({ weeks: 3, speed, seed: 7, n: 100000 });
+  const big = bigN(S.SPEED_START, 'both');
+  const big0 = bigN(0, 'both');
+  const perWeek = S.meanShift(big, 2, big0);
+  assert.ok(perWeek.quiz / 2 > S.SPEED_START * 1.2, `quiz ${perWeek.quiz}`);
+  assert.ok(perWeek.hours / 2 < S.SPEED_START * 0.8, `hours ${perWeek.hours}`);
+  // Link only: the inputs as a whole move (quiz up, hours down, attendance not at all), and
+  // PSI is higher than with no drift, but stays below the alarm line.
+  const l = S.meanShift(S.batchesFor(S.SPEED_START, 'link'), S.LAST_WEEK);
+  assert.deepEqual([V['link-quiz-up'], V['link-hours-down']], ['0.28', '0.18']);
+  assert.equal(l.attendance, 0);
+  const bigL = S.meanShift(bigN(S.SPEED_START, 'link'), 2, big0);
+  assert.ok(bigL.quiz > 0.02 && bigL.hours < -0.01, JSON.stringify(bigL));
+  assert.ok(Math.max(...T.link.map((r) => r.psiMax)) > 2 * Math.max(...T.still.map((r) => r.psiMax)));
+  assert.ok(T.link.every((r) => r.psiMax < PSI_ALARM));
+  const s2 = beforeFold(stepText(2));
+  assert.match(s2, /every student's inputs are pushed up <span data-value="speed">0\.08<\/span> of a spread a week/);
+  assert.doesNotMatch(html, /average rises|averages moved up|averages left where they were/);
+  assert.match(beforeFold(stepText(3)), /With the push off and only the link moving, the inputs move a little: PSI stays below the line/);
+  assert.match(html, /only failing students' quiz and hours move with the link, so the inputs as a whole move a little/);
+  // M1: the quiz-is-largest remark is anchored to the starting speed.
+  assert.match(stepText(3), /At the starting speed the largest PSI is the quiz score's from week/);
+  assert.doesNotMatch(beforeFold(stepText(3)), /quiz score's from week/);
+  // M5: the analogy matches the git-ci lesson (checks started by a push).
+  assert.match(beforeFold(stepText(5)), /started by a schedule instead of a push/);
 });
 
 // Every value nudged by 1 ± 1e-12, with its own sign.
@@ -218,7 +254,8 @@ test('quoted numbers are browser-stable', () => {
     const tl = (b, k) => driftTimeline(b, { retrainAt: k, perturb });
     const b = nudgedBatches(B, seed, eps);
     const L = nudgedBatches(linkOnlyBatches({ weeks: DRIFT_WEEKS, speed: S.SPEED_START, seed: DRIFT_SEED, n: DRIFT_N }), seed + 1, eps);
-    return S.pageValues({ base: tl(b, null), retr: tl(b, S.K_START), still: tl(nudgedBatches(batchesAt(0), seed + 2, eps), null), early: tl(b, S.K_MIN), link: tl(L, null) }, PASS);
+    const still = nudgedBatches(batchesAt(0), seed + 2, eps);
+    return S.pageValues({ base: tl(b, null), retr: tl(b, S.K_START), still: tl(still, null), early: tl(b, S.K_MIN), link: tl(L, null) }, PASS, { drift: b, link: L, still });
   };
   for (const [seed, perturb] of [[1, 1 + 1e-12], [2, 1 - 1e-12]]) {
     const W = run(seed, 1e-12, perturb);
@@ -434,7 +471,7 @@ test('lesson page follows the contract', () => {
   assert.match(beforeFold(stepText(1)), /"fails" as the positive class/);
   assert.match(beforeFold(stepText(1)), /href="\/ml\/logistic-regression\/"/);
   assert.match(beforeFold(stepText(5)), /<a href="\/ml\/git-ci\/">Automatic checks<\/a>/);
-  assert.match(beforeFold(stepText(5)), /can run every week on a schedule/);
+  assert.match(beforeFold(stepText(5)), /so it can run by itself every week/);
   // Quiz answers backed by step text.
   assert.match(beforeFold(stepText(3)), /The inputs arrive with the students/);
   assert.match(beforeFold(stepText(2)), /which arrive after the inputs/);
