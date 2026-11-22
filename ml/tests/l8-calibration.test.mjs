@@ -97,8 +97,10 @@ test('fitted T and test Brier quoted equal practice.js', () => {
   assert.equal(v['val-fails'], '114');
   // The fit improves the test Brier score, and the text says which set each number is from.
   assert.ok(brier(D.y, pFit) < brier(D.y, D.pOver));
-  assert.match(beforeFold(stepText(5)), /On the test students, unused in the fit, Brier falls/);
-  assert.match(beforeFold(stepText(5)), /validation students, not the test students/);
+  assert.match(beforeFold(stepText(5)), /On the test students, not used to fit, Brier falls/);
+  assert.match(beforeFold(stepText(5)), /lowest log-loss \(from <a href="\/ml\/logistic-regression\/">Logistic regression<\/a>\) on <span data-value="val-n">400<\/span> validation students/);
+  // Step 5's text says why the fit is not 2 (step 4 said 2 undoes the stretch exactly).
+  assert.match(beforeFold(stepText(5)), /On arrival, T is the fit: <span data-value="t-fit">2\.31<\/span>, above <span data-value="stretch">2<\/span> because the trained model was itself slightly too sure \(alone, it gets <span data-value="t-trained">1\.16<\/span>\)/);
   // Log-loss and Brier disagree a little: the best slider stop for test Brier is not the fit.
   assert.notEqual(v['t-best'], v['t-fit']);
 });
@@ -147,6 +149,52 @@ test('step 5 story: the low bands near the diagonal, the top bands small', () =>
   assert.equal(v['high-bands-n'], String(N_TEST - lowN));
   assert.equal(v['high-bands-n'], '63');
   for (const b of rest) assert.ok(b.n > 0 && Math.abs(b.meanP - b.observed) > Number(v['low-bands-gap']), `band ${b.lo}`);
+  // "Chance moves them a lot, both ways": of the top bands, 3 sit above the diagonal and 1 below.
+  assert.equal(rest.filter((b) => b.observed > b.meanP).length, 3);
+  assert.equal(rest.filter((b) => b.observed < b.meanP).length, 1);
+  assert.match(beforeFold(stepText(5)), /so chance moves them a lot, both ways/);
+});
+
+test('step 4: the dots move towards the diagonal overall', () => {
+  const v = S.pageValues();
+  const g1 = S.weightedGap(S.stateAt(1).bins), g2 = S.weightedGap(S.stateAt(S.T_EXAMPLE).bins);
+  assert.ok(g2 < g1 / 2);
+  assert.deepEqual([v['gap-t1'], v['gap-t2']], ['0.12', '0.05']);
+  const maxGap = (bins) => Math.max(...S.liveBins(bins).map((b) => Math.abs(b.meanP - b.observed)));
+  assert.ok(maxGap(S.stateAt(S.T_EXAMPLE).bins) < maxGap(S.stateAt(1).bins));
+  // Not band by band: the 60–70% band moves away, so the text says "overall".
+  const b1 = S.stateAt(1).bins[6], b2 = S.stateAt(S.T_EXAMPLE).bins[6];
+  assert.ok(Math.abs(b2.meanP - b2.observed) > Math.abs(b1.meanP - b1.observed));
+  assert.match(beforeFold(stepText(4)), /moves towards the diagonal overall/);
+  assert.match(stepText(4), /a few single dots move away/);
+  // The earlier lesson's symbol is named where it is linked.
+  assert.match(stepText(4), /Predicting the next token<\/a> \(written <span class="tex" data-tex="\\tau">/);
+});
+
+test('Brier parts: reliability − resolution + uncertainty over the bands', () => {
+  const v = S.pageValues();
+  const over = S.brierParts(D.y, D.pOver);
+  const fit = S.brierParts(D.y, S.atT(D.tFit));
+  // The exact Brier is the binned sum plus the within-band term.
+  for (const [parts, p] of [[over, D.pOver], [fit, S.atT(D.tFit)], [S.brierParts(D.y, S.atT(S.T_MIN)), S.atT(S.T_MIN)]]) {
+    assert.ok(Math.abs(parts.sum + parts.within - brier(D.y, p)) < 1e-12);
+  }
+  assert.deepEqual(
+    [v['rel-over'], v['res-over'], v['unc'], v['o-bar'], v['parts-sum-over'], v['brier-over-4'], v['parts-gap-over'], v['rel-fit'], v['res-fit']],
+    ['0.0190', '0.0621', '0.2167', '0.3175', '0.1736', '0.1705', '0.003', '0.0030', '0.0699'],
+  );
+  // The printed parts add up as printed.
+  const n4 = (k) => Number(v[k]);
+  assert.ok(Math.abs(n4('rel-over') - n4('res-over') + n4('unc') - n4('parts-sum-over')) < 1e-9);
+  assert.equal(Math.abs(over.sum - brier(D.y, D.pOver)).toFixed(3), v['parts-gap-over']);
+  assert.equal(v['unc'], (127 / 400 * (1 - 127 / 400)).toFixed(4));
+  // Reliability falls at the fit; binned resolution moves too, though the order does not.
+  assert.ok(fit.rel < over.rel / 4);
+  assert.notEqual(v['res-fit'], v['res-over']);
+  assert.equal(auc(D.y, S.atT(D.tFit)), auc(D.y, D.pOver));
+  const fold = stepText(3).slice(stepText(3).indexOf('<details'));
+  assert.match(fold, /All three parts depend on the bands/);
+  assert.doesNotMatch(html, /ranking only|only the ranking/i);
 });
 
 test('slider ends render no NaN', () => {
@@ -318,11 +366,15 @@ test('lesson page follows the contract', () => {
   assert.match(beforeFold(stepText(2)), /shaded band/);
   assert.match(beforeFold(stepText(4)), /dashed violet line is the model as built/);
   assert.match(beforeFold(stepText(4)), /solid cyan line/);
-  assert.match(beforeFold(stepText(5)), /On arrival the picture shows the fit/);
+  assert.match(beforeFold(stepText(5)), /On arrival, T is the fit/);
   // Quiz answers are backed by step text.
   assert.match(beforeFold(stepText(4)), /AUC stays <span data-value="auc">0\.828<\/span> at every T: dividing by the same T keeps the students' order/);
-  assert.match(beforeFold(stepText(5)), /let test students choose T, and their score would then flatter/);
+  assert.match(beforeFold(stepText(5)), /Fitted on test students, T would be chosen by them, and their score would flatter/);
   // Further reading, checked against the arXiv page.
+  // Symbols glossed in step text; ln in text and fold.
+  assert.match(beforeFold(stepText(1)), /The log-odds of a probability p, ln\(p ÷ \(1 − p\)\)/);
+  assert.match(beforeFold(stepText(3)), /where p is the model's probability of failing/);
+  assert.match(html, /many modern neural networks are over-confident/);
   assert.match(html, /Guo, Pleiss, Sun &amp; Weinberger, "On calibration of modern neural networks", ICML 2017 \(<a href="https:\/\/arxiv\.org\/abs\/1706\.04599">arXiv 1706\.04599<\/a>\)/);
   // Maths rendered.
   assert.match(html, /data-tex="\\text\{Brier\} = \\frac\{1\}\{n\} \\sum_\{i=1\}\^\{n\} \(p_i - y_i\)\^2"/);

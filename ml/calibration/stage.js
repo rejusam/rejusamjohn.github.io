@@ -83,6 +83,36 @@ export function stateAt(T, d = lessonData()) {
 // Bins with students in them, as the diagram draws them.
 export const liveBins = (bins) => bins.filter((b) => b.n > 0);
 
+// The count-weighted mean distance of the dots from the diagonal.
+export function weightedGap(bins) {
+  const n = bins.reduce((u, b) => u + b.n, 0);
+  return liveBins(bins).reduce((u, b) => u + (b.n / n) * Math.abs(b.meanP - b.observed), 0);
+}
+
+// The binned parts of the Brier score (step 3's fold): reliability − resolution + uncertainty,
+// over the page's bands. The sum differs from the exact Brier by `within`, the spread of p
+// inside each band: Σ (n_b / n) (var_b(p) − 2 cov_b(p, y)). All parts depend on the bands.
+export function brierParts(y, p, bins = BINS) {
+  const n = y.length;
+  const ob = y.reduce((u, v) => u + v, 0) / n;
+  const groups = Array.from({ length: bins }, () => []);
+  p.forEach((v, i) => groups[Math.min(bins - 1, Math.max(0, Math.floor(v * bins)))].push(i));
+  let rel = 0, res = 0, within = 0;
+  for (const g of groups) {
+    if (!g.length) continue;
+    const w = g.length / n;
+    const pm = g.reduce((u, i) => u + p[i], 0) / g.length;
+    const om = g.reduce((u, i) => u + y[i], 0) / g.length;
+    rel += w * (pm - om) ** 2;
+    res += w * (om - ob) ** 2;
+    const vp = g.reduce((u, i) => u + (p[i] - pm) ** 2, 0) / g.length;
+    const cv = g.reduce((u, i) => u + (p[i] - pm) * (y[i] - om), 0) / g.length;
+    within += w * (vp - 2 * cv);
+  }
+  const unc = ob * (1 - ob);
+  return { rel, res, unc, sum: rel - res + unc, within, overall: ob };
+}
+
 // The largest distance from the diagonal among the LOW_BANDS lowest bands.
 export const lowBandsGap = (bins) => Math.max(...bins.slice(0, LOW_BANDS).map((b) => Math.abs(b.meanP - b.observed)));
 
@@ -96,6 +126,7 @@ export function fitPath(T0, T1, i, ticks = FIT_TICKS) {
 
 export const f2 = (v) => v.toFixed(2);
 export const f3 = (v) => v.toFixed(3);
+export const f4 = (v) => v.toFixed(4);
 export const pct0 = (v) => `${Math.round(100 * v)}%`;
 export const pct1 = (v) => `${(100 * v).toFixed(1)}%`;
 
@@ -111,6 +142,8 @@ export function pageValues(d = lessonData()) {
   const hiT = stateAt(T_MAX, d);
   const loT = stateAt(T_MIN, d);
   const best = T_STOPS.map((T) => ({ T, b: brier(d.y, atT(T, d)) })).reduce((m, s) => (s.b < m.b ? s : m));
+  const partsOver = brierParts(d.y, over.p);
+  const partsFit = brierParts(d.y, fit.p);
   const valFails = d.yVal.reduce((s, v) => s + v, 0);
   const testFails = d.y.reduce((s, v) => s + v, 0);
   return {
@@ -163,6 +196,17 @@ export function pageValues(d = lessonData()) {
     'low-bands-n': String(fit.bins.slice(0, LOW_BANDS).reduce((u, b) => u + b.n, 0)),
     'high-bands': String(BINS - LOW_BANDS),
     'high-bands-n': String(fit.bins.slice(LOW_BANDS).reduce((u, b) => u + b.n, 0)),
+    'gap-t1': f2(weightedGap(over.bins)),
+    'gap-t2': f2(weightedGap(exT.bins)),
+    'rel-over': f4(partsOver.rel),
+    'res-over': f4(partsOver.res),
+    'unc': f4(partsOver.unc),
+    'o-bar': f4(partsOver.overall),
+    'parts-sum-over': f4(partsOver.sum),
+    'brier-over-4': f4(over.brier),
+    'parts-gap-over': f3(Math.abs(over.brier - partsOver.sum)),
+    'rel-fit': f4(partsFit.rel),
+    'res-fit': f4(partsFit.res),
     'low-bands-gap': f2(Math.ceil(100 * lowBandsGap(fit.bins)) / 100),
   };
 }
@@ -296,14 +340,15 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     label(0, 16, `${N_TEST} test students at T = ${f2(T)}`, { fill: STRONG, weight: 700 });
     diagram(s, { ghost: true });
     label(x, 56, `T = ${f2(T)}`, { fill: STRONG, size: 18, weight: 700 });
-    if (step === 4) label(x, 76, fitted() ? `fitted on ${VAL_N}` : 'set by hand', { size: 12 });
-    if (step === 4 && fitted()) label(x, 92, 'validation students', { size: 12 });
-    label(x, 124, 'test Brier', { size: 12 });
-    label(x, 148, f3(s.brier), { fill: STRONG, size: 20, weight: 700 });
-    label(x, 180, 'test AUC', { size: 12 });
-    label(x, 202, f3(s.auc), { fill: STRONG, size: 18, weight: 700 });
-    label(x, 236, 'solid: at T', { fill: CYAN, size: 12 });
-    label(x, 254, 'dashed: T = 1', { fill: VIOLET, size: 12 });
+    if (step === 4) label(x, 76, fitted() ? 'fitted on' : 'set by hand', { size: 12 });
+    if (step === 4 && fitted()) label(x, 92, `${VAL_N} validation`, { size: 12 });
+    if (step === 4 && fitted()) label(x, 108, 'students', { size: 12 });
+    label(x, 140, 'test Brier', { size: 12 });
+    label(x, 164, f3(s.brier), { fill: STRONG, size: 20, weight: 700 });
+    label(x, 194, 'test AUC', { size: 12 });
+    label(x, 216, f3(s.auc), { fill: STRONG, size: 18, weight: 700 });
+    label(x, 244, 'solid: at T', { fill: CYAN, size: 12 });
+    label(x, 262, 'dashed: T = 1', { fill: VIOLET, size: 12 });
     const how = step === 4 && fitted() ? `, fitted on ${VAL_N} validation students` : '';
     return `Reliability diagram of the over-confident model's ${N_TEST} test students at T = ${f2(T)}${how} (solid), beside T = 1 (dashed). Bands: ${describeBins(s.bins)}. Test Brier ${f3(s.brier)}, test AUC ${f3(s.auc)}.`;
   }
