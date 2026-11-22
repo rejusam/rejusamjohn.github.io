@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url><loc>https://rejusamjohn.pages.dev/</loc><lastmod>2026-11-19</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/</loc><lastmod>2026-11-22</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/nz-car-theft/</loc><lastmod>2026-09-26</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/rag-pipeline/</loc><lastmod>2026-10-19</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ClinicalDataAnalysis/</loc><lastmod>2026-09-26</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/early-warning/</loc><lastmod>2026-11-21</lastmod></url>
-    <url><loc>https://rejusamjohn.pages.dev/ml/</loc><lastmod>2026-11-19</lastmod></url>
-    <url><loc>https://rejusamjohn.pages.dev/ml/notation/</loc><lastmod>2026-11-19</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/</loc><lastmod>2026-11-22</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/notation/</loc><lastmod>2026-11-22</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ml/what-is-a-model/</loc><lastmod>2026-11-10</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ml/data-as-numbers/</loc><lastmod>2026-11-10</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ml/centre-and-spread/</loc><lastmod>2026-11-10</lastmod></url>
@@ -48,7 +48,13 @@
     <url><loc>https://rejusamjohn.pages.dev/ml/agent-loop/</loc><lastmod>2026-11-19</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ml/agent-memory/</loc><lastmod>2026-11-19</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ml/agent-mistakes/</loc><lastmod>2026-11-19</lastmod></url>
-    <url><loc>https://rejusamjohn.pages.dev/ml/build-an-agent/</loc><lastmod>2026-11-19</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/build-an-agent/</loc><lastmod>2026-11-22</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/rl-basics/</loc><lastmod>2026-11-22</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/bandits/</loc><lastmod>2026-11-22</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/discounting/</loc><lastmod>2026-11-22</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/q-learning/</loc><lastmod>2026-11-22</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/policy-gradient/</loc><lastmod>2026-11-22</lastmod></url>
+    <url><loc>https://rejusamjohn.pages.dev/ml/rl-language-models/</loc><lastmod>2026-11-22</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ml/git-save-points/</loc><lastmod>2026-11-22</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ml/git-undo/</loc><lastmod>2026-11-22</lastmod></url>
     <url><loc>https://rejusamjohn.pages.dev/ml/git-branches/</loc><lastmod>2026-11-22</lastmod></url>

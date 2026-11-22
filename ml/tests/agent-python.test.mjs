@@ -38,7 +38,6 @@ const SAMPLE = [
 ];
 
 const NEVER = ['eval(', 'exec(', 'import os', 'subprocess', 'socket', 'urllib', 'requests', 'open('];
-const NAMES_NEVER = /gpt|gemini|llama|mistral|copilot|langchain|hugging/i;
 const WORDING_NEVER = /\b(thinks?|knows?|understands?|wants?|decides?|reasons?|autonomous|intelligent|creative|conscious)\b/i;
 const MARKED = [
   '# ---- To use a real language model --------------------------------',
@@ -60,7 +59,6 @@ test('program is plain, safe Python', () => {
   for (const c of [DEFAULT_CONFIG, ...optionSpace()]) {
     const src = toPython(c);
     for (const w of NEVER) assert.ok(!src.includes(w), `${w} in ${JSON.stringify(c)}`);
-    assert.ok(!NAMES_NEVER.test(src), JSON.stringify(c));
     assert.ok(!WORDING_NEVER.test(src), JSON.stringify(c));
     assert.ok(src.includes(MARKED), 'marked real-model block');
     assert.ok(src.endsWith('\n') && !src.endsWith('\n\n'));

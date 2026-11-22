@@ -147,7 +147,7 @@ test('landing shows the Toolkit band with seven lessons by nav title and its own
     links,
     TK.map((l, i) => ({ href: lessonHref(l.slug), slug: l.slug, n: `${TOOLKIT.track}${i + 1}`, title: l.navTitle })),
   );
-  // Its own count, separate from the main path's x / 42.
+  // Its own count, separate from the main path's x / 48.
   const count = /<p class="hub-tk-count" data-tk-count>([\s\S]*?)<\/p>/.exec(band);
   assert.ok(count, 'band has its own count');
   assert.equal(stripTags(count[1]), `0 / ${TK.length}`);
@@ -301,9 +301,9 @@ test('notation worked examples match the computed values', () => {
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-test('TOTAL_LIVE is 42', () => {
+test('TOTAL_LIVE is 48', () => {
   assert.equal(TOTAL_LIVE, PATH.flatMap((l) => l.lessons).length);
-  assert.equal(TOTAL_LIVE, 42);
+  assert.equal(TOTAL_LIVE, 48);
 });
 
 test('L3 is live: not marked soon, nine lessons, each with a page whose h1 is its title', () => {
@@ -363,23 +363,52 @@ test('L6 is live: not marked soon, six lessons, each with a page whose h1 is its
   }
 });
 
-test('L7 is In practice and coming', () => {
+test('L7 is live: not marked soon, six lessons, each with a page whose h1 is its title', () => {
   const l7 = PATH.find((l) => l.level === 'L7');
-  assert.equal(l7.name, 'In practice');
-  assert.ok(l7.soon);
-  assert.deepEqual(l7.lessons, []);
-  assert.equal(l7.topics, 'Evaluation, calibration, interpretability, fairness');
-  assert.equal(PATH[PATH.length - 1], l7);
+  assert.ok(!l7.soon);
+  assert.equal(l7.topics, undefined);
+  assert.equal(l7.name, 'Reinforcement learning');
+  assert.deepEqual(l7.lessons.map((l) => l.slug), [
+    'rl-basics', 'bandits', 'discounting', 'q-learning', 'policy-gradient', 'rl-language-models',
+  ]);
+  for (const l of l7.lessons) {
+    const html = read(`${l.slug}/index.html`);
+    assert.equal(stripTags(/<h1>([\s\S]*?)<\/h1>/.exec(html)[1]), l.title, l.slug);
+  }
 });
 
-test('landing intro says L0 to L6 are ready', () => {
+test('L8 is In practice and coming', () => {
+  const l8 = PATH.find((l) => l.level === 'L8');
+  assert.equal(l8.name, 'In practice');
+  assert.ok(l8.soon);
+  assert.deepEqual(l8.lessons, []);
+  assert.equal(l8.topics, 'Evaluation, calibration, interpretability, fairness');
+  assert.equal(PATH[PATH.length - 1], l8);
+});
+
+test('landing intro says L0 to L7 are ready', () => {
   const sub = stripTags(/<p class="hub-sub">([\s\S]*?)<\/p>/.exec(landing())[1]);
-  assert.ok(sub.includes('L0 to L6 are ready; L7 is coming next.'), sub);
+  assert.ok(sub.includes('L0 to L7 are ready; L8 is coming next.'), sub);
 });
 
-test('landing promise sentence ends with AI agents', () => {
+test('landing promise sentence ends with AI agents and learning from reward', () => {
   const p = stripTags(/<p class="promise">([\s\S]*?)<\/p>/.exec(landing())[1]);
-  assert.ok(p.endsWith('then neural networks, then AI agents.'), p);
+  assert.ok(p.endsWith('then neural networks, AI agents and learning from reward.'), p);
+});
+
+test('JSON-LD lists 48 path lessons', () => {
+  const inline = [...landing().matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter((s) => !/\bsrc=/.test(s[1]));
+  const ld = JSON.parse(inline[0][2]);
+  assert.equal(LIVE.length, 48);
+  assert.equal(ld.hasPart.length, 48 + TK.length);
+});
+
+test("build-an-agent's next link points to /ml/rl-basics/", () => {
+  const html = read('build-an-agent/index.html');
+  assert.ok(html.includes('<a class="next-lesson" href="/ml/rl-basics/">Next lesson: Learning from reward →</a>'));
+  assert.ok(html.includes('<p>That is the end of Level 6. Level 7, Reinforcement learning, is next.</p>'));
+  assert.ok(!html.includes('Back to the path'));
+  assert.ok(!html.includes('In practice'));
 });
 
 test("diffusion's next link points to /ml/agents/", () => {
@@ -461,12 +490,18 @@ test('sitemap lists every lesson URL in PATH', () => {
   }
 });
 
-test('home page card names levels 0 to 6', () => {
+test('home page card names levels 0 to 7', () => {
   const html = readFileSync(`${ROOT}index.html`, 'utf8');
-  assert.ok(html.includes('<div class="project-label">Interactive guide · Levels 0–6 live</div>'));
-  assert.ok(!html.includes('Levels 0–5 live'));
-  assert.ok(html.includes('attention and transformers, and on to AI agents. Every number'));
-  assert.ok(html.includes('classic models such as decision trees, random forests, k-means and PCA, then neural networks, attention and transformers, and on to AI agents.'));
+  assert.ok(html.includes('<div class="project-label">Interactive guide · Levels 0–7 live</div>'));
+  assert.ok(!html.includes('Levels 0–6 live'));
+  assert.ok(html.includes('classic models such as decision trees, random forests, k-means and PCA, then neural networks, attention and transformers, AI agents and reinforcement learning. Every number'));
+});
+
+test('sitemap has the six Level 7 URLs dated 2026-11-22', () => {
+  const xml = readFileSync(`${ROOT}sitemap.xml`, 'utf8');
+  for (const l of PATH.find((x) => x.level === 'L7').lessons) {
+    assert.ok(xml.includes(`<url><loc>https://rejusamjohn.pages.dev/ml/${l.slug}/</loc><lastmod>2026-11-22</lastmod></url>`), l.slug);
+  }
 });
 
 // Every HTML page under ml/, vendor files aside.
@@ -737,6 +772,77 @@ test('notation Level 5 worked examples match the computed values', () => {
     `\\sqrt{\\bar\\alpha_2} = ${f2(Math.sqrt(sched.abar[2]))}`,
     `\\cos\\theta = \\frac{1}{1 \\times \\sqrt{2}} \\approx ${f2(1 / Math.SQRT2)}`,
     `\\mathbb{E}\\,\\lVert \\boldsymbol{\\varepsilon} \\rVert^2 = 1 + 1 = ${1 + 1}`,
+  ];
+  const tex = [...notation().matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1]));
+  for (const t of expected) assert.ok(tex.includes(t), `notation page shows ${t}`);
+});
+
+test('notation page lists the Level 7 symbols', () => {
+  const html = notation();
+  const tex = new Set([...html.matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1])));
+  const has = (t) => [...tex].some((s) => s.includes(t));
+  for (const t of [
+    "s'", 'r_t', 'G = \\sum_{k=0}^{T-1} \\gamma^k r_{k+1}', '\\gamma', '\\pi(a \\mid s)', 'V(s)', 'V^*(s) = \\max_a',
+    'Q(s,a)', 'Q_{n+1} = Q_n + \\frac{r - Q_n}{n}', '\\varepsilon', 'R_T = \\sum_{t=1}^{T}', '\\mu^*',
+    '\\mathbb{E}_{\\pi}[r] - \\beta\\,\\mathrm{KL}(\\pi \\,\\|\\, \\pi_0)', '\\pi_0',
+  ]) assert.ok(has(t), `notation page shows ${t}`);
+  for (const id of ['rl', 'state', 'reward', 'return', 'discount', 'policy', 'value', 'qvalue', 'explore', 'regret', 'stayclose']) {
+    assert.ok(html.includes(`id="${id}"`), `notation page has #${id}`);
+  }
+  assert.ok(html.includes('<li><a href="#rl">Reinforcement learning</a></li>'), 'contents list the section');
+  const entry = (id) => stripTags(new RegExp(`<div class="sym" id="${id}">[\\s\\S]*?</div>`).exec(html)[0]);
+  assert.ok(entry('discount').includes('between 0 and 1'), 'gamma is between 0 and 1');
+  assert.ok(entry('explore').includes('at random'), 'epsilon is the chance of a random move');
+  assert.ok(entry('eta').includes('usually write α'), 'eta entry notes the books write alpha');
+  assert.ok(html.includes(`href="${lessonHref('q-learning')}"`) && /id="eta">[\s\S]*?href="\/ml\/q-learning\/"[\s\S]*?<\/div>/.test(html), 'eta links Q-learning');
+  assert.ok(entry('stayclose').includes('stay-close weight'), 'beta is the stay-close weight');
+  for (const l of PATH.find((x) => x.level === 'L7').lessons) {
+    assert.ok(html.includes(`href="${lessonHref(l.slug)}"`), `notation page links ${l.slug}`);
+  }
+});
+
+test('notation page lists the Level 7 clashes', () => {
+  const sec = /<section class="sym-group" id="clashes"[\s\S]*?<\/section>/.exec(notation());
+  const items = [...sec[0].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  const tex = (item) => [...item.matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1]));
+  const find = (href, ...ts) => items.find((it) => it.includes(`href="${href}"`) && ts.every((t) => tex(it).includes(t)));
+  const r = find('/ml/rl-basics/', 'r', 'r_t');
+  assert.ok(r && stripTags(r).includes('reward') && stripTags(r).includes('correlation'), 'r: reward vs correlation');
+  const G = find('/ml/rl-basics/', 'G');
+  assert.ok(G && stripTags(G).includes('Gini'), 'G: return vs Gini');
+  const pi = find('/ml/discounting/', '\\pi', '\\pi_k');
+  assert.ok(pi && stripTags(pi).includes('policy') && stripTags(pi).includes('mixture'), 'pi: policy vs mixture weight');
+  const eps = find('/ml/bandits/', '\\varepsilon');
+  assert.ok(eps && stripTags(eps).includes('exploration') && eps.includes('href="/ml/diffusion/"'), 'epsilon: exploration vs diffusion noise');
+  const beta = find('/ml/rl-language-models/', '\\beta', '\\beta_t');
+  assert.ok(beta && stripTags(beta).includes('stay-close') && stripTags(beta).includes('momentum'), 'beta: stay-close vs momentum');
+  const gamma = find('/ml/discounting/', '\\gamma', '\\boldsymbol{\\gamma}');
+  assert.ok(gamma && stripTags(gamma).includes('discount') && stripTags(gamma).includes('eigenvalue'), 'gamma: discount vs eigenvalue');
+  const Q = find('/ml/q-learning/', 'Q(s,a)', '\\mathbf{Q}');
+  assert.ok(Q && stripTags(Q).includes('queries'), 'Q: action value vs queries');
+  const V = find('/ml/discounting/', 'V(s)', '\\mathbf{V}');
+  assert.ok(V, 'V: value of a square vs attention values');
+  const sigma = items.find((it) => tex(it).includes('\\sigma(z)') && tex(it).includes('\\sigma_t'));
+  assert.ok(sigma && sigma.includes('href="/ml/rl-language-models/"'), 'sigma clash mentions the sigmoid in Lesson 48');
+});
+
+// The Level 7 worked examples, computed here.
+test('notation Level 7 worked examples match the computed values', () => {
+  const f2 = (v) => String(Math.round(v * 100) / 100);
+  const g = 0.9;
+  const G = -1 + g * -1 + g ** 2 * 10;
+  const V = -1 + g * 10;
+  const target = -1 + g * 10;
+  const q = 2 + 0.5 * (target - 2);
+  const kl = 0.9 * Math.log(0.9 / 0.5) + 0.1 * Math.log(0.1 / 0.5);
+  const expected = [
+    `G = r_1 + r_2 + r_3 = -1 - 1 + 10 = ${-1 - 1 + 10}`,
+    `G = -1 + 0.9 \\times (-1) + 0.9^2 \\times 10 = ${f2(G)}`,
+    `0.9^2 \\times 10 = ${f2(g ** 2 * 10)}`,
+    `V(s) = -1 + 0.9 \\times 10 = ${f2(V)}`,
+    `Q(s,a) \\leftarrow 2 + 0.5 \\times (-1 + 0.9 \\times 10 - 2) = ${f2(q)}`,
+    `R_5 = 5 \\times (1 - 0.6) = ${f2(5 * (1 - 0.6))}`,
+    `\\mathrm{KL} = 0.9 \\ln\\frac{0.9}{0.5} + 0.1 \\ln\\frac{0.1}{0.5} \\approx ${f2(kl)}`,
   ];
   const tex = [...notation().matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1]));
   for (const t of expected) assert.ok(tex.includes(t), `notation page shows ${t}`);

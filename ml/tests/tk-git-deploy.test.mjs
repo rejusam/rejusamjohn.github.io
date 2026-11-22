@@ -356,7 +356,10 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/git-deploy\/">/);
   // The last Toolkit lesson: back to the path, and what comes next.
   assert.match(html, /<a class="next-lesson" href="\/ml\/">Back to the path →<\/a>/);
-  assert.match(html, /This is the last lesson of the Toolkit\. Level 7 \(In practice\) is coming next\./);
+  // git-deploy points to Level 7, Reinforcement learning, in both places.
+  assert.match(html, /<p>That ends the Toolkit\. The path itself now runs to Level 7, Reinforcement learning\.<\/p>/);
+  assert.match(html, /<p>This is the last lesson of the Toolkit\. The path itself now runs to Level 7, Reinforcement learning\.<\/p>/);
+  assert.doesNotMatch(html, /In practice/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);
   assert.match(html, /<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='\{"token": "e46c62f910fe4def882feaed064efced"\}'><\/script>/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/);

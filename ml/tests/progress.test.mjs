@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createProgress } from '../assets/progress.js';
+import { PATH, TOOLKIT, TOTAL_LIVE, mainDoneCount, toolkitDoneCount } from '../assets/path.js';
 
 // Cleaned quiz objects have a null prototype; copy to a plain object for strict comparison.
 const plain = (l) => ({ ...l, quiz: { ...l.quiz } });
@@ -78,4 +79,33 @@ test('a stored quiz with __proto__ and unknown keys does not pollute', () => {
   const known = new Set(['q1', 'q2']);
   const accepted = Object.keys(got.quiz).filter((id) => known.has(id));
   assert.deepEqual(accepted, ['q1']);
+});
+
+test('saved progress survives the renumbering', () => {
+  // Progress saved while L7 was "In practice" (no lessons) and the path ran
+  // L0 to L6: keyed by slug, so opening L7 and moving In practice to L8
+  // changes no stored entry and no done count.
+  const before = { L0: ['what-is-a-model'], L2: ['gradient-descent', 'overfitting'], L5: ['attention'], L6: ['build-an-agent'] };
+  const doneMain = Object.values(before).flat();
+  const doneTk = ['git-save-points', 'git-deploy'];
+  const raw = JSON.stringify({ v: 1, lessons: Object.fromEntries([...doneMain, ...doneTk].map((slug) => [slug, { step: 3, done: true, quiz: {} }])) });
+  const s = memoryStorage();
+  s.setItem('rsj-ml:v1', raw);
+  const p = createProgress(s);
+  const isDone = (slug) => p.get(slug).done;
+  // The old path, rebuilt: L0 to L6 with the same lessons as now.
+  const oldMain = PATH.filter((l) => ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6'].includes(l.level)).flatMap((l) => l.lessons);
+  assert.equal(oldMain.length, 42);
+  for (const [lv, slugs] of Object.entries(before)) {
+    const level = PATH.find((l) => l.level === lv);
+    for (const slug of slugs) assert.ok(level.lessons.some((l) => l.slug === slug), `${slug} still in ${lv}`);
+  }
+  assert.equal(oldMain.filter((l) => isDone(l.slug)).length, doneMain.length);
+  assert.equal(mainDoneCount(isDone), doneMain.length);
+  assert.equal(toolkitDoneCount(isDone), doneTk.length);
+  assert.equal(p.doneCount(), doneMain.length + doneTk.length);
+  assert.equal(TOTAL_LIVE, 48);
+  assert.equal(TOOLKIT.lessons.length, 7);
+  assert.equal(PATH.find((l) => l.level === 'L8').name, 'In practice');
+  assert.equal(s.dump().get('rsj-ml:v1'), raw, 'reading changes nothing stored');
 });

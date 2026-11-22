@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Q-learning · ML Explorer</title>
+    <meta name="description" content="Without the rules of a small grid, an agent can still find the best move on each square: keep a number for every square and move, and after each move nudge it towards the reward plus the discounted best next number. Every update is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/q-learning/">
+    <meta property="og:title" content="Q-learning · ML Explorer">
+    <meta property="og:description" content="Without the rules of a small grid, an agent can still find the best move on each square: keep a number for every square and move, and after each move nudge it towards the reward plus the discounted best next number. Every update is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/q-learning/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="q-learning">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Level 7 · Reinforcement learning</p>
+        <h1>Q-learning</h1>
+        <p class="promise">Without the grid's rules, the best move on each square can still be found from experience: keep a number for every square and move, and after each move nudge it towards the reward plus the discounted best next number.</p>
+        <p class="meta">About 10 minutes · Every update, episode and arrow is computed in your browser; the formulas are in The maths</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>In <a href="/ml/discounting/">Rewards now and later</a>, value iteration filled in the value of every square, using the grid's rules: each move's reward and where it lands. Here the rules are not given. Q-learning plays episodes and updates a table from what comes back.</p>
+        <p>The grid is the same one, with the <span data-value="near-reward">+3</span> goal close to the start, the <span data-value="far-reward">+10</span> goal far away and the <span data-value="hazard-reward">−10</span> hazard. Random moves, as in <a href="/ml/bandits/">Explore or exploit</a>, matter here too.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>what the Q-table holds: one number for each square and move</li>
+            <li>how one update nudges a number towards the reward plus γ times the best number where the move lands</li>
+            <li>why the arrows can match value iteration's although most training moves were random</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 480 420"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>No map</h2>
+            <p class="lede">Value iteration in <a href="/ml/discounting/">Rewards now and later</a> used the grid's rules. Q-learning is given no rules: after each move it gets only the square the move landed on and the reward.</p>
+            <div class="happening">
+                <p>Look at the dashed path, the first training episode, with its moves listed beside the grid. It took <span data-value="first-moves">7</span> moves. <span data-value="first-bumps">2</span> of them hit the edge and stayed put, still costing <span data-value="step-cost">−0.1</span>, and the last went into the <span data-value="hazard-reward">−10</span> hazard, so the return was <span data-value="first-return">−10.6</span>.</p>
+                <p>During training most moves are picked at random (step 4 explains). From <span data-value="episodes">2000</span> such episodes, Q-learning can still work out the best move on each square, with no map at all.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>The Q-table</h2>
+            <p class="lede">Q-learning keeps one number for each square and move, written Q(s, a): an estimate of the discounted return from making move a on square s and then the best moves after it. Rewards are multiplied by γ <span data-value="gamma">0.9</span> once per move they wait, as in the last lesson.</p>
+            <div class="happening">
+                <p>Look at the grid. Each square that is not a wall or an exit has four small numbers, one by each edge for the move that way: <span data-value="open-squares">19</span> squares × 4 moves = <span data-value="q-count">76</span> numbers. All start at 0.</p>
+                <p>The arrow shows the move with the biggest number. While all four tie, it shows the first of up, right, down, left, so every arrow points up.</p>
+                <p>Note: walls and exits get no numbers. An exit ends the episode, so no move is made from it.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>One update up close</h2>
+            <p class="lede">After each move, Q-learning changes one number: Q for the square it left and the move it made. The number moves part of the way towards a target; the step size η (eta), here <span data-value="eta">0.5</span>, sets how far.</p>
+            <div class="happening">
+                <p>The target is the reward plus γ times the biggest number on the landing square. That number is itself an estimate.</p>
+                <p>Look at update <span data-value="u-n">71</span> (episode <span data-value="u-episode">4</span>), the first whose landing square already held a number above 0. The move <span data-value="u-move">up</span> from <span data-value="u-from">row 2, column 4</span> lands next to the +10 goal, where an earlier update had set <span data-value="u-max">5.0</span>. Target: <span data-value="u-r">−0.1</span> + <span data-value="gamma">0.9</span> × <span data-value="u-max">5.0</span> = <span data-value="u-target">4.4</span>. The number moves from <span data-value="u-before">0.0</span> halfway to it: <span data-value="u-after">2.2</span>.</p>
+                <p>Press "Next update" for the updates after it.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>After move <span class="tex" data-tex="a"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">a</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span></span></span></span></span> from square <span class="tex" data-tex="s"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi></mrow><annotation encoding="application/x-tex">s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">s</span></span></span></span></span>, with reward <span class="tex" data-tex="r"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">r</span></span></span></span></span> and landing square <span class="tex" data-tex="s'"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>s</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup></mrow><annotation encoding="application/x-tex">s&#x27;</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7519em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7519em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span></span></span></span></span>:</p>
+                <div class="eq"><span class="tex" data-display data-tex="Q(s,a) \leftarrow Q(s,a) + \eta \big[ r + \gamma \max_{a'} Q(s',a') - Q(s,a) \big]"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>Q</mi><mo stretchy="false">(</mo><mi>s</mi><mo separator="true">,</mo><mi>a</mi><mo stretchy="false">)</mo><mo>←</mo><mi>Q</mi><mo stretchy="false">(</mo><mi>s</mi><mo separator="true">,</mo><mi>a</mi><mo stretchy="false">)</mo><mo>+</mo><mi>η</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">[</mo><mi>r</mi><mo>+</mo><mi>γ</mi><munder><mrow><mi>max</mi><mo>⁡</mo></mrow><msup><mi>a</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup></munder><mi>Q</mi><mo stretchy="false">(</mo><msup><mi>s</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo separator="true">,</mo><msup><mi>a</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo stretchy="false">)</mo><mo>−</mo><mi>Q</mi><mo stretchy="false">(</mo><mi>s</mi><mo separator="true">,</mo><mi>a</mi><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">]</mo></mrow><annotation encoding="application/x-tex">Q(s,a) \leftarrow Q(s,a) + \eta \big[ r + \gamma \max_{a&#x27;} Q(s&#x27;,a&#x27;) - Q(s,a) \big]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">Q</span><span class="mopen">(</span><span class="mord mathnormal">s</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">a</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">←</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">Q</span><span class="mopen">(</span><span class="mord mathnormal">s</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">a</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">η</span><span class="mord"><span class="delimsizing size1">[</span></span><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.5459em;vertical-align:-0.744em;"></span><span class="mord mathnormal" style="margin-right:0.05556em;">γ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.4306em;"><span style="top:-2.356em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">a</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6828em;"><span style="top:-2.786em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">max</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.744em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">Q</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8019em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8019em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord mathnormal">Q</span><span class="mopen">(</span><span class="mord mathnormal">s</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">a</span><span class="mclose">)</span><span class="mord"><span class="delimsizing size1">]</span></span></span></span></span></span></span></div>
+                <p>The bracket is the target minus the old number. The <span data-value="u-max">5.0</span> in update <span data-value="u-n">71</span> came from an earlier move into the +10 goal: <span data-value="u-source">0.0 + 0.5 × (10.0 − 0.0) = 5.0</span>. A move that ends the episode, as that one did, has the reward alone as its target: the <span class="tex" data-tex="\max"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>max</mi><mo>⁡</mo></mrow><annotation encoding="application/x-tex">\max</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mop">max</span></span></span></span></span> term is 0. Here: <span data-value="u-before">0.0</span> + <span data-value="eta">0.5</span> × (<span data-value="u-target">4.4</span> − <span data-value="u-before">0.0</span>) = <span data-value="u-after">2.2</span>. RL books usually write the step size as <span class="tex" data-tex="\alpha"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span></span>; this site uses <span class="tex" data-tex="\eta"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi></mrow><annotation encoding="application/x-tex">\eta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">η</span></span></span></span></span> everywhere.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Training</h2>
+            <p class="lede">Press "Run" to train for <span data-value="episodes">2000</span> episodes. On each move, with chance ε (epsilon) <span data-value="eps">0.8</span> the move is picked at random; otherwise the agent follows the arrow.</p>
+            <div class="happening">
+                <p>As it trains, the cyan line under the grid is the return from following the arrows from the start, with no random moves: <span data-value="ret-none">−5.0</span> at first (no exit in <span data-value="max-steps">50</span> moves), <span data-value="ret-near">2.9</span> at the +3 goal from episode <span data-value="near-from">5</span>, and <span data-value="ret-far">9.3</span> at the +10 goal from episode <span data-value="far-from">275</span> on. No arrow changes after episode <span data-value="settle-at">602</span>.</p>
+                <p>The violet dashed line is the training return, averaged over the last <span data-value="smooth">100</span> episodes. With about <span data-value="eps-tenths">8</span> moves in 10 random, it never rises above <span data-value="smooth-max">2.2</span>.</p>
+                <p>Note: both returns add rewards without γ.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>The move on square <span class="tex" data-tex="s"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi></mrow><annotation encoding="application/x-tex">s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">s</span></span></span></span></span> is chosen ε-greedily: with probability <span class="tex" data-tex="\varepsilon"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ε</mi></mrow><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">ε</span></span></span></span></span> any of the four moves, each equally likely; otherwise</p>
+                <div class="eq"><span class="tex" data-display data-tex="a = \arg\max_{a} Q(s,a)"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>a</mi><mo>=</mo><mi>arg</mi><mo>⁡</mo><munder><mrow><mi>max</mi><mo>⁡</mo></mrow><mi>a</mi></munder><mi>Q</mi><mo stretchy="false">(</mo><mi>s</mi><mo separator="true">,</mo><mi>a</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">a = \arg\max_{a} Q(s,a)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.45em;vertical-align:-0.7em;"></span><span class="mop">ar<span style="margin-right:0.01389em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.4306em;"><span style="top:-2.4em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">a</span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">max</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">Q</span><span class="mopen">(</span><span class="mord mathnormal">s</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">a</span><span class="mclose">)</span></span></span></span></span></span></div>
+                <p>with ties going to the first of up, right, down, left. With <span class="tex" data-tex="\varepsilon"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ε</mi></mrow><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">ε</span></span></span></span></span> = <span data-value="eps">0.8</span>, the random pick can be the arrow's move too.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Compare with value iteration</h2>
+            <p class="lede">Once trained, every arrow is one of value iteration's best moves (γ <span data-value="gamma">0.9</span>), on all <span data-value="agree-default">19</span> squares. In most runs, not all: <span data-value="match-count">18</span> of seeds 1 to <span data-value="match-seeds">20</span> do so everywhere.</p>
+            <div class="happening">
+                <p>Most training moves were random, yet the arrows on arrival are best moves: the target takes the landing square's top number.</p>
+                <p>Set "ε" to <span data-value="eps-low">0.1</span> and press "Run". With little exploring, only <span data-value="low-far">2</span> of <span data-value="episodes">2000</span> episodes reach the +10, the arrows from the start settle on the +3, and <span data-value="low-agree">9</span> of <span data-value="open-squares">19</span> are on a best move: the trade-off from <a href="/ml/bandits/">Explore or exploit</a>. A slider or "Reset" clears the table.</p>
+                <p>Note: on <span data-value="vi-ties">5</span> squares two moves tie as best. Learning best moves while making others is called off-policy learning.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>The target <span class="tex" data-tex="r + \gamma \max_{a'} Q(s',a')"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>+</mo><mi>γ</mi><msub><mrow><mi>max</mi><mo>⁡</mo></mrow><msup><mi>a</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup></msub><mi>Q</mi><mo stretchy="false">(</mo><msup><mi>s</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo separator="true">,</mo><msup><mi>a</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">r + \gamma \max_{a&#x27;} Q(s&#x27;,a&#x27;)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.0019em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.05556em;">γ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop">max</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.328em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">a</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6828em;"><span style="top:-2.786em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">Q</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7519em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7519em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span> takes the best number on the landing square, not the number for the move made next. So the updates head towards the values of the best moves, as in value iteration's sweep, whatever ε picks, provided every move keeps being tried.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-6">
+            <h2>Too many squares for a table</h2>
+            <p class="lede">This grid needs <span data-value="q-count">76</span> numbers. A board game, or a task seen through a camera, has far more states than any table could list, and most of them are never seen at all.</p>
+            <div class="happening">
+                <p>Deep Q-learning replaces the table with a neural network (see <a href="/ml/neurons/">The artificial neuron</a>): the state goes in, one number per move comes out, and the network is trained towards the same target.</p>
+                <p>Note: this page builds no network; for a grid this small the table is enough.</p>
+                <p>The next lesson, "Learning a policy directly", drops the numbers per move: it holds the policy itself as probabilities and raises those of moves that led to a high return.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="max">
+            <fieldset>
+                <legend>What does the target in the update use that the agent has only guessed?</legend>
+                <label><input type="radio" name="q1" value="reward"> The reward for the move</label>
+                <label><input type="radio" name="q1" value="max"> The biggest Q number on the landing square</label>
+                <label><input type="radio" name="q1" value="rules"> The grid's rules for where each move lands</label>
+                <label><input type="radio" name="q1" value="vi"> The square's value from value iteration</label>
+            </fieldset>
+            <p class="why" data-for="max">Right. That number is an estimate from earlier updates: in update <span data-value="u-n">71</span> it was <span data-value="u-max">5.0</span>, and later updates keep changing it.</p>
+            <p class="why" data-for="reward">The reward really came back after the move (<span data-value="u-r">−0.1</span> in update <span data-value="u-n">71</span>); nothing about it is guessed.</p>
+            <p class="why" data-for="rules">Q-learning is given no rules. It uses only the square the move actually landed on.</p>
+            <p class="why" data-for="vi">Q-learning never uses value iteration. The page compares the two only after training.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="unfound">
+            <fieldset>
+                <legend>Why keep ε above 0 while training?</legend>
+                <label><input type="radio" name="q2" value="bigger"> Random moves make each update bigger</label>
+                <label><input type="radio" name="q2" value="unfound"> Without enough random moves, a move that looks worse now may be tried too rarely, so the value of a better route never reaches the start</label>
+                <label><input type="radio" name="q2" value="frozen"> Without random moves the table cannot change</label>
+                <label><input type="radio" name="q2" value="arrows"> The arrows then include random moves</label>
+            </fieldset>
+            <p class="why" data-for="unfound">Right. At the page's other settings, ε 0 and ε <span data-value="eps-low">0.1</span> both leave the arrows from the start on the +3: in <span data-value="episodes">2000</span> episodes the +10 was reached only <span data-value="low-far">2</span> times in each run, and only <span data-value="low-agree">9</span> of <span data-value="open-squares">19</span> arrows are on a best move in each. ε <span data-value="eps">0.8</span> finds the +10 route.</p>
+            <p class="why" data-for="bigger">The step size η sets how far a number moves. ε only sets how often a move is picked at random.</p>
+            <p class="why" data-for="frozen">Every move changes one number, random or not. Without random moves, the moves made are only the ones the arrows choose.</p>
+            <p class="why" data-for="arrows">The arrows always show the biggest number on each square. ε only changes which moves are made while training.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>Q-learning keeps a number Q(s, a) for each square and move. After each move it nudges that number, by the step size η, towards the reward plus γ times the biggest number on the landing square.</li>
+            <li>It needs no rules of the world, only the landing square and the reward after each move, over many episodes.</li>
+            <li>With ε <span data-value="eps">0.8</span>, the arrows here are on value iteration's best moves on all <span data-value="agree-default">19</span> squares (<span data-value="match-count">18</span> of <span data-value="match-seeds">20</span> seeds manage this everywhere); with ε <span data-value="eps-low">0.1</span> they settle on the near <span data-value="near-reward">+3</span>.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"The training return should climb to the best return." With about <span data-value="eps-tenths">8</span> moves in 10 random, the averaged training return never rises above <span data-value="smooth-max">2.2</span>, while following the arrows returns <span data-value="ret-far">9.3</span> from episode <span data-value="far-from">275</span>.</li>
+            <li>"One update sets a number for good." Update <span data-value="u-n">71</span> set its number to <span data-value="u-after">2.2</span>; after training the same number is <span data-value="u-final">8.9</span>.</li>
+            <li>"Q-learning needs a map of the grid." It uses only the landing squares and rewards that come back; value iteration was the method that needed the rules.</li>
+        </ul>
+
+        <a class="next-lesson" href="/ml/policy-gradient/">Next lesson: Learning a policy directly →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Watkins &amp; Dayan, "Q-learning", <cite>Machine Learning</cite> 8 (3–4), 279–292 (1992).</li>
+            <li>Sutton &amp; Barto, <cite>Reinforcement Learning: An Introduction</cite> (2nd ed., MIT Press, 2018), free online from the authors: Chapter 6, "Temporal-Difference Learning", whose section 6.5 is Q-learning.</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The grid is the invented one from Learning from reward: the start at <span data-value="start-at">row 5, column 1</span>, the <span data-value="near-reward">+3</span> and <span data-value="far-reward">+10</span> goals, the <span data-value="hazard-reward">−10</span> hazard, and <span data-value="step-cost">−0.1</span> for every other move. Moves never slip. Training uses γ <span data-value="gamma">0.9</span>, η <span data-value="eta">0.5</span>, ε <span data-value="eps">0.8</span>, <span data-value="episodes">2000</span> episodes of at most <span data-value="max-steps">50</span> moves, and fixed random draws from seed <span data-value="seed">1</span>; the table starts at 0. The share of runs whose arrows are all on value iteration's best moves uses seeds 1 to <span data-value="match-seeds">20</span>. The "ε" slider runs from 0 to <span data-value="eps-max">1</span> and the "η" slider from <span data-value="eta-min">0.1</span> to <span data-value="eta-max">1</span>, both in steps of <span data-value="eps-step">0.1</span>.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

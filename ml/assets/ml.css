@@ -3952,3 +3952,44 @@ html:not(.js) .hub-demo {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Grid world (grid-view.js) ----------
+   Cyan for positive values, violet for negative (the palette's second series). Meaning is
+   carried by printed numbers, a diamond for goals and a cross for the hazard. */
+.gw-bg { fill: var(--ml-bg); stroke: var(--ml-line); stroke-width: 1; }
+.gw-wall-fill { fill: var(--ml-muted); opacity: 0.55; }
+.gw-fill.gw-pos { fill: var(--ml-cyan); }
+.gw-fill.gw-neg { fill: var(--ml-violet); }
+.gw-fill.gw-zero { fill: none; }
+.gw-start { fill: none; stroke: var(--ml-ink); stroke-width: 1.5; }
+.gw-shape { fill: none; stroke: var(--ml-cyan); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.gw-hazard { stroke: var(--ml-violet); }
+.gw-reward, .gw-value, .gw-q {
+  fill: var(--ml-ink);
+  font-family: var(--ml-mono);
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--ml-bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.gw-value { fill: var(--ml-strong); }
+.gw-reward { font-size: 12px; font-weight: 600; fill: var(--ml-strong); }
+.gw-q { font-size: 8px; fill: var(--ml-muted); }
+.gw-arrow { fill: var(--ml-strong); stroke: var(--ml-bg); stroke-width: 1.5px; paint-order: stroke; pointer-events: none; }
+.gw-path {
+  fill: none;
+  stroke: var(--ml-ink);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.gw-agent { fill: var(--ml-cyan); stroke: var(--ml-bg); stroke-width: 2; pointer-events: none; }
+.gw-hi .gw-bg { stroke: var(--ml-cyan); stroke-width: 2; stroke-dasharray: 5 3; }
+.gw-cell[tabindex] { cursor: pointer; outline: none; }
+.gw-cell[tabindex]:focus-visible .gw-bg { stroke: var(--ml-cyan); stroke-width: 3; }
+.gw-cell[tabindex]:hover .gw-bg { stroke: var(--ml-ink); }
+/* The grid is drawn in SVG units, so it scales with the viewBox at any width. */

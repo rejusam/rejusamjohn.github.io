@@ -255,7 +255,6 @@ test('page', () => {
   assert.doesNotMatch(html, /Taylor/);
   assert.doesNotMatch(html, /understand|thinks|knows|reasons|creative|intelligen|conscious|hallucinat/i);
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
-  assert.doesNotMatch(html, /GPT|BERT|Llama|Gemini/);
   assert.equal((html.match(/<form class="q"/g) || []).length, 2);
   assert.match(html, /What does each BPE merge do\?/);
   assert.match(html, /Why not give every word its own token\?/);

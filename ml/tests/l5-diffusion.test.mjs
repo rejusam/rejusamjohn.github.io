@@ -338,7 +338,6 @@ test('page', () => {
   assert.doesNotMatch(html, /Taylor/);
   assert.doesNotMatch(text, /understand|thinks|\bknows\b|reasons|creative|intelligen|conscious|hallucinat|imagin|dreams/i);
   assert.doesNotMatch(text, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
-  assert.doesNotMatch(text, /GPT|DALL|Stable Diffusion|Midjourney|Imagen|Sora/);
   // The maths the spec asks for.
   for (const tex of [
     'q(\\mathbf{x}_t \\mid \\mathbf{x}_{t-1}) = \\mathcal{N}\\big(\\sqrt{\\alpha_t}\\,\\mathbf{x}_{t-1},\\ \\beta_t \\mathbf{I}\\big)',

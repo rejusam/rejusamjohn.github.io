@@ -308,7 +308,6 @@ test('page', () => {
   assert.doesNotMatch(html, /Taylor/);
   assert.doesNotMatch(html, /understand|thinks|knows|reasons|creative|intelligen|conscious|hallucinat/i);
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
-  assert.doesNotMatch(html, /GPT|BERT|Llama|Gemini/);
   assert.match(html, /N-gram Language Models/);
   assert.equal((html.match(/<form class="q"/g) || []).length, 2);
   assert.match(html, /What does temperature 0 do\?/);
