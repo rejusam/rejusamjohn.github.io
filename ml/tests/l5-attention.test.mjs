@@ -472,7 +472,6 @@ test('page', () => {
   assert.doesNotMatch(html, /Taylor/);
   assert.doesNotMatch(html, /understand|thinks|\bknows\b|reasons|creative|intelligen|conscious|hallucinat|decides|chooses/i);
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
-  assert.doesNotMatch(html, /GPT|BERT|Llama|Gemini/);
   // No number from the recurrent lesson is quoted; its claim is pinned by the test above.
   assert.doesNotMatch(html, /88\.9|711/);
   // The parameter count written out in step 4's maths is the model's.

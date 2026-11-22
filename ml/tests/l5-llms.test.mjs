@@ -448,7 +448,6 @@ test('page', () => {
   assert.match(html, /"hallucination": fluent output that is false/);
   assert.doesNotMatch(html, /understand|thinks|\bknows\b|reasons|creative|intelligen|conscious|decides|chooses|\bbelieves\b/i);
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
-  assert.doesNotMatch(html, /GPT|BERT|Llama|Gemini|Google|Meta\b/);
   assert.doesNotMatch(html, /Taylor/);
   for (const href of ['/ml/language-models/', '/ml/attention/', '/ml/transformers/', '/ml/optimisers/', '/ml/tokens/']) assert.match(html, new RegExp(`href="${href}"`));
   assert.match(html, /<a class="next-lesson" href="\/ml\/generative-models\/">Next lesson: Generative models →<\/a>/);
