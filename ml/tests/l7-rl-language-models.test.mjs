@@ -124,8 +124,9 @@ test('step 3: why the sure weight is above 0', () => {
   const c = S.pairCounts(pairs);
   assert.deepEqual([c.surerPicked, c.sureDiffer], [397, 660]);
   assert.ok(c.surerPicked > c.sureDiffer / 2);
-  // "in the pairs, most sure-sounding answers are right"
+  // "in the pairs, 0.89 of the sure-sounding answers drawn are right"
   assert.ok(S.sureRightShare(pairs) > 0.5);
+  assert.equal(S.pageValues()['sure-right'], '0.89');
   assert.ok(pageFit().w[1] > 0);
 });
 
@@ -185,6 +186,14 @@ test('hacking story quoted matches', () => {
   }
   assert.equal(holds / PREF_HACK_SEEDS, PREF_HACK_SHARE);
   assert.equal(worded, holds);
+  // falling below the start's chance at β 0.1 is rarer (37 of 40), so the page does not quote 39 for it
+  const below = [];
+  for (let seed = 1; seed <= PREF_HACK_SEEDS; seed++) {
+    const run = preferenceRun({ ...PREF_DEFAULTS, seed });
+    if (run.rows[0].quality < run.base.quality) below.push(seed);
+  }
+  assert.equal(below.length, 37);
+  assert.doesNotMatch(html, /fell from[^.]*39 of 40|below the start[^.]*39/);
   const v = S.pageValues();
   assert.deepEqual([v['hack-holds'], v['hack-seeds']], [String(holds), '40']);
   assert.equal(v['hack-holds'], '39');
@@ -197,9 +206,11 @@ test('hacking story quoted matches', () => {
 test('quoted fit numbers are browser-stable', () => {
   const page = S.fitValues();
   for (const h of hair) {
+    // The w0 and η nudges are no-ops in practice: the 500 rounds converge to a fixed point,
+    // so the nudged fit has bit-identical weights. Scaling the scores (and weights) by the same
+    // hair is what checks that the downstream exp/log rounding does not move a quoted number.
     const fit = S.fullFit(h);
     assert.deepEqual(S.fitValues(fit), page);
-    // the fit settles to the same weights, so also scale the scores fed to the tuning
     const k = h.eta / PREF_DEFAULTS.eta;
     const scaled = { w: fit.w.map((x) => x * k), score: (o) => fit.score(o) * k };
     assert.deepEqual(S.fitValues(scaled), page);

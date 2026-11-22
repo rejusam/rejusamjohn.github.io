@@ -177,6 +177,7 @@ export function lightValues() {
     'right-picked': String(c.rightPicked),
     'sure-differ': String(c.sureDiffer),
     'surer-picked': String(c.surerPicked),
+    'sure-right': f2(sureRightShare(trainPairs())),
     'iters': String(ITERS),
     'fit-eta': num(PREF_DEFAULTS.eta),
     'seed': String(PREF_DEFAULTS.seed),
@@ -356,8 +357,8 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
 
   function drawPairs() {
     const list = shownPairs();
-    const C2 = 264;
-    const C3 = 534;
+    const C2 = 272;
+    const C3 = 538;
     label(0, 20, 'first answer', { size: 12 });
     label(C2, 20, 'second answer', { size: 12 });
     label(C3, 20, 'rule', { size: 12 });
@@ -445,7 +446,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     const ag = agreementParts(fullFit().score);
     const boxes = [
       ['people compare pairs of answers', `here: ${PREF_DEFAULTS.pairs} pairs`],
-      ['a reward model is fitted to their choices', `here: agrees on ${f2(ag.share)} of new pairs`],
+      ['a reward model is fitted to their choices', `here: right one scored higher in ${f2(ag.share)} of new pairs with one ✓`],
       ['the model is tuned: higher score, kept close', `here: β ${num(BETAS[0])} to ${num(BETAS.at(-1))}`],
     ];
     const BH = 60;
@@ -466,7 +467,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     label(12, wy + 24, 'the reward model can be wrong:', { fill: STRONG, weight: 700 });
     label(12, wy + 48, 'pushing too hard can exploit its errors', { fill: STRONG });
     label(12, wy + 72, `here at β ${num(rows[0].beta)}: chance right ${f3(base.quality)} → ${f3(rows[0].quality)}`, { size: 12, fill: STRONG });
-    return `Three parts: people compare pairs of answers (here ${PREF_DEFAULTS.pairs} pairs); a reward model is fitted to their choices (here it agrees on ${f2(ag.share)} of new pairs with one right answer); the model is tuned to raise the reward model's score while kept close to the start (here β from ${num(BETAS[0])} to ${num(BETAS.at(-1))}). The reward model can be wrong, and pushing too hard can exploit its errors: here at β ${num(rows[0].beta)} the chance of a right answer fell from ${f3(base.quality)} to ${f3(rows[0].quality)}.`;
+    return `Three parts: people compare pairs of answers (here ${PREF_DEFAULTS.pairs} pairs); a reward model is fitted to their choices (here it scores the right one higher in ${f2(ag.share)} of new pairs with one right answer); the model is tuned to raise the reward model's score while kept close to the start (here β from ${num(BETAS[0])} to ${num(BETAS.at(-1))}). The reward model can be wrong, and pushing too hard can exploit its errors: here at β ${num(rows[0].beta)} the chance of a right answer fell from ${f3(base.quality)} to ${f3(rows[0].quality)}.`;
   }
 
   function draw() {
