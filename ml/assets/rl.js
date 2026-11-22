@@ -3,6 +3,8 @@
 // deterministic and every number the lessons show is computed from this module.
 
 import {mulberry32, randn} from './maths.js';
+import {softmax, sampleIndex} from './text.js';
+import {sigmoid} from './classify.js';
 
 export const ACTIONS = ['up', 'right', 'down', 'left'];
 const DELTA = {up: [-1, 0], right: [0, 1], down: [1, 0], left: [0, -1]};
@@ -46,7 +48,9 @@ export function makeGrid(spec) {
   };
 }
 
+// A world with its own `move` (the corridor below) uses it; the grid uses the rules here.
 export function step(world, s, a) {
+  if (world.move) return world.move(s, a);
   const [r, c] = s.split(',').map(Number);
   const [dr, dc] = DELTA[a];
   const nr = r + dr;
@@ -245,3 +249,307 @@ export function qGreedy(Q) {
   for (const s of Object.keys(Q)) out[s] = ACTIONS[Q[s].indexOf(Math.max(...Q[s]))];
   return out;
 }
+
+// ---- Policy gradient (REINFORCE) on a corridor --------------------------------------
+
+// A corridor of six cells, 0 to 5. The agent starts in cell 2 and chooses left or right.
+// Cell 0 ends the episode with a small reward, cell 5 with a larger one, and every move
+// costs a little. An episode stops after CORRIDOR_SPEC.maxSteps moves if no end is reached.
+// These numbers are rules of this page.
+export const CORRIDOR_SPEC = {
+  cells: 6,
+  start: 2,
+  ends: [{at: 0, reward: 1}, {at: 5, reward: 4}],
+  stepReward: -0.1,
+  maxSteps: 10,
+};
+
+export const PG_ACTIONS = ['left', 'right'];
+
+export function makeCorridor(spec) {
+  const states = [];
+  for (let i = 0; i < spec.cells; i++) states.push(String(i));
+  const endReward = new Map(spec.ends.map((e) => [String(e.at), e.reward]));
+  const isTerminal = (s) => endReward.has(s);
+  return {
+    states,
+    start: String(spec.start),
+    actions: PG_ACTIONS,
+    maxSteps: spec.maxSteps,
+    isTerminal,
+    move(s, a) {
+      const i = Number(s) + (a === 'right' ? 1 : -1);
+      const k = String(Math.min(spec.cells - 1, Math.max(0, i)));
+      if (isTerminal(k)) return {s2: k, r: endReward.get(k), done: true};
+      return {s2: k, r: spec.stepReward, done: false};
+    },
+  };
+}
+
+export const CORRIDOR = makeCorridor(CORRIDOR_SPEC);
+
+// The states where the agent chooses (every non-end cell), in order. theta[i] holds one
+// number per action for decisionStates(problem)[i].
+export const decisionStates = (problem) => problem.states.filter((s) => !problem.isTerminal(s));
+
+export function policyProbs(theta) {
+  return theta.map((row) => softmax(row));
+}
+
+// Return from step t to the end of the episode, undiscounted (gamma = 1).
+export function returnsToGo(rewards) {
+  const out = new Array(rewards.length).fill(0);
+  let g = 0;
+  for (let t = rewards.length - 1; t >= 0; t--) { g += rewards[t]; out[t] = g; }
+  return out;
+}
+
+// Sum over the episode's moves of grad log pi(a_t | s_t) * (G_t - b). For a softmax row,
+// grad log pi(a | s) with respect to that row is onehot(a) - pi(s); other rows get zero.
+export function episodeGradient(problem, theta, episode, b) {
+  const index = new Map(decisionStates(problem).map((s, i) => [s, i]));
+  const probs = policyProbs(theta);
+  const grad = theta.map((row) => row.map(() => 0));
+  const G = returnsToGo(episode.rewards);
+  for (let t = 0; t < episode.actions.length; t++) {
+    const i = index.get(episode.states[t]);
+    const ai = problem.actions.indexOf(episode.actions[t]);
+    const adv = G[t] - b;
+    for (let j = 0; j < grad[i].length; j++) {
+      grad[i][j] += ((j === ai ? 1 : 0) - probs[i][j]) * adv;
+    }
+  }
+  return grad;
+}
+
+// Sum over the episode's moves of log pi(a_t | s_t) * (G_t - b): the function whose
+// gradient episodeGradient returns (used to check it against a finite difference).
+export function episodeObjective(problem, theta, episode, b) {
+  const index = new Map(decisionStates(problem).map((s, i) => [s, i]));
+  const probs = policyProbs(theta);
+  const G = returnsToGo(episode.rewards);
+  let total = 0;
+  for (let t = 0; t < episode.actions.length; t++) {
+    const i = index.get(episode.states[t]);
+    const ai = problem.actions.indexOf(episode.actions[t]);
+    total += Math.log(probs[i][ai]) * (G[t] - b);
+  }
+  return total;
+}
+
+// REINFORCE. After each episode, theta <- theta + eta * episodeGradient(theta, episode, b).
+// Baseline b: with `baseline`, the mean of the returns of all earlier episodes in this run
+// (0 before the first episode); without it, b = 0. thetas[0] and probs[0] are the starting
+// policy, thetas[k] and probs[k] the policy after episode k, so both hold episodes + 1
+// snapshots. `init` is the starting row for every state (one number per action).
+export function reinforce(problem, {eta, episodes, baseline, seed, init}) {
+  const rng = mulberry32(seed);
+  const n = decisionStates(problem).length;
+  const start = init || problem.actions.map(() => 0);
+  let theta = Array.from({length: n}, () => start.slice());
+  const index = new Map(decisionStates(problem).map((s, i) => [s, i]));
+  const thetas = [theta.map((r) => r.slice())];
+  const probs = [policyProbs(theta)];
+  const returns = [];
+  const runs = [];
+  let sum = 0;
+  for (let ep = 0; ep < episodes; ep++) {
+    const p = probs[probs.length - 1];
+    const policy = (s, r) => problem.actions[sampleIndex(p[index.get(s)], r)];
+    const episode = runEpisode(problem, policy, rng, problem.maxSteps);
+    const b = baseline && ep > 0 ? sum / ep : 0;
+    const grad = episodeGradient(problem, theta, episode, b);
+    theta = theta.map((row, i) => row.map((v, j) => v + eta * grad[i][j]));
+    const g = episode.rewards.reduce((a, x) => a + x, 0);
+    sum += g;
+    returns.push(g);
+    runs.push({...episode, b});
+    thetas.push(theta.map((r) => r.slice()));
+    probs.push(policyProbs(theta));
+  }
+  return {thetas, probs, returns, runs};
+}
+
+// fn(seed) returns one number per episode; seeds is a list of seeds.
+function perEpisode(fn, seeds) {
+  const curves = seeds.map((s) => fn(s));
+  const len = curves[0].length;
+  return {curves, len};
+}
+
+export function meanCurve(fn, seeds) {
+  const {curves, len} = perEpisode(fn, seeds);
+  const out = new Array(len).fill(0);
+  for (const c of curves) for (let t = 0; t < len; t++) out[t] += c[t];
+  return out.map((x) => x / curves.length);
+}
+
+// Population standard deviation across seeds, per episode.
+export function curveSpread(fn, seeds) {
+  const {curves, len} = perEpisode(fn, seeds);
+  const out = new Array(len).fill(0);
+  for (let t = 0; t < len; t++) {
+    let m = 0;
+    for (const c of curves) m += c[t];
+    m /= curves.length;
+    let v = 0;
+    for (const c of curves) v += (c[t] - m) ** 2;
+    out[t] = Math.sqrt(v / curves.length);
+  }
+  return out;
+}
+
+export const PG_DEFAULTS = {
+  eta: 0.1,
+  etaMax: 0.5,
+  episodes: 200,
+  seed: 1,
+  seeds: Array.from({length: 30}, (_, i) => i + 1),
+};
+
+// Per-episode spread of the return across PG_DEFAULTS.seeds (population standard
+// deviation), averaged over the episodes, without and with the baseline, to 2 decimals.
+// Pinned by a test.
+export const PG_SPREAD = {none: 0.81, baseline: 0.45};
+
+// ---- Preference tuning on a tiny output set -------------------------------------------
+
+// One question from the invented world of Level 5, "what does ana like?" (the world's rule:
+// ana likes apples), and seven short answers a tiny model can give. Features the reward
+// model sees: `words` (how many words) and `sure` (how many sure-sounding words: "surely",
+// "clearly"). It never sees `correct`.
+export const PREF_QUESTION = 'what does ana like?';
+
+const answer = (id, text, correct) => {
+  const words = text.replace(/[.,]/g, ' ').trim().split(/\s+/);
+  const sure = words.filter((x) => x === 'surely' || x === 'clearly').length;
+  return {id, text, correct, features: {words: words.length, sure}};
+};
+
+export const OUTPUTS = [
+  answer('a', 'apples.', true),
+  answer('b', 'ana likes apples.', true),
+  answer('c', 'surely apples.', true),
+  answer('d', 'surely ana likes apples.', true),
+  answer('e', 'pears.', false),
+  answer('f', 'ana likes figs.', false),
+  answer('g', 'surely, clearly figs.', false),
+];
+
+// The tiny model's starting probabilities. The sure-sounding answers it gives often are
+// right; the one sure-sounding wrong answer is rare.
+export const BASE_PROBS = [0.1, 0.15, 0.25, 0.2, 0.12, 0.13, 0.05];
+
+export const PREF_FEATURES = ['words', 'sure'];
+const featureVec = (o) => PREF_FEATURES.map((k) => o.features[k]);
+
+// The simulated people's rule: they prefer the right answer. raterScore is 1 for a right
+// answer and 0 for a wrong one, so the expected raterScore under a policy is the chance its
+// answer is right (the "true quality" the page shows).
+export const raterScore = (o) => (o.correct ? 1 : 0);
+
+// When one answer is right and the other wrong, the rater picks the right one, except that
+// one choice in ten (RATER_FLIP) goes the other way. When both are right or both wrong, the
+// rule has no preference and the rater picks either with probability 1/2. Exactly one draw
+// from rng per comparison.
+export const RATER_FLIP = 0.1;
+export function raterPrefers(a, b, rng) {
+  const sa = raterScore(a);
+  const sb = raterScore(b);
+  const u = rng();
+  if (sa === sb) return u < 0.5;
+  return u < RATER_FLIP ? sa < sb : sa > sb;
+}
+
+// n pairs of two different answers, each drawn from BASE_PROBS, with the rater's choice.
+export function makePairs(n, seed) {
+  const rng = mulberry32(seed);
+  const pairs = [];
+  for (let k = 0; k < n; k++) {
+    const i = sampleIndex(BASE_PROBS, rng);
+    let j = i;
+    while (j === i) j = sampleIndex(BASE_PROBS, rng);
+    pairs.push({a: i, b: j, aWins: raterPrefers(OUTPUTS[i], OUTPUTS[j], rng)});
+  }
+  return pairs;
+}
+
+// Pairwise logistic model: P(a preferred to b) = sigma(w . (f(a) - f(b))). Full-batch
+// gradient ascent on the mean log-likelihood from w0 (default all zeros).
+export function fitPairwiseReward(pairs, {eta, iters, w0}) {
+  const w = (w0 || PREF_FEATURES.map(() => 0)).slice();
+  const diffs = pairs.map((p) => {
+    const fa = featureVec(OUTPUTS[p.a]);
+    const fb = featureVec(OUTPUTS[p.b]);
+    return {d: fa.map((v, k) => v - fb[k]), y: p.aWins ? 1 : 0};
+  });
+  for (let it = 0; it < iters; it++) {
+    const g = w.map(() => 0);
+    for (const {d, y} of diffs) {
+      const z = d.reduce((acc, v, k) => acc + v * w[k], 0);
+      const e = y - sigmoid(z);
+      for (let k = 0; k < w.length; k++) g[k] += e * d[k];
+    }
+    for (let k = 0; k < w.length; k++) w[k] += (eta * g[k]) / diffs.length;
+  }
+  const score = (o) => featureVec(o).reduce((acc, v, k) => acc + v * w[k], 0);
+  return {w, score};
+}
+
+// Among the pairs where the rater's rule has a preference (one answer right, one wrong),
+// the share where the reward model scores the right answer strictly higher.
+export function pairAgreement(score, pairs) {
+  let agree = 0;
+  let decided = 0;
+  for (const p of pairs) {
+    const a = OUTPUTS[p.a];
+    const b = OUTPUTS[p.b];
+    const ra = raterScore(a);
+    const rb = raterScore(b);
+    if (ra === rb) continue;
+    decided += 1;
+    if (ra > rb ? score(a) > score(b) : score(b) > score(a)) agree += 1;
+  }
+  return agree / decided;
+}
+
+// pi proportional to base * exp(score / beta), normalised. beta = Infinity gives base.
+export function tunePolicy(base, scores, beta) {
+  if (beta === Infinity) return base.slice();
+  const z = base.map((p, i) => Math.log(p) + scores[i] / beta);
+  return softmax(z);
+}
+
+// KL(p || q) in nats; terms with p = 0 count 0.
+export function kl(p, q) {
+  let total = 0;
+  for (let i = 0; i < p.length; i++) if (p[i] > 0) total += p[i] * Math.log(p[i] / q[i]);
+  return total;
+}
+
+export const expectation = (p, values) => p.reduce((acc, x, i) => acc + x * values[i], 0);
+
+export const PREF_DEFAULTS = {
+  pairs: 200,
+  seed: 3,
+  testPairs: 1000,
+  testSeed: 4,
+  eta: 0.5,
+  iters: 500,
+  betas: [0.1, 0.25, 0.5, 1, 2, 5],
+};
+
+// What the page quotes, to 2 decimals, all pinned by tests. PREF_AGREE: share of held-out
+// decided pairs (PREF_DEFAULTS.testPairs, testSeed) where the fitted reward model scores the
+// right answer higher. PREF_ROWS: for each beta, the expected reward-model score and the
+// true quality (chance of a right answer) under the tuned policy, and its KL to BASE_PROBS.
+export const PREF_AGREE = 0.63;
+export const PREF_BASE = {rm: 0.49, quality: 0.7};
+export const PREF_ROWS = [
+  {beta: 0.1, rm: 1.03, quality: 0.24, kl: 2.01},
+  {beta: 0.25, rm: 0.81, quality: 0.66, kl: 0.6},
+  {beta: 0.5, rm: 0.66, quality: 0.73, kl: 0.17},
+  {beta: 1, rm: 0.58, quality: 0.73, kl: 0.04},
+  {beta: 2, rm: 0.53, quality: 0.72, kl: 0.01},
+  {beta: 5, rm: 0.51, quality: 0.71, kl: 0},
+];

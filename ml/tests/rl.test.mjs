@@ -1,11 +1,19 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mulberry32} from '../assets/maths.js';
+import {mulberry32, centralDiff} from '../assets/maths.js';
+import {sampleIndex} from '../assets/text.js';
+import {sigmoid} from '../assets/classify.js';
+import {WORLD} from '../assets/world.js';
 import {
   ACTIONS, GRID, makeGrid, step, runEpisode, discountedReturn,
   valueIteration, greedyPolicy, GAMMA_NEAR_MAX, GAMMA_FAR_MIN,
   makeBandit, epsGreedyRun, averageRegret, stuckShare, qLearning, qGreedy,
   BANDIT_MEANS, BANDIT_SD, BANDIT_STEPS, BANDIT_SEEDS, Q_DEFAULTS, Q_MATCH_SHARE,
+  CORRIDOR, decisionStates, policyProbs, episodeGradient, episodeObjective, reinforce,
+  meanCurve, curveSpread, PG_DEFAULTS, PG_SPREAD,
+  OUTPUTS, BASE_PROBS, PREF_FEATURES, raterScore, raterPrefers, RATER_FLIP, makePairs,
+  fitPairwiseReward, pairAgreement, tunePolicy, kl, expectation,
+  PREF_DEFAULTS, PREF_AGREE, PREF_BASE, PREF_ROWS,
 } from '../assets/rl.js';
 
 const w = makeGrid(GRID);
@@ -242,4 +250,261 @@ test('untrained Q rows show the tie-order arrow', () => {
   const g = qGreedy({'0,0': [0, 0, 0, 0], '1,0': [0, 1, 0, 0]});
   assert.equal(g['0,0'], 'up');
   assert.equal(g['1,0'], 'right');
+});
+
+// ---- Policy gradient and preference tuning ---------------------------------------------
+
+const r2 = (x) => Math.round(x * 100) / 100;
+const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+const pgRun = (opts) => (seed) => reinforce(CORRIDOR, {...PG_DEFAULTS, ...opts, seed}).returns;
+
+test('corridor works with runEpisode and step', () => {
+  assert.deepEqual(CORRIDOR.states, ['0', '1', '2', '3', '4', '5']);
+  assert.equal(CORRIDOR.start, '2');
+  assert.deepEqual(decisionStates(CORRIDOR), ['1', '2', '3', '4']);
+  assert.deepEqual(step(CORRIDOR, '1', 'left'), {s2: '0', r: 1, done: true});
+  assert.deepEqual(step(CORRIDOR, '4', 'right'), {s2: '5', r: 4, done: true});
+  assert.deepEqual(step(CORRIDOR, '2', 'right'), {s2: '3', r: -0.1, done: false});
+  const right = runEpisode(CORRIDOR, () => 'right', mulberry32(1), CORRIDOR.maxSteps);
+  assert.deepEqual(right.states, ['2', '3', '4', '5']);
+  assert.ok(Math.abs(right.rewards.reduce((a, b) => a + b, 0) - 3.8) < 1e-12);
+  const coin = (s, rng) => (rng() < 0.5 ? 'left' : 'right');
+  for (let seed = 1; seed <= 50; seed++) {
+    const e = runEpisode(CORRIDOR, coin, mulberry32(seed), CORRIDOR.maxSteps);
+    assert.ok(e.actions.length <= 10);
+  }
+});
+
+test('reinforce gradient matches a finite difference', () => {
+  const rng = mulberry32(11);
+  const theta = decisionStates(CORRIDOR).map(() => [rng() - 0.5, rng() - 0.5]);
+  const probs = policyProbs(theta);
+  const index = new Map(decisionStates(CORRIDOR).map((s, i) => [s, i]));
+  const policy = (s, r) => CORRIDOR.actions[sampleIndex(probs[index.get(s)], r)];
+  const episode = runEpisode(CORRIDOR, policy, mulberry32(5), CORRIDOR.maxSteps);
+  assert.ok(episode.actions.length >= 3);
+  const b = 0.7;
+  const grad = episodeGradient(CORRIDOR, theta, episode, b);
+  for (let i = 0; i < theta.length; i++) {
+    for (let j = 0; j < 2; j++) {
+      const f = (x) => {
+        const t = theta.map((row) => row.slice());
+        t[i][j] = x;
+        return episodeObjective(CORRIDOR, t, episode, b);
+      };
+      assert.ok(Math.abs(grad[i][j] - centralDiff(f, theta[i][j])) < 1e-6, `${i},${j}`);
+    }
+  }
+  // reinforce's first update is eta times this gradient at the starting policy.
+  const run = reinforce(CORRIDOR, {...PG_DEFAULTS, baseline: true, episodes: 3});
+  const g0 = episodeGradient(CORRIDOR, run.thetas[0], run.runs[0], 0);
+  assert.equal(run.runs[0].b, 0);
+  run.thetas[1].forEach((row, i) => row.forEach((v, j) => {
+    assert.ok(Math.abs(v - PG_DEFAULTS.eta * g0[i][j]) < 1e-12);
+  }));
+  // The baseline is the mean of earlier returns.
+  assert.ok(Math.abs(run.runs[2].b - (run.returns[0] + run.returns[1]) / 2) < 1e-12);
+});
+
+test('probabilities stay valid', () => {
+  for (const eta of [PG_DEFAULTS.eta, PG_DEFAULTS.etaMax]) {
+    for (const baseline of [false, true]) {
+      const {thetas, probs, returns} = reinforce(CORRIDOR, {...PG_DEFAULTS, eta, baseline});
+      assert.equal(returns.length, PG_DEFAULTS.episodes);
+      assert.equal(probs.length, PG_DEFAULTS.episodes + 1);
+      assert.equal(thetas.length, PG_DEFAULTS.episodes + 1);
+      for (const snap of probs) {
+        for (const row of snap) {
+          assert.ok(row.every((p) => !Number.isNaN(p) && p >= 0));
+          assert.ok(Math.abs(row[0] + row[1] - 1) < 1e-12);
+        }
+      }
+    }
+  }
+  const a = reinforce(CORRIDOR, {...PG_DEFAULTS, baseline: true});
+  const b = reinforce(CORRIDOR, {...PG_DEFAULTS, baseline: true});
+  assert.deepEqual(a, b);
+});
+
+test('policy improves', () => {
+  for (const baseline of [false, true]) {
+    const m = meanCurve(pgRun({baseline}), PG_DEFAULTS.seeds);
+    assert.equal(m.length, PG_DEFAULTS.episodes);
+    assert.ok(avg(m.slice(-50)) > avg(m.slice(0, 50)), String(baseline));
+  }
+});
+
+test('meanCurve and curveSpread', () => {
+  const fn = (seed) => [seed, 2 * seed];
+  assert.deepEqual(meanCurve(fn, [1, 3]), [2, 4]);
+  assert.deepEqual(curveSpread(fn, [1, 3]), [1, 2]);
+});
+
+test('baseline story', () => {
+  const none = avg(curveSpread(pgRun({baseline: false}), PG_DEFAULTS.seeds));
+  const base = avg(curveSpread(pgRun({baseline: true}), PG_DEFAULTS.seeds));
+  assert.ok(base < none);
+  assert.equal(r2(none), PG_SPREAD.none);
+  assert.equal(r2(base), PG_SPREAD.baseline);
+});
+
+test('baseline spread is browser-stable', () => {
+  for (const k of [1 - 1e-12, 1 + 1e-12]) {
+    const d = k - 1;
+    const init = [d, -d];
+    const opts = (baseline) => ({baseline, eta: PG_DEFAULTS.eta * k, init});
+    const none = avg(curveSpread(pgRun(opts(false)), PG_DEFAULTS.seeds));
+    const base = avg(curveSpread(pgRun(opts(true)), PG_DEFAULTS.seeds));
+    assert.equal(r2(none), PG_SPREAD.none);
+    assert.equal(r2(base), PG_SPREAD.baseline);
+  }
+});
+
+test('reinforce at the page settings is fast', () => {
+  const t0 = performance.now();
+  meanCurve(pgRun({baseline: true}), PG_DEFAULTS.seeds);
+  meanCurve(pgRun({baseline: false}), PG_DEFAULTS.seeds);
+  const ms = performance.now() - t0;
+  assert.ok(ms < 200, `${ms} ms`);
+});
+
+const fitPage = (extra = {}) => fitPairwiseReward(
+  makePairs(PREF_DEFAULTS.pairs, PREF_DEFAULTS.seed), {...PREF_DEFAULTS, ...extra});
+
+test('outputs, base model and rater rule', () => {
+  assert.ok(OUTPUTS.length >= 6 && OUTPUTS.length <= 8);
+  assert.equal(BASE_PROBS.length, OUTPUTS.length);
+  assert.ok(Math.abs(BASE_PROBS.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+  const names = new Set([...WORLD.people, ...WORLD.foods, 'surely', 'clearly', 'likes']);
+  for (const o of OUTPUTS) {
+    for (const word of o.text.replace(/[.,]/g, ' ').trim().split(/\s+/)) {
+      assert.ok(names.has(word), word);
+    }
+    assert.equal(o.features.words, o.text.replace(/[.,]/g, ' ').trim().split(/\s+/).length);
+    // Right answers name ana's food from the invented world; wrong ones name another food.
+    const food = WORLD.foods.find((x) => o.text.includes(x));
+    assert.equal(o.correct, food === WORLD.likes.ana, o.text);
+    assert.equal(raterScore(o), o.correct ? 1 : 0);
+  }
+  // The blind spot: among the base model's answers, sure-sounding ones are mostly right,
+  // but the most sure-sounding answer is wrong.
+  const maxSure = Math.max(...OUTPUTS.map((o) => o.features.sure));
+  const surest = OUTPUTS.filter((o) => o.features.sure === maxSure);
+  assert.ok(surest.every((o) => !o.correct));
+  let pSure = 0;
+  let pSureRight = 0;
+  OUTPUTS.forEach((o, i) => {
+    if (o.features.sure > 0) { pSure += BASE_PROBS[i]; if (o.correct) pSureRight += BASE_PROBS[i]; }
+  });
+  assert.ok(pSureRight / pSure > 0.8);
+  // Noise: about one decided choice in ten goes the other way; undecided pairs are coin flips.
+  const rng = mulberry32(9);
+  let flips = 0;
+  let heads = 0;
+  for (let k = 0; k < 4000; k++) {
+    if (!raterPrefers(OUTPUTS[0], OUTPUTS[4], rng)) flips += 1;
+    if (raterPrefers(OUTPUTS[0], OUTPUTS[1], rng)) heads += 1;
+  }
+  assert.ok(Math.abs(flips / 4000 - RATER_FLIP) < 0.02);
+  assert.ok(Math.abs(heads / 4000 - 0.5) < 0.03);
+  const pairs = makePairs(50, 2);
+  assert.deepEqual(pairs, makePairs(50, 2));
+  assert.ok(pairs.every((p) => p.a !== p.b && typeof p.aWins === 'boolean'));
+});
+
+test('pairwise fit raises the likelihood and matches its gradient', () => {
+  const pairs = makePairs(PREF_DEFAULTS.pairs, PREF_DEFAULTS.seed);
+  const loglik = (w) => avg(pairs.map((p) => {
+    const z = PREF_FEATURES.reduce((acc, k, i) =>
+      acc + w[i] * (OUTPUTS[p.a].features[k] - OUTPUTS[p.b].features[k]), 0);
+    const s = sigmoid(z);
+    return p.aWins ? Math.log(s) : Math.log(1 - s);
+  }));
+  const {w, score} = fitPage();
+  assert.ok(loglik(w) > loglik([0, 0]));
+  // At the fitted weights the gradient is close to zero (a maximum).
+  for (let k = 0; k < w.length; k++) {
+    const f = (x) => { const v = w.slice(); v[k] = x; return loglik(v); };
+    assert.ok(Math.abs(centralDiff(f, w[k])) < 1e-6, String(k));
+  }
+  const o = OUTPUTS[3];
+  assert.ok(Math.abs(score(o) - (w[0] * o.features.words + w[1] * o.features.sure)) < 1e-12);
+});
+
+test('reward model fits the raters', () => {
+  const {score} = fitPage();
+  const agree = pairAgreement(score, makePairs(PREF_DEFAULTS.testPairs, PREF_DEFAULTS.testSeed));
+  assert.ok(agree > 0.5);
+  assert.equal(r2(agree), PREF_AGREE);
+});
+
+test('tunePolicy and kl', () => {
+  const {score} = fitPage();
+  const scores = OUTPUTS.map(score);
+  const huge = tunePolicy(BASE_PROBS, scores, 1e9);
+  assert.ok(kl(huge, BASE_PROBS) < 1e-6);
+  huge.forEach((p, i) => assert.ok(Math.abs(p - BASE_PROBS[i]) < 1e-8));
+  assert.deepEqual(tunePolicy(BASE_PROBS, scores, Infinity), BASE_PROBS);
+  assert.equal(kl(BASE_PROBS, BASE_PROBS), 0);
+  const betas = PREF_DEFAULTS.betas;
+  for (let i = 1; i < betas.length; i++) assert.ok(betas[i] > betas[i - 1]);
+  let prev = Infinity;
+  for (const beta of betas) {
+    const p = tunePolicy(BASE_PROBS, scores, beta);
+    assert.ok(Math.abs(p.reduce((a, b) => a + b, 0) - 1) < 1e-12);
+    const d = kl(p, BASE_PROBS);
+    assert.ok(d < prev, String(beta));
+    prev = d;
+  }
+  assert.ok(Math.abs(kl([0.5, 0.5], [0.25, 0.75]) - 0.5 * Math.log(2) - 0.5 * Math.log(2 / 3)) < 1e-12);
+  assert.equal(kl([1, 0], [0.5, 0.5]), Math.log(2));
+});
+
+function prefRows({w0, baseScale = [1, 1], scoreScale = 1, eta} = {}) {
+  const {score} = fitPage(w0 ? {w0, eta} : {});
+  const scores = OUTPUTS.map((o) => score(o) * scoreScale);
+  const raw = BASE_PROBS.map((p, i) => p * baseScale[i % 2]);
+  const t = raw.reduce((a, b) => a + b, 0);
+  const base = raw.map((p) => p / t);
+  const truth = OUTPUTS.map(raterScore);
+  const rows = PREF_DEFAULTS.betas.map((beta) => {
+    const p = tunePolicy(base, scores, beta);
+    return {beta, rm: expectation(p, scores), quality: expectation(p, truth), kl: kl(p, base)};
+  });
+  return {rows, baseRm: expectation(base, scores), baseQuality: expectation(base, truth)};
+}
+
+test('reward hacking story', () => {
+  const {rows, baseQuality} = prefRows();
+  const last = rows[rows.length - 1];
+  assert.ok(last.quality > baseQuality);
+  const first = rows[0];
+  for (const r of rows.slice(1)) assert.ok(first.rm > r.rm, String(r.beta));
+  assert.ok(rows.slice(1).some((r) => r.quality > first.quality));
+  // At the smallest beta most of the probability sits on the surest-sounding wrong answer.
+  const {score} = fitPage();
+  const p = tunePolicy(BASE_PROBS, OUTPUTS.map(score), first.beta);
+  const top = p.indexOf(Math.max(...p));
+  assert.equal(OUTPUTS[top].correct, false);
+  assert.ok(p[top] > 0.5);
+});
+
+test('preference numbers match the page constants and are browser-stable', () => {
+  const pageRows = (out) => out.rows.map((r) => ({
+    beta: r.beta, rm: r2(r.rm), quality: r2(r.quality), kl: r2(r.kl),
+  }));
+  const page = prefRows();
+  assert.deepEqual(pageRows(page), PREF_ROWS);
+  assert.deepEqual({rm: r2(page.baseRm), quality: r2(page.baseQuality)}, PREF_BASE);
+  for (const k of [1 - 1e-12, 1 + 1e-12]) {
+    const d = k - 1;
+    const out = prefRows({
+      w0: [d, -d], eta: PREF_DEFAULTS.eta * k, baseScale: [k, 2 - k], scoreScale: k,
+    });
+    assert.deepEqual(pageRows(out), PREF_ROWS);
+    assert.deepEqual({rm: r2(out.baseRm), quality: r2(out.baseQuality)}, PREF_BASE);
+    const {score} = fitPage({w0: [d, -d], eta: PREF_DEFAULTS.eta * k});
+    const agree = pairAgreement(score, makePairs(PREF_DEFAULTS.testPairs, PREF_DEFAULTS.testSeed));
+    assert.equal(r2(agree), PREF_AGREE);
+  }
 });
