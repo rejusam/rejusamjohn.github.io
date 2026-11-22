@@ -250,6 +250,12 @@ test('direct load of step 6 shows the histogram', () => {
   assert.ok(performance.now() - t1 < 200);
 });
 
+test('grid counts read the same in the picture, its label and the text', () => {
+  // The grid prints 1,960 at 2% fails; the picture's label says the same, with a comma.
+  assert.match(src, /missed \$\{big\(a\.fn\)\}, false alarms 0, cleared \$\{big\(a\.tn\)\}/);
+  assert.equal(S.big(S.alwaysPasses(0.02).tn), '1,960');
+});
+
 test('changing a control resets the run', () => {
   const r = S.makeReplay();
   r.reset();

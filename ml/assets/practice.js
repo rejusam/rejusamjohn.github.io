@@ -13,7 +13,7 @@
 //   drift). Labels are drawn before the inputs, so a shift never changes who fails.
 
 import {mulberry32, randn, mean, trainTestSplit} from './maths.js';
-import {sigmoid, logisticGD} from './classify.js';
+import {sigmoid} from './classify.js';
 
 export const FEATURES = ['hours', 'attendance', 'quiz'];
 
@@ -86,22 +86,17 @@ export function splitRows(rows, testFraction, seed) {
 
 // Standardise with the training rows' means and (population) spreads, then batch
 // gradient descent on the mean log-loss; the last state is the model. Positive class: fails.
-export function fitLogistic(rows, {features = FEATURES, eta = 0.5, steps = 500} = {}) {
-  const mu = features.map(f => mean(rows.map(r => r[f])));
-  const sd = features.map((f, j) => {
-    const s = Math.sqrt(mean(rows.map(r => (r[f] - mu[j]) ** 2)));
-    return s === 0 ? 1 : s;
-  });
-  const X = rows.map(r => features.map((f, j) => (r[f] - mu[j]) / sd[j]));
-  const y = rows.map(r => r.fail);
-  const states = logisticGD(X, y, {eta, steps});
-  const {w0, w} = states[states.length - 1];
-  return {w0, w, mu, sd, features: [...features]};
+export function fitLogistic(rows, opts = {}) {
+  const g = fitLogisticSteps(rows, {...opts, chunk: Infinity});
+  let s = g.next();
+  while (!s.done) s = g.next();
+  return s.value;
 }
 
 // fitLogistic in pieces, for pages that spread the work over frames: the same standardising
-// and the same gradient steps, chunk at a time (yielding after each chunk), so the returned
-// model equals fitLogistic's.
+// and the same gradient steps, chunk at a time (yielding after each chunk). The arithmetic,
+// in this order, matches the general gradient-descent routine in classify.js step for step,
+// but keeps only the current weights (no per-step history or loss), so it is much cheaper.
 export function* fitLogisticSteps(rows, {features = FEATURES, eta = 0.5, steps = 500, chunk = 25} = {}) {
   const mu = features.map(f => mean(rows.map(r => r[f])));
   const sd = features.map((f, j) => {
@@ -110,13 +105,25 @@ export function* fitLogisticSteps(rows, {features = FEATURES, eta = 0.5, steps =
   });
   const X = rows.map(r => features.map((f, j) => (r[f] - mu[j]) / sd[j]));
   const y = rows.map(r => r.fail);
-  let w0 = 0, w = null;
-  for (let done = 0; done < steps; done += chunk) {
-    const states = logisticGD(X, y, {eta, steps: Math.min(chunk, steps - done), w0, w});
-    ({w0, w} = states[states.length - 1]);
-    yield;
+  const n = X.length, d = features.length;
+  let w0 = 0;
+  const w = new Array(d).fill(0), g = new Array(d);
+  for (let t = 0; t < steps; t++) {
+    let g0 = 0;
+    g.fill(0);
+    for (let i = 0; i < n; i++) {
+      const x = X[i];
+      let s = 0;
+      for (let j = 0; j < d; j++) s = s + x[j] * w[j];
+      const e = sigmoid(w0 + s) - y[i];
+      g0 += e;
+      for (let j = 0; j < d; j++) g[j] += e * x[j];
+    }
+    w0 -= eta * g0 / n;
+    for (let j = 0; j < d; j++) w[j] = w[j] - eta * g[j] / n;
+    if ((t + 1) % chunk === 0 || t + 1 === steps) yield;
   }
-  return {w0, w: w || new Array(features.length).fill(0), mu, sd, features: [...features]};
+  return {w0, w: [...w], mu, sd, features: [...features]};
 }
 
 // Probability of fail for each row.
@@ -319,6 +326,9 @@ export const LEAK_STABLE_TERMS = 3;  // the link holds for the first three terms
 export const LEAK_TERM_DRIFT = 0.5;  // … then moves by this much per term
 // "resit booked" is recorded after the result: booked for most who failed, few who passed.
 export const LEAK_RESIT = {fail: 0.85, pass: 0.05};
+// Each scenario's rows come from its own seed: the run's seed plus these offsets (the time
+// scenario's terms use termFirst, termFirst + 1, …).
+export const LEAK_OFFSETS = {select: 100, answerTrain: 200, answerTest: 201, termFirst: 300, split: 400};
 
 const pearson = (a, b) => {
   const ma = mean(a), mb = mean(b);
@@ -349,7 +359,7 @@ const scored = (trainRows, testRows, features) => {
 // inputs' centre stays put). drift 0 gives the same students with no change (for checks).
 export function leakTerms({seed, drift = LEAK_TERM_DRIFT, n = (N_TRAIN + N_TEST) / LEAK_TERMS}) {
   return Array.from({length: LEAK_TERMS}, (_, t) =>
-    relinked(n, seed + 300 + t, drift * Math.max(0, t - LEAK_STABLE_TERMS + 1)));
+    relinked(n, seed + LEAK_OFFSETS.termFirst + t, drift * Math.max(0, t - LEAK_STABLE_TERMS + 1)));
 }
 
 // Test labels and scores for each mistake and its fix, one piece at a time, so a page can
@@ -361,7 +371,7 @@ export function* leakageSteps({seed}) {
   const runs = {select: {}, answer: {}, time: {}};
   // select: the students' outcomes plus LEAK_NOISE_COLS pure-noise columns; the model sees
   // only the LEAK_K chosen noise columns. Choosing them on every row lets the test rows in.
-  const sel = students({n: LEAK_SELECT_N, seed: seed + 100});
+  const sel = students({n: LEAK_SELECT_N, seed: seed + LEAK_OFFSETS.select});
   const cols = Array.from({length: LEAK_NOISE_COLS}, (_, j) => `noise${j + 1}`);
   sel.forEach(r => { for (const c of cols) r[c] = randn(rng); });
   const selTrain = sel.slice(0, LEAK_SELECT_N / 2), selTest = sel.slice(LEAK_SELECT_N / 2);
@@ -374,8 +384,8 @@ export function* leakageSteps({seed}) {
   const withResit = rows => rows.map(r => ({
     ...r, resit: rng() < (r.fail ? LEAK_RESIT.fail : LEAK_RESIT.pass) ? 1 : 0,
   }));
-  const aTrain = withResit(students({n: N_TRAIN, seed: seed + 200}));
-  const aTest = withResit(students({n: N_TEST, seed: seed + 201}));
+  const aTrain = withResit(students({n: N_TRAIN, seed: seed + LEAK_OFFSETS.answerTrain}));
+  const aTest = withResit(students({n: N_TEST, seed: seed + LEAK_OFFSETS.answerTest}));
   runs.answer.leaky = scored(aTrain, aTest, [...FEATURES, 'resit']);
   yield runs;
   runs.answer.honest = scored(aTrain, aTest, FEATURES);
@@ -385,7 +395,7 @@ export function* leakageSteps({seed}) {
   // split trains on the first three terms and tests on the last two.
   const all = leakTerms({seed}).flat();
   const nTest = N_TEST; // the last two terms
-  const rand = splitRows(all, nTest / all.length, seed + 400);
+  const rand = splitRows(all, nTest / all.length, seed + LEAK_OFFSETS.split);
   runs.time.leaky = scored(rand.train, rand.test, FEATURES);
   yield runs;
   runs.time.honest = scored(all.slice(0, all.length - nTest), all.slice(all.length - nTest), FEATURES);
@@ -414,7 +424,6 @@ export function leakageScenarios({seed}) {
 
 export const PERM_REPEATS = 10;
 export const PERM_SEED = 5;
-export const SHAP_CASE = 0; // index of the test row whose prediction is split up
 
 const sdPop = xs => { const m = mean(xs); return Math.sqrt(mean(xs.map(x => (x - m) ** 2))); };
 

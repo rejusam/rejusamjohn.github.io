@@ -10,6 +10,7 @@ import {
 } from '../assets/practice.js';
 import { reliabilityPlot } from '../assets/practice-view.js';
 import { scheduleRun } from '../assets/grid-view.js';
+import { createTrainLoop } from '../assets/train-loop.js';
 import { el, linearScale, pathFrom } from '../assets/plot.js';
 
 // A rule of this page: the over-confident model is the trained model with every log-odds
@@ -55,20 +56,44 @@ let cache = null;
 // probabilities before anything uses them, to check that quoted numbers survive tiny float changes.
 export function lessonData(tweak = null) {
   if (cache && !tweak) return cache;
-  const { train, test, model } = pageData();
-  const val = students({ n: VAL_N, seed: VAL_SEED });
-  let pTrained = predict(model, test);
-  let pValTrained = predict(model, val);
-  if (tweak) { pTrained = tweak(pTrained); pValTrained = tweak(pValTrained); }
-  const y = test.map((r) => r.fail);
-  const yVal = val.map((r) => r.fail);
-  const pOver = scaleProbs(pTrained, 1 / STRETCH);
-  const pValOver = scaleProbs(pValTrained, 1 / STRETCH);
-  const tFit = fitTemperature(yVal, pValOver, { lo: T_MIN, hi: T_MAX });
-  const tTrained = fitTemperature(yVal, pValTrained, { lo: T_MIN, hi: T_MAX });
-  const out = { train, test, val, model, y, yVal, pTrained, pValTrained, pOver, pValOver, tFit, tTrained };
-  if (!tweak) cache = out;
-  return out;
+  const pieces = lessonPieces(tweak);
+  pieces.steps.forEach((f) => f());
+  return pieces.result();
+}
+
+// lessonData's work in three pieces, so the page can run one per frame and no task is long:
+// the shared rows and model, then the validation students and the stretched scores, then the
+// two temperature fits. result() is lessonData.
+export function lessonPieces(tweak = null) {
+  const o = {};
+  const steps = [
+    () => {
+      ({ train: o.train, test: o.test, model: o.model } = pageData());
+      o.pTrained = predict(o.model, o.test);
+      if (tweak) o.pTrained = tweak(o.pTrained);
+    },
+    () => {
+      o.val = students({ n: VAL_N, seed: VAL_SEED });
+      o.pValTrained = predict(o.model, o.val);
+      if (tweak) o.pValTrained = tweak(o.pValTrained);
+      o.y = o.test.map((r) => r.fail);
+      o.yVal = o.val.map((r) => r.fail);
+      o.pOver = scaleProbs(o.pTrained, 1 / STRETCH);
+      o.pValOver = scaleProbs(o.pValTrained, 1 / STRETCH);
+    },
+    () => {
+      o.tFit = fitTemperature(o.yVal, o.pValOver, { lo: T_MIN, hi: T_MAX });
+      o.tTrained = fitTemperature(o.yVal, o.pValTrained, { lo: T_MIN, hi: T_MAX });
+    },
+  ];
+  const result = () => {
+    if (cache && !tweak) return cache;
+    const { train, test, val, model, y, yVal, pTrained, pValTrained, pOver, pValOver, tFit, tTrained } = o;
+    const out = { train, test, val, model, y, yVal, pTrained, pValTrained, pOver, pValOver, tFit, tTrained };
+    if (!tweak) cache = out;
+    return out;
+  };
+  return { steps, result };
 }
 
 // The over-confident model's test probabilities at temperature T.
@@ -82,6 +107,13 @@ export function stateAt(T, d = lessonData()) {
 
 // Bins with students in them, as the diagram draws them.
 export const liveBins = (bins) => bins.filter((b) => b.n > 0);
+
+// The bands with a dot in both states whose dot sits further from the diagonal in the second.
+export function movedAway(before, after) {
+  const both = before.map((b, k) => k).filter((k) => before[k].n > 0 && after[k].n > 0);
+  const gap = (b) => Math.abs(b.meanP - b.observed);
+  return { of: both.length, away: both.filter((k) => gap(after[k]) > gap(before[k])).length };
+}
 
 // The count-weighted mean distance of the dots from the diagonal.
 export function weightedGap(bins) {
@@ -198,6 +230,8 @@ export function pageValues(d = lessonData()) {
     'high-bands-n': String(fit.bins.slice(LOW_BANDS).reduce((u, b) => u + b.n, 0)),
     'gap-t1': f2(weightedGap(over.bins)),
     'gap-t2': f2(weightedGap(exT.bins)),
+    'away-n': String(movedAway(over.bins, exT.bins).away),
+    'away-of': String(movedAway(over.bins, exT.bins).of),
     'rel-over': f4(partsOver.rel),
     'res-over': f4(partsOver.res),
     'unc': f4(partsOver.unc),
@@ -225,7 +259,8 @@ const BOX = { x: 56, y: 30, w: 232, h: 232 };
 
 export function createStage(svg, { controls, reduced = false, announce = () => {} }) {
   const doc = svg.ownerDocument;
-  const data = lessonData();
+  let data = cache; // the rows and scores; worked out in pieces below unless already done
+  let fitOnReady = false; // step 5 was shown before the scores were ready
   let step = 0;
   let T = T_START;
   let runner = null;
@@ -237,7 +272,32 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       if (val !== undefined) span.textContent = val;
     }
   };
-  fill(pageValues());
+
+  // Startup, one piece per frame so no task is long: the rows and model, the validation
+  // students, the two temperature fits, then the page's text and the picture. The text spans
+  // already hold the same numbers.
+  let warmLoop = null;
+  let warmed = 0;
+  let warm = [];
+  if (data) fill(pageValues(data));
+  else {
+    const pieces = lessonPieces();
+    warm = [
+      ...pieces.steps,
+      () => {
+        data = pieces.result();
+        fill(pageValues(data));
+        if (fitOnReady) T = data.tFit;
+        fitOnReady = false;
+        draw();
+      },
+    ];
+    warmLoop = createTrainLoop({
+      step: (n) => { for (let k = 0; k < n && warmed < warm.length; k++) warm[warmed++](); },
+      render: () => {},
+      done: () => warmed === warm.length,
+    });
+  }
 
   svg.setAttribute('role', 'img');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -260,7 +320,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   const status = mk('span', { className: 'trace-status', id: 'calibration-status' });
   controls.append(tLabel, fitBar, status);
 
-  const fitted = () => T === data.tFit;
+  const fitted = () => data !== null && T === data.tFit;
 
   function sync() {
     tLabel.style.display = step >= 3 ? '' : 'none';
@@ -355,7 +415,11 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
 
   function draw() {
     svg.replaceChildren();
-    const aria = step <= 2 ? drawOver(step) : drawTemp();
+    let aria;
+    if (!data) {
+      label(0, 18, 'working out the scores…');
+      aria = 'Working out the scores.';
+    } else aria = step <= 2 ? drawOver(step) : drawTemp();
     svg.setAttribute('aria-label', aria);
     sync();
   }
@@ -369,6 +433,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
 
   function fit() {
     stopRun();
+    if (!data) return;
     const T0 = T;
     runner = scheduleRun(FIT_TICKS, TICK_MS, reduced);
     const tick = () => {
@@ -392,10 +457,17 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   tInput.addEventListener('input', () => {
     stopRun();
     T = tidyT(Number(tInput.value));
+    fitOnReady = false;
     draw();
-    announce(`T = ${f2(T)}. Test Brier ${f3(stateAt(T, data).brier)}, test AUC ${f3(stateAt(T, data).auc)}.`);
+    if (data) announce(`T = ${f2(T)}. Test Brier ${f3(stateAt(T, data).brier)}, test AUC ${f3(stateAt(T, data).auc)}.`);
   });
   fitBtn.addEventListener('click', fit);
+  if (warmLoop) {
+    doc.addEventListener('visibilitychange', () => {
+      if (!doc.hidden && warmed < warm.length) warmLoop.start();
+    });
+    warmLoop.start();
+  }
 
   return {
     count: 5,
@@ -403,7 +475,8 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       stopRun();
       step = i;
       // Each step arrives in the state its text describes: T = 1 up to step 4, the fit in step 5.
-      T = i === 4 ? data.tFit : T_START;
+      T = i === 4 && data ? data.tFit : T_START;
+      fitOnReady = i === 4 && !data;
       draw();
     },
   };

@@ -6,7 +6,7 @@
 
 import {
   N_TRAIN, N_TEST, LEAK_SEED, LEAK_SEED_COUNT, LEAK_NOISE_COLS, LEAK_K, LEAK_SELECT_N,
-  LEAK_TERMS, LEAK_STABLE_TERMS, LEAK_TERM_DRIFT, LEAK_RESIT,
+  LEAK_TERMS, LEAK_STABLE_TERMS, LEAK_TERM_DRIFT, LEAK_RESIT, LEAK_OFFSETS,
   leakageSteps, auc, splitRows,
 } from '../assets/practice.js';
 import { createTrainLoop } from '../assets/train-loop.js';
@@ -19,7 +19,7 @@ export const SEEDS = Array.from({ length: LEAK_SEED_COUNT }, (_, i) => i + 1);
 // Rows per term in the time scenario (practice.js: (N_TRAIN + N_TEST) / LEAK_TERMS).
 export const TERM_N = (N_TRAIN + N_TEST) / LEAK_TERMS;
 // practice.js's seed offsets for each scenario's students (stated in About the data).
-export const OFFSETS = { select: 100, answerTrain: 200, answerTest: 201, termFirst: 300, split: 400 };
+export const OFFSETS = LEAK_OFFSETS;
 
 // ---- pure helpers ---------------------------------------------------------------------
 

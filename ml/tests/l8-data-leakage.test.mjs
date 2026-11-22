@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   N_TRAIN, N_TEST, LEAK_SEED, LEAK_SEED_COUNT, LEAK_NOISE_COLS, LEAK_K, LEAK_SELECT_N, LEAK_TERMS,
-  LEAK_RESIT, LEAK_STABLE_TERMS, leakageScenarios, leakageRuns, leakTerms, auc, splitRows, fitLogistic, predict, FEATURES,
+  LEAK_RESIT, LEAK_OFFSETS, LEAK_STABLE_TERMS, leakageScenarios, leakageRuns, leakTerms, auc, splitRows, fitLogistic, predict, FEATURES,
 } from '../assets/practice.js';
 import { mulberry32 } from '../assets/maths.js';
 import * as S from '../data-leakage/stage.js';
@@ -90,8 +90,11 @@ test('time scenario: what changes, and how the random split spreads the test row
   const b = splitRows(Array.from({ length: n }, (_, i) => ({ id: i })), N_TEST / n, LEAK_SEED + S.OFFSETS.split);
   assert.deepEqual(a.test, b.test.map((r) => r.id));
   const practiceSrc = readFileSync(new URL('../assets/practice.js', import.meta.url), 'utf8');
-  assert.match(practiceSrc, /splitRows\(all, nTest \/ all\.length, seed \+ 400\)/);
+  assert.match(practiceSrc, /splitRows\(all, nTest \/ all\.length, seed \+ LEAK_OFFSETS\.split\)/);
   assert.equal(S.OFFSETS.split, 400);
+  // The page states the very offsets practice.js uses, from one place.
+  assert.equal(S.OFFSETS, LEAK_OFFSETS);
+  assert.deepEqual(LEAK_OFFSETS, { select: 100, answerTrain: 200, answerTest: 201, termFirst: 300, split: 400 });
   assert.equal(S.TERM_N, 200);
   assert.equal(LEAK_TERMS, 5);
   assert.match(stepText(4), /tells less about who fails from term <span data-value="first-late">4<\/span>, and nothing by term <span data-value="quiz-gone">5<\/span>; hours studied tells more\./);

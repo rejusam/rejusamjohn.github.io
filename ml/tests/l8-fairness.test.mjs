@@ -212,6 +212,14 @@ test('equal base rates story', () => {
   }
   assert.deepEqual([V['eq-low-top'], V['eq-low-max'], V['eq-high-max']], ['15%', '0.181', '0.035']);
   assert.match(s5, /Note: at <span data-value="eq-low-top">15%<\/span> or less, fewer students are flagged/);
+  // "Fewer students are flagged" holds at every equal stop up to lowTop, not only at 5%: both
+  // groups' one-threshold flagged counts there sit below the smallest count at any stop above it.
+  const flaggedAt = (b) => { const st = S.stateAt(b, b); return [S.flagged(st.A.one), S.flagged(st.B.one)]; };
+  const lowStops = S.BASES.filter((b) => b <= SW.lowTop);
+  const highStops = S.BASES.filter((b) => b > SW.lowTop);
+  assert.deepEqual(lowStops, [0.05, 0.1, 0.15]);
+  const highMin = Math.min(...highStops.flatMap(flaggedAt));
+  for (const b of lowStops) for (const n of flaggedAt(b)) assert.ok(n < highMin, `${b}: ${n} vs ${highMin}`);
   // The fold's threshold line is said to hold after the press.
   assert.match(stepText(5), /After the press, group B's own threshold to match FPR would be <span data-value="eq-t-b">0\.489<\/span>/);
   assert.match(s5, /the largest gap is <span data-value="eq-gap">0\.010<\/span>/);

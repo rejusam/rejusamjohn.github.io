@@ -455,7 +455,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     const say = (k) => {
       const r = s[k][rule];
       const t = rule === 'own' ? s[k].t : FAIR_THRESHOLD;
-      return `group ${k} (set to ${pct0(k === 'A' ? s.baseA : s.baseB)}), flagged at ${f3(t)} or more: caught ${r.tp}, missed ${r.fn}, false alarms ${r.fp}, cleared ${r.tn}; FPR ${f3(r.fpr)}, FNR ${f3(r.fnr)}, PPV ${f3(r.ppv)}`;
+      return `group ${k} (set to ${pct0(k === 'A' ? s.baseA : s.baseB)}), flagged at ${f3(t)} or more: caught ${big(r.tp)}, missed ${big(r.fn)}, false alarms ${big(r.fp)}, cleared ${big(r.tn)}; FPR ${f3(r.fpr)}, FNR ${f3(r.fnr)}, PPV ${f3(r.ppv)}`;
     };
     const why = nulls.size ? ` (— means ${[...nulls].map((k) => WHY[k]).join(', ')})` : '';
     return `${rule === 'own' ? 'Own threshold per group' : 'One threshold for both'}. ${say('A')}. ${say('B')}${why}.`;

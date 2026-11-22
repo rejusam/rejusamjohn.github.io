@@ -1,11 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mulberry32, randn} from '../assets/maths.js';
-import {sigmoid, confusion} from '../assets/classify.js';
+import {mulberry32, randn, mean} from '../assets/maths.js';
+import {sigmoid, confusion, logisticGD} from '../assets/classify.js';
 import {
   FEATURES, STUDENT_RULES, students, splitRows, fitLogistic, predict,
   rocCurve, prCurve, auc, bootstrap, bootstrapCI, reliabilityBins, brier, scaleProbs, fitTemperature,
   DATA_SEED, N_TRAIN, N_TEST, BOOT_B, BOOT_SEED, TEST_SEED, pageData,
+  leakageScenarios, leakageRuns, leakageSteps, leakTerms, LEAK_SEED, LEAK_SEED_COUNT, LEAK_NOISE_COLS, LEAK_K,
+  LEAK_TERMS, LEAK_STABLE_TERMS,
+  permutationImportance, partialDependence, shapleyExact, PERM_REPEATS, PERM_SEED,
+  groupRates, baseRateFPR, makeGroups, thresholdForFPR,
+  FAIR_BASE_A, FAIR_BASE_B, FAIR_N, FAIR_SEED, FAIR_THRESHOLD,
+  psi, PSI_ALARM, weeklyBatches, retrain, driftTimeline,
+  DRIFT_WEEKS, DRIFT_DEFAULT_SPEED, DRIFT_N, DRIFT_SEED, RETRAIN_WINDOW, ALARM_WEEK,
 } from '../assets/practice.js';
 
 const RANGES = {hours: [0, 20], attendance: [0, 100], quiz: [0, 10]};
@@ -36,6 +43,31 @@ test('pageData is the default rows and model', () => {
   assert.deepEqual(train, students({n: N_TRAIN, seed: DATA_SEED}));
   assert.deepEqual(testRows, students({n: N_TEST, seed: TEST_SEED}));
   assert.deepEqual(model, fitLogistic(students({n: N_TRAIN, seed: DATA_SEED})));
+});
+
+// The fit before it was made lean: the general gradient-descent routine, keeping every
+// state, and taking the last. The lean fit must give the very same model, bit for bit.
+function fitByHistory(rows, {features = FEATURES, eta = 0.5, steps = 500} = {}) {
+  const mu = features.map(f => mean(rows.map(r => r[f])));
+  const sd = features.map((f, j) => {
+    const s = Math.sqrt(mean(rows.map(r => (r[f] - mu[j]) ** 2)));
+    return s === 0 ? 1 : s;
+  });
+  const X = rows.map(r => features.map((f, j) => (r[f] - mu[j]) / sd[j]));
+  const states = logisticGD(X, rows.map(r => r.fail), {eta, steps});
+  const {w0, w} = states[states.length - 1];
+  return {w0, w, mu, sd, features: [...features]};
+}
+
+test('the lean fit gives the same model as the full gradient-descent history', () => {
+  assert.deepEqual(fitLogistic(train), fitByHistory(train));
+  assert.deepEqual(model, fitByHistory(train));
+  assert.deepEqual(fitLogistic(train, {features: ['quiz']}), fitByHistory(train, {features: ['quiz']}));
+  const rng = mulberry32(5);
+  const four = train.map(r => ({...r, extra: randn(rng)}));
+  const f4 = [...FEATURES, 'extra'];
+  assert.deepEqual(fitLogistic(four, {features: f4}), fitByHistory(four, {features: f4}));
+  assert.deepEqual(fitLogistic(train, {eta: 0.2, steps: 137}), fitByHistory(train, {eta: 0.2, steps: 137}));
 });
 
 test('page constants', () => {
@@ -283,17 +315,10 @@ test('fitted temperature is browser-stable', () => {
 // ---------------------------------------------------------------------------
 // Part 2: leakage, explanation, fairness and drift.
 
-import {
-  leakageScenarios, leakageRuns, leakageSteps, leakTerms, LEAK_SEED, LEAK_SEED_COUNT, LEAK_NOISE_COLS, LEAK_K,
-  LEAK_TERMS, LEAK_STABLE_TERMS,
-  permutationImportance, partialDependence, shapleyExact, PERM_REPEATS, PERM_SEED, SHAP_CASE,
-  groupRates, baseRateFPR, makeGroups, thresholdForFPR,
-  FAIR_BASE_A, FAIR_BASE_B, FAIR_N, FAIR_SEED, FAIR_THRESHOLD,
-  psi, PSI_ALARM, weeklyBatches, retrain, driftTimeline,
-  DRIFT_WEEKS, DRIFT_DEFAULT_SPEED, DRIFT_N, DRIFT_SEED, RETRAIN_WINDOW, ALARM_WEEK,
-} from '../assets/practice.js';
-
 const round = (x, dp) => Number(x.toFixed(dp));
+// The test row whose prediction the Shapley checks below split up (any row would do: they
+// check the arithmetic; the page's own students are chosen in interpretability/stage.js).
+const SHAP_ROW = 0;
 
 // Uneven perturbations for the stability tests. A common factor would keep every rank
 // (and the sign of every logit), so rank-based numbers could never move; instead each
@@ -430,7 +455,7 @@ test('shapley values sum to prediction minus base', () => {
 });
 
 test('shapley matches the permutation definition', () => {
-  const x = testRows[SHAP_CASE];
+  const x = testRows[SHAP_ROW];
   const {phi, table} = shapleyExact(f1, x, train, FEATURES);
   const v = new Map(table.map(t => [[...t.subset].sort().join(','), t.value]));
   const key = s => [...s].sort().join(',');
@@ -449,11 +474,11 @@ test('shapley matches the permutation definition', () => {
   }
 });
 
-// SHAP_CASE (a student who failed: hours 8.1, attendance 79.0, quiz 4.6): prediction 0.401,
+// SHAP_ROW (a student who failed: hours 8.1, attendance 79.0, quiz 4.6): prediction 0.401,
 // base 0.273; φ hours −0.018, attendance 0.023, quiz 0.122. Efficiency residuals in the
 // test above are of order 1e-15.
 test('shapley table has 8 subsets', () => {
-  const x = testRows[SHAP_CASE];
+  const x = testRows[SHAP_ROW];
   const {base, table} = shapleyExact(f1, x, train, FEATURES);
   assert.equal(table.length, 8);
   assert.equal(new Set(table.map(t => [...t.subset].sort().join(','))).size, 8);
@@ -468,10 +493,10 @@ test('importance and shapley numbers are browser-stable', () => {
   const quote = m => {
     const imp = permutationImportance(m, testRows, {repeats: PERM_REPEATS, seed: PERM_SEED});
     const g = r => predict(m, [r])[0];
-    const sh = shapleyExact(g, testRows[SHAP_CASE], train, FEATURES);
+    const sh = shapleyExact(g, testRows[SHAP_ROW], train, FEATURES);
     return [
       ...imp.flatMap(r => [round(r.mean, 3), round(r.sd, 3)]),
-      round(sh.base, 3), round(g(testRows[SHAP_CASE]), 3),
+      round(sh.base, 3), round(g(testRows[SHAP_ROW]), 3),
       ...FEATURES.map(f => round(sh.phi[f], 3)),
       ...partialDependence(m, testRows, 'quiz', [0, 2, 4, 6, 8, 10]).map(v => round(v, 3)),
     ];

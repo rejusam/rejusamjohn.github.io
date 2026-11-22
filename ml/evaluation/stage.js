@@ -52,23 +52,44 @@ let cache = null;
 // models before they score anything, to check that quoted numbers survive tiny float changes.
 export function lessonData(tweak = null) {
   if (cache && !tweak) return cache;
-  const fitted = pageData();
-  const { train, test } = fitted;
-  const model = tweak ? tweak(fitted.model) : fitted.model;
-  const modelA0 = fitLogistic(train, { features: A_FEATURES });
-  const modelA = tweak ? tweak(modelA0) : modelA0;
-  const y = test.map((r) => r.fail);
-  const pB = predict(model, test);
-  const pA = predict(modelA, test);
-  const fails = students({ n: BALANCE_N / 2, seed: BALANCE_SEED, failShare: 1 });
-  const passes = students({ n: BALANCE_N, seed: BALANCE_SEED + 1, failShare: 0 });
-  const out = {
-    train, test, model, modelA, y, pA, pB,
-    poolFails: predict(model, fails),
-    poolPasses: predict(model, passes),
+  const pieces = lessonPieces(tweak);
+  pieces.steps.forEach((f) => f());
+  return pieces.result();
+}
+
+// lessonData's work in three pieces, so the page can run one per frame and no task is long:
+// the shared rows and model B, then model A, then the balance pools. result() is lessonData.
+export function lessonPieces(tweak = null) {
+  const out = {};
+  const steps = [
+    () => {
+      const fitted = pageData();
+      out.train = fitted.train;
+      out.test = fitted.test;
+      out.model = tweak ? tweak(fitted.model) : fitted.model;
+      out.y = out.test.map((r) => r.fail);
+      out.pB = predict(out.model, out.test);
+    },
+    () => {
+      const modelA0 = fitLogistic(out.train, { features: A_FEATURES });
+      out.modelA = tweak ? tweak(modelA0) : modelA0;
+      out.pA = predict(out.modelA, out.test);
+    },
+    () => {
+      const fails = students({ n: BALANCE_N / 2, seed: BALANCE_SEED, failShare: 1 });
+      const passes = students({ n: BALANCE_N, seed: BALANCE_SEED + 1, failShare: 0 });
+      out.poolFails = predict(out.model, fails);
+      out.poolPasses = predict(out.model, passes);
+    },
+  ];
+  const result = () => {
+    if (cache && !tweak) return cache;
+    const { train, test, model, modelA, y, pA, pB, poolFails, poolPasses } = out;
+    const data = { train, test, model, modelA, y, pA, pB, poolFails, poolPasses };
+    if (!tweak) cache = data;
+    return data;
   };
-  if (!tweak) cache = out;
-  return out;
+  return { steps, result };
 }
 
 // The balance test set at one share: labels and model B's scores, fails first.
@@ -279,7 +300,7 @@ const H = 330;
 
 export function createStage(svg, { controls, reduced = false, announce = () => {} }) {
   const doc = svg.ownerDocument;
-  const data = lessonData();
+  let data = null; // the shared rows and models, once the startup pieces have run
   let step = 0;
   let shareIdx = SHARE_START;
   let t = T_START;
@@ -296,7 +317,26 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       if (val !== undefined) span.textContent = val;
     }
   };
-  fill(pageValues());
+
+  // Startup, one piece per frame so no task is long: the rows and model B, model A, the
+  // balance pools, then the page's text. The text spans already hold the same numbers, and
+  // step 1's picture needs none of this, so it draws at once.
+  const pieces = lessonPieces();
+  const warm = [
+    ...pieces.steps,
+    () => {
+      data = pieces.result();
+      fill(pageValues(data));
+      if (step === 5) buildBoot();
+      draw();
+    },
+  ];
+  let warmed = 0;
+  const warmLoop = createTrainLoop({
+    step: (n) => { for (let k = 0; k < n && warmed < warm.length; k++) warm[warmed++](); },
+    render: () => {},
+    done: () => warmed === warm.length,
+  });
 
   svg.setAttribute('role', 'img');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -374,7 +414,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     label(x, 236, 'recall 0', { fill: STRONG });
     label(x, 258, 'precision —', { fill: STRONG });
     label(x, 278, '(nobody flagged)', { size: 12 });
-    return `Always "passes" on ${big(BALANCE_N)} students, ${share(s)} of whom fail: caught 0, missed ${a.fn}, false alarms 0, cleared ${a.tn}. Accuracy ${pct(a.accuracy)}, recall 0, precision undefined because nobody is flagged.`;
+    return `Always "passes" on ${big(BALANCE_N)} students, ${share(s)} of whom fail: caught 0, missed ${big(a.fn)}, false alarms 0, cleared ${big(a.tn)}. Accuracy ${pct(a.accuracy)}, recall 0, precision undefined because nobody is flagged.`;
   }
 
   // Step 2: the trained model at threshold t on the 400 test students.
@@ -516,7 +556,10 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   function draw() {
     svg.replaceChildren();
     let aria;
-    if (step === 0) aria = drawAlways();
+    if (!data && step !== 0) {
+      label(0, 18, 'working out the scores…');
+      aria = 'Working out the scores.';
+    } else if (step === 0) aria = drawAlways();
     else if (step === 1) aria = drawThreshold();
     else if (step === 2) aria = drawRoc(false);
     else if (step === 3) aria = drawRoc(true);
@@ -579,7 +622,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
 
   // Built on the first show of step 6, a few resamples per frame.
   function buildBoot() {
-    if (boot) return;
+    if (boot || !data) return;
     if (!builder) {
       builder = makeBootBuilder(data);
       loop = createTrainLoop({
@@ -602,7 +645,9 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   }
   doc.addEventListener('visibilitychange', () => {
     if (!doc.hidden && step === 5 && loop && !boot) loop.start();
+    if (!doc.hidden && warmed < warm.length) warmLoop.start();
   });
+  warmLoop.start();
 
   return {
     count: 6,

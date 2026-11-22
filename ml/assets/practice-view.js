@@ -68,6 +68,9 @@ export const CONFUSION_LABELS = {rows: ['fails', 'passes'], cols: ['flagged', 'n
 
 // ---------- views ----------
 
+// A count with a comma every three digits, as the lesson text writes it: 1960 → "1,960".
+export const withCommas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
 // 2x2 grid with printed counts. Cells are told apart by position and label, and the two
 // correct cells (tp, tn) carry a heavier outline as well as a fill.
 export function confusionGrid(g, {x = 0, y = 0, cell = 80} = {}) {
@@ -96,7 +99,7 @@ export function confusionGrid(g, {x = 0, y = 0, cell = 80} = {}) {
         const cy = y + head + i * cell;
         const g1 = el('g', {class: 'pv-cell' + (right[i][c] ? ' pv-right' : ' pv-wrong'), 'data-cell': names[i][c]}, r);
         el('rect', {class: 'pv-cell-bg', x: cx + 1, y: cy + 1, width: cell - 2, height: cell - 2, rx: 3}, g1);
-        el('text', {class: 'pv-count', x: cx + cell / 2, y: cy + cell / 2 + 8, 'text-anchor': 'middle', text: String(counts[i][c])}, g1);
+        el('text', {class: 'pv-count', x: cx + cell / 2, y: cy + cell / 2 + 8, 'text-anchor': 'middle', text: withCommas(counts[i][c])}, g1);
         el('text', {class: 'pv-cell-name', x: cx + cell / 2, y: cy + 17, 'text-anchor': 'middle', text: words[i][c]}, g1);
       }
     }

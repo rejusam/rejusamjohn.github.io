@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {signed, waterfallSteps, binRadius, CONFUSION_LABELS, toXY, confusionGrid, curvePlot, reliabilityPlot, waterfall} from '../assets/practice-view.js';
+import {withCommas, signed, waterfallSteps, binRadius, CONFUSION_LABELS, toXY, confusionGrid, curvePlot, reliabilityPlot, waterfall} from '../assets/practice-view.js';
 
 // A minimal stand-in for the DOM: enough for el() and the views, no dependencies.
 function fakeDocument() {
@@ -70,6 +70,15 @@ test('confusion labels name fails and passes', () => {
   assert.ok(texts(g).includes('4'));
   v.clear();
   assert.equal(texts(g).length, 0);
+});
+
+test('grid counts carry a comma every three digits, as the text does', () => {
+  assert.deepEqual([0, 12, 999, 1960, 2362, 4000, 1234567].map(withCommas), ['0', '12', '999', '1,960', '2,362', '4,000', '1,234,567']);
+  const g = fakeDocument();
+  confusionGrid(g, {x: 0, y: 58, cell: 82}).update({tp: 0, fn: 40, fp: 0, tn: 1960});
+  const cellOf = (name) => g.children.flatMap(function walk(c) { return [c, ...c.children.flatMap(walk)]; }).find((c) => c.attrs['data-cell'] === name);
+  assert.equal(cellOf('true negative').children.find((c) => c.attrs.class === 'pv-count').textContent, '1,960');
+  assert.equal(cellOf('false negative').children.find((c) => c.attrs.class === 'pv-count').textContent, '40');
 });
 
 test('views redraw on repeated update and skip empty bins', () => {

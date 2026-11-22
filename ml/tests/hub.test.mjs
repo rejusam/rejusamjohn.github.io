@@ -904,6 +904,10 @@ test('notation page lists the Level 8 symbols', () => {
   const where = (id, slug) => assert.ok(new RegExp(`<div class="sym" id="${id}">[\\s\\S]*?<p class="sym-where">[^<]*<a href="/ml/${slug}/">[\\s\\S]*?</div>`).test(html), `${id} first appears in ${slug}`);
   where('tpr', 'evaluation'); where('fpr', 'evaluation'); where('auc', 'evaluation'); where('resamples', 'evaluation');
   where('temperature', 'calibration'); where('shapley', 'interpretability'); where('psi', 'drift');
+  // AUC is used again in every later lesson that quotes one, the capstone included.
+  for (const slug of ['calibration', 'data-leakage', 'interpretability', 'ml-project']) {
+    assert.ok(/<div class="sym" id="auc">[\s\S]*?<\/div>/.exec(html)[0].includes(`<a href="/ml/${slug}/">`), `AUC lists ${slug}`);
+  }
   assert.ok(entry('tpr').includes('fails'), 'TPR is stated for the fails class');
   assert.ok(entry('temperature').includes('divides'), 'T divides the score');
   assert.ok(entry('shapley').includes('relies on'), 'Shapley says what the model relies on');

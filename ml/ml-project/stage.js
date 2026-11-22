@@ -454,7 +454,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     label(250, 260, `interval ${f3(run.ci[0])} to ${f3(run.ci[1])},`, { fill: INK, size: 11 });
     label(250, 276, `from ${big(PROJECT_SETTINGS.B)} bootstrap resamples`, { fill: INK, size: 11 });
     label(0, 316, 'outlined cells: right · dashed cells: wrong · dotted bar: baseline', { size: 11 });
-    return `On the ${big(run.rows.test)} test rows, flagging at ${f2(THRESHOLD)}: caught ${c.tp}, missed ${c.fn}, false alarms ${c.fp}, cleared ${c.tn}. Accuracy ${f3(run.acc)} against the baseline's ${f3(run.baselineAcc)}. AUC ${f3(run.auc)}, 95% interval ${f3(run.ci[0])} to ${f3(run.ci[1])} from ${big(PROJECT_SETTINGS.B)} bootstrap resamples.`;
+    return `On the ${big(run.rows.test)} test rows, flagging at ${f2(THRESHOLD)}: caught ${big(c.tp)}, missed ${big(c.fn)}, false alarms ${big(c.fp)}, cleared ${big(c.tn)}. Accuracy ${f3(run.acc)} against the baseline's ${f3(run.baselineAcc)}. AUC ${f3(run.auc)}, 95% interval ${f3(run.ci[0])} to ${f3(run.ci[1])} from ${big(PROJECT_SETTINGS.B)} bootstrap resamples.`;
   }
 
   function drawCalibration() {

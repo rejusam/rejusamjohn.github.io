@@ -166,7 +166,11 @@ test('step 4: the dots move towards the diagonal overall', () => {
   const b1 = S.stateAt(1).bins[6], b2 = S.stateAt(S.T_EXAMPLE).bins[6];
   assert.ok(Math.abs(b2.meanP - b2.observed) > Math.abs(b1.meanP - b1.observed));
   assert.match(beforeFold(stepText(4)), /moves towards the diagonal overall/);
-  assert.match(stepText(4), /a few single dots move away/);
+  // Band by band, half the dots move away: count them at the page's T.
+  const moved = S.movedAway(S.stateAt(1).bins, S.stateAt(S.T_EXAMPLE).bins);
+  assert.deepEqual(moved, { of: 10, away: 5 });
+  assert.deepEqual([v['away-n'], v['away-of']], ['5', '10']);
+  assert.match(stepText(4), /though <span data-value="away-n">5<\/span> of the <span data-value="away-of">10<\/span> single dots move away\./);
   // The earlier lesson's symbol is named where it is linked.
   assert.match(stepText(4), /Predicting the next token<\/a> \(written <span class="tex" data-tex="\\tau">/);
 });
@@ -316,6 +320,8 @@ test('quoted numbers survive tiny float changes', () => {
   assert.notDeepEqual(d2.pTrained, D.pTrained);
   assert.notDeepEqual(d2.pOver, D.pOver);
   assert.deepEqual(S.pageValues(d2), S.pageValues());
+  // including the band-by-band count of dots that move away (step 4)
+  assert.deepEqual([S.pageValues(d2)['away-n'], S.pageValues(d2)['away-of']], ['5', '10']);
 });
 
 test('page values are computed and match the page', () => {

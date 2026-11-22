@@ -238,8 +238,6 @@ test('the realised input shifts are quoted as measured', () => {
   assert.match(beforeFold(stepText(5)), /started by a schedule instead of a push/);
 });
 
-// Every value nudged by 1 ± 1e-12, with its own sign.
-const uneven = (x, rng) => x * (1 + (rng() < 0.5 ? -1 : 1) * 1e-12);
 const nudgedBatches = (batches, seed, eps = 1e-12) => {
   const rng = M.mulberry32(seed);
   return batches.map((rows) => rows.map((r) => {
@@ -249,7 +247,6 @@ const nudgedBatches = (batches, seed, eps = 1e-12) => {
   }));
 };
 test('quoted numbers are browser-stable', () => {
-  void uneven;
   const run = (seed, eps, perturb) => {
     const tl = (b, k) => driftTimeline(b, { retrainAt: k, perturb });
     const b = nudgedBatches(B, seed, eps);
