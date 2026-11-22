@@ -11,6 +11,9 @@ export function cellRect(r, c, cell) {
   return {x: c * cell, y: r * cell, w: cell, h: cell};
 }
 
+// Strongest fill. Capped so --ml-strong text keeps at least 4.5:1 on it (see the tests).
+export const MAX_FILL = 0.4;
+
 // Shade for a value: class picks cyan (positive) or violet (negative), opacity grows with
 // |v| on one scale for both signs. The value is also printed in the cell, so colour never
 // carries the meaning alone.
@@ -18,7 +21,7 @@ export function valueFill(v, vmin, vmax) {
   const m = Math.max(Math.abs(vmin), Math.abs(vmax));
   if (!(m > 0) || v === 0) return {cls: 'gw-zero', opacity: 0};
   const t = Math.min(1, Math.abs(v) / m);
-  return {cls: v > 0 ? 'gw-pos' : 'gw-neg', opacity: 0.6 * t};
+  return {cls: v > 0 ? 'gw-pos' : 'gw-neg', opacity: MAX_FILL * t};
 }
 
 // A small triangle pointing the way of the action, in unit coordinates around (0, 0).
@@ -72,6 +75,11 @@ export function createGridView(svgGroup, world, {cell = 56, x = 0, y = 0, select
 
   function draw({agent, values, policy, q, path, highlight} = {}) {
     clear();
+    // Layers: cells (backgrounds, fills, shapes), then path and agent, then every printed
+    // number and arrow on top so nothing printed is ever hidden.
+    const cellsLayer = el('g', {class: 'gw-cells'}, root);
+    const markLayer = el('g', {class: 'gw-marks'}, root);
+    const textLayer = el('g', {class: 'gw-text'}, root);
     let vmin = 0;
     let vmax = 0;
     if (values) {
@@ -88,7 +96,7 @@ export function createGridView(svgGroup, world, {cell = 56, x = 0, y = 0, select
         const b = cellRect(r, c, cell);
         const wall = world.walls.has(s);
         const term = !wall && world.isTerminal(s);
-        const g = el('g', {class: 'gw-cell' + (wall ? ' gw-wall' : '') + (hi.has(s) ? ' gw-hi' : ''), 'data-state': s}, root);
+        const g = el('g', {class: 'gw-cell' + (wall ? ' gw-wall' : '') + (hi.has(s) ? ' gw-hi' : ''), 'data-state': s}, cellsLayer);
         el('rect', {class: 'gw-bg', x: b.x, y: b.y, width: b.w, height: b.h}, g);
         const cx = b.x + cell / 2;
         const cy = b.y + cell / 2;
@@ -108,37 +116,37 @@ export function createGridView(svgGroup, world, {cell = 56, x = 0, y = 0, select
             // goal: a diamond
             el('polygon', {class: 'gw-shape gw-goal', points: `${cx},${sy - u * 1.2} ${cx + u * 1.2},${sy} ${cx},${sy + u * 1.2} ${cx - u * 1.2},${sy}`}, g);
           }
-          el('text', {class: 'gw-reward', x: cx, y: b.y + cell * 0.8, 'text-anchor': 'middle', text: fmtReward(reward)}, g);
+          el('text', {class: 'gw-reward', x: cx, y: b.y + cell * 0.8, 'text-anchor': 'middle', text: fmtReward(reward)}, textLayer);
         } else {
           if (values && values[s] !== undefined) {
             const f = valueFill(values[s], vmin, vmax);
             el('rect', {class: `gw-fill ${f.cls}`, x: b.x + 1, y: b.y + 1, width: b.w - 2, height: b.h - 2, 'fill-opacity': f.opacity}, g);
           }
           if (s === world.start) {
-            el('rect', {class: 'gw-start', x: b.x + 3, y: b.y + 3, width: b.w - 6, height: b.h - 6, rx: 4}, g);
+            el('rect', {class: 'gw-start', x: b.x + 1.5, y: b.y + 1.5, width: b.w - 3, height: b.h - 3, rx: 3}, g);
           }
           const withValue = values && values[s] !== undefined;
           if (withValue) {
-            el('text', {class: 'gw-value', x: cx, y: b.y + cell * 0.82, 'text-anchor': 'middle', text: fmtV(values[s])}, g);
+            el('text', {class: 'gw-value', x: cx, y: b.y + cell * 0.82, 'text-anchor': 'middle', text: fmtV(values[s])}, textLayer);
           }
           const a = policy && arrowFor(policy[s]);
           if (a) {
-            const k = cell * (q ? 0.09 : 0.13); // smaller beside the four Q numbers
+            const k = cell * (q ? 0.05 : 0.13); // small beside the four Q numbers
             const ay = withValue ? cy - cell * 0.08 : cy;
             const pts = a.points.map(([px, py]) => `${(cx + px * k).toFixed(1)},${(ay + py * k).toFixed(1)}`).join(' ');
-            el('polygon', {class: 'gw-arrow', points: pts}, g);
+            el('polygon', {class: 'gw-arrow', points: pts}, textLayer);
           }
           if (q && q[s]) {
             const pad = 3;
             const spots = [
-              [cx, b.y + 9 + pad / 2, 'middle'], // up
+              [cx, b.y + 10, 'middle'], // up
               [b.x + b.w - pad, cy + 3, 'end'],  // right
-              [cx, b.y + b.h - pad, 'middle'],   // down
+              [cx, b.y + b.h - 5, 'middle'],   // down
               [b.x + pad, cy + 3, 'start'],      // left
             ];
             q[s].forEach((val, i) => {
               if (i > 3) return;
-              el('text', {class: 'gw-q', x: spots[i][0], y: spots[i][1], 'text-anchor': spots[i][2], text: fmtV(val)}, g);
+              el('text', {class: 'gw-q', x: spots[i][0], y: spots[i][1], 'text-anchor': spots[i][2], text: fmtV(val)}, textLayer);
             });
           }
         }
@@ -155,11 +163,11 @@ export function createGridView(svgGroup, world, {cell = 56, x = 0, y = 0, select
       }
     }
     if (path && path.length > 1) {
-      el('polyline', {class: 'gw-path', points: path.map((s) => centre(s).map((n) => n.toFixed(1)).join(',')).join(' ')}, root);
+      el('polyline', {class: 'gw-path', points: path.map((s) => centre(s).map((n) => n.toFixed(1)).join(',')).join(' ')}, markLayer);
     }
     if (agent) {
       const [ax, ay] = centre(agent);
-      el('circle', {class: 'gw-agent', cx: ax, cy: ay, r: cell * 0.17}, root);
+      el('circle', {class: 'gw-agent', cx: ax, cy: ay, r: cell * 0.14}, markLayer);
     }
   }
 

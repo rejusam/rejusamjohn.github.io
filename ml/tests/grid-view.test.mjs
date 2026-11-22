@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ACTIONS, GRID, makeGrid, valueIteration, greedyPolicy} from '../assets/rl.js';
-import {cellRect, valueFill, arrowFor, scheduleRun} from '../assets/grid-view.js';
+import {cellRect, valueFill, arrowFor, scheduleRun, MAX_FILL} from '../assets/grid-view.js';
 
 test('cellRect places row 0 at the top', () => {
   assert.deepEqual(cellRect(0, 0, 56), {x: 0, y: 0, w: 56, h: 56});
@@ -66,4 +66,20 @@ test('text is set with textContent', () => {
   const src = readFileSync(new URL('../assets/grid-view.js', import.meta.url), 'utf8');
   assert.ok(!/innerHTML/.test(src));
   assert.ok(/textContent|text:/.test(src));
+});
+
+test('the strongest fill stays dark enough for the printed value (4.5:1)', () => {
+  const lum = (rgb) => {
+    const [r, g, b] = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const bg = [15, 23, 42];
+  const strong = [241, 245, 249];
+  assert.ok(MAX_FILL <= 0.4);
+  assert.equal(valueFill(10, -10, 10).opacity, MAX_FILL);
+  for (const hue of [[34, 211, 238], [167, 139, 250]]) {
+    const fill = hue.map((v, i) => v * MAX_FILL + bg[i] * (1 - MAX_FILL));
+    const ratio = (lum(strong) + 0.05) / (lum(fill) + 0.05);
+    assert.ok(ratio >= 4.5, String(ratio));
+  }
 });
