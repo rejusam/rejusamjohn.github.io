@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Learning from reward · ML Explorer</title>
+    <meta name="description" content="No labelled answers, only rewards. An agent moves on a small grid, the world replies to each move with a number, and the aim is the most total reward over a run. Watch a random walker and a hand-written policy, and average many runs. Every move and sum is computed in your browser.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/rl-basics/">
+    <meta property="og:title" content="Learning from reward · ML Explorer">
+    <meta property="og:description" content="No labelled answers, only rewards. An agent moves on a small grid, the world replies to each move with a number, and the aim is the most total reward over a run. Watch a random walker and a hand-written policy, and average many runs. Every move and sum is computed in your browser.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/rl-basics/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="rl-basics">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Level 7 · Reinforcement learning</p>
+        <h1>Learning from reward</h1>
+        <p class="promise">No labelled answers, only rewards. An agent moves on a small grid, the world replies to each move with a number, and the aim is the most total reward over a run.</p>
+        <p class="meta">About 9 minutes · Every move, reward and average is computed in your browser; the formulas are in The maths</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>Most models on this path learned from labelled examples, such as the exam mark that goes with each student's study hours in <a href="/ml/what-is-a-model/">What is a model?</a>, or from raw text, as in <a href="/ml/language-models/">predicting the next token</a>. Reinforcement learning is a third way. An agent acts, the world replies with a new situation and a number called a reward, and the aim is the most reward in total.</p>
+        <p>This level uses one small grid throughout. Its squares, walls and rewards are rules of this page, chosen so there is something small to explore.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>that here the only feedback is a reward after each move, never the right move</li>
+            <li>what an episode and its return are, and how to add a return up</li>
+            <li>what a policy is, and why returns are averaged over many episodes</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 330"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>No answers, only rewards</h2>
+            <p class="lede">Nobody here says which move is right. An agent, the program that moves, acts on a grid, and the world replies to each move with a number: a reward.</p>
+            <div class="happening">
+                <p>Look at the grid. The agent (the cyan dot) starts on the outlined square, bottom left. Grey squares are walls. The diamonds are two goals, <span data-value="near-reward">+3</span> and <span data-value="far-reward">+10</span>; the cross is the hazard, <span data-value="hazard-reward">−10</span>.</p>
+                <p>Every move gives a reward of <span data-value="step-cost">−0.1</span>, even one into a wall or the edge, which leaves the agent where it is. A move onto a goal or the hazard gives its number instead and ends the run.</p>
+                <p>From the start, press "Step". The agent here is a random walker; its first move is <span data-value="walk-first">down</span>, into the edge, so it stays put and gets <span data-value="step-cost">−0.1</span>.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>One episode, one return</h2>
+            <p class="lede">An episode is one run from the start until a goal or the hazard. Here is the random walker's.</p>
+            <div class="happening">
+                <p>Look at the dashed line, the walker's path. Each move is chosen at random, the four directions equally likely, from fixed random draws (a seed), so the episode is the same every time.</p>
+                <p>It took <span data-value="walk-moves">9</span> moves, <span data-value="walk-bumps">4</span> of them into a wall or the edge, and ended in <span data-value="walk-end">the hazard</span>.</p>
+                <p>Its return, G, is all its rewards (under the grid) added up: <span data-value="walk-sum">8 × (−0.1) + (−10) = −10.8</span>. "Run" replays the episode move by move.</p>
+                <p>Note: here a late reward counts as much as an early one; Rewards now and later, two lessons on, changes that.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>Write <span class="tex" data-tex="r_t"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>r</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">r_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span> for the reward after move <span class="tex" data-tex="t"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span></span>, and <span class="tex" data-tex="T"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span></span> for the number of moves in the episode. The return is their sum:</p>
+                <div class="eq"><span class="tex" data-display data-tex="G = r_1 + r_2 + \cdots + r_T"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>G</mi><mo>=</mo><msub><mi>r</mi><mn>1</mn></msub><mo>+</mo><msub><mi>r</mi><mn>2</mn></msub><mo>+</mo><mo>⋯</mo><mo>+</mo><msub><mi>r</mi><mi>T</mi></msub></mrow><annotation encoding="application/x-tex">G = r_1 + r_2 + \cdots + r_T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">G</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="minner">⋯</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></span></div>
+                <p>For the walker, <span class="tex" data-tex="T"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span></span> = <span data-value="walk-moves">9</span>: <span data-value="walk-sum">8 × (−0.1) + (−10) = −10.8</span>. The last reward is the hazard's, in place of the move's cost.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>A policy: arrows to follow</h2>
+            <p class="lede">A policy is a rule that gives an action, here a move, for every square. These arrows are one, written by hand.</p>
+            <div class="happening">
+                <p>Look at the arrows, one on each of the <span data-value="hand-arrows">19</span> open squares. Each points along a shortest route to the <span data-value="far-reward">+10</span> goal that never enters the hazard or the <span data-value="near-reward">+3</span> goal.</p>
+                <p>From the start the agent follows them: <span data-value="hand-route">up 4 times, then right 4 times</span>, <span data-value="hand-moves">8</span> moves.</p>
+                <p>The first <span data-value="hand-cost-moves">7</span> moves give <span data-value="step-cost">−0.1</span> each, and the last gives <span data-value="far-reward">+10</span> instead, so G = <span data-value="hand-sum">7 × (−0.1) + 10 = 9.3</span>. The walker's episode returned <span data-value="walk-return">−10.8</span>.</p>
+                <p>Note: moves here never slip, so these arrows give the same episode every time.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>The same sum, <span class="tex" data-tex="G = r_1 + r_2 + \cdots + r_T"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mo>=</mo><msub><mi>r</mi><mn>1</mn></msub><mo>+</mo><msub><mi>r</mi><mn>2</mn></msub><mo>+</mo><mo>⋯</mo><mo>+</mo><msub><mi>r</mi><mi>T</mi></msub></mrow><annotation encoding="application/x-tex">G = r_1 + r_2 + \cdots + r_T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">G</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="minner">⋯</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span>, with <span class="tex" data-tex="T"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span></span> = <span data-value="hand-moves">8</span>: <span data-value="hand-sum">7 × (−0.1) + 10 = 9.3</span>. No route reaches the <span data-value="far-reward">+10</span> goal in fewer moves, so with these rewards no policy returns more from this start.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Many episodes, on average</h2>
+            <p class="lede">One episode can be lucky or unlucky, so the page runs each <span data-value="episodes">1000</span> times, each with its own seed, and averages the returns.</p>
+            <div class="happening">
+                <p>Look at the top bars. On average the random walker's return is <span data-value="avg-walk">−3.29</span>. The arrows average <span data-value="avg-hand">9.30</span>: all their episodes are the same.</p>
+                <p>In the lower bars, <span data-value="share-hazard">39.8%</span> of the walker's episodes ended in the hazard, <span data-value="share-near">46.5%</span> at the <span data-value="near-reward">+3</span> goal and <span data-value="share-far">7.7%</span> at the <span data-value="far-reward">+10</span> goal. The hazard's <span data-value="hazard-reward">−10</span> pulls its average below zero.</p>
+                <p>The other <span data-value="share-stopped">6.0%</span> were stopped after <span data-value="max-moves">50</span> moves with no goal or hazard reached, returning <span data-value="stopped-return">50 × (−0.1) = −5</span>. The average includes them.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>With <span class="tex" data-tex="N"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span></span></span> episodes and <span class="tex" data-tex="G_i"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>G</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">G_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">G</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span> the return of episode <span class="tex" data-tex="i"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span></span>, the average return is</p>
+                <div class="eq"><span class="tex" data-display data-tex="\bar{G} = \frac{1}{N} \sum_{i=1}^{N} G_i"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mover accent="true"><mi>G</mi><mo>ˉ</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msub><mi>G</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\bar{G} = \frac{1}{N} \sum_{i=1}^{N} G_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8201em;"></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8201em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">G</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">ˉ</span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:3.106em;vertical-align:-1.2777em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.10903em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">G</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></span></div>
+                <p>Here <span class="tex" data-tex="N"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span></span></span> = <span data-value="episodes">1000</span>: <span data-value="avg-walk">−3.29</span> for the walker and <span data-value="avg-hand">9.30</span> for the arrows. Other seeds would give a slightly different walker average; the arrows' cannot change.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>The words for what you saw</h2>
+            <p class="lede">Six words name the parts of this picture; each number in brackets is a tag on it.</p>
+            <div class="happening">
+                <p>State (1): where the agent is, here its square. Action (2): one move, up, right, down or left.</p>
+                <p>Reward (3): the number the world gives back after a move, such as <span data-value="far-reward">+10</span> at this goal. Episode (4): one run from the start to a goal or the hazard, the dashed line.</p>
+                <p>Return (5): the episode's rewards added up, <span data-value="hand-return">9.3</span> here. Policy (6): the rule that chooses the action in each state, here the arrows.</p>
+                <p>The aim of reinforcement learning is a policy with a high average return, found from rewards alone.</p>
+                <p>The next lesson, Explore or exploit, starts simpler: one state and a few actions of unknown worth.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="world">
+            <fieldset>
+                <legend>Where does the agent's feedback come from here?</legend>
+                <label><input type="radio" name="q1" value="labels"> From labelled examples of the right move on each square</label>
+                <label><input type="radio" name="q1" value="world"> From the world: after each move it gives back a reward, a number</label>
+                <label><input type="radio" name="q1" value="person"> From a person who marks each episode right or wrong</label>
+                <label><input type="radio" name="q1" value="arrows"> From the arrows</label>
+            </fieldset>
+            <p class="why" data-for="world">Right. Each move gets a number back: <span data-value="step-cost">−0.1</span> for an ordinary move, or the number of the goal or hazard it lands on. Nobody says which move was right.</p>
+            <p class="why" data-for="labels">There are no labelled answers here. The world only gives a reward after each move, such as <span data-value="step-cost">−0.1</span> or <span data-value="far-reward">+10</span>.</p>
+            <p class="why" data-for="person">No one marks episodes. The rewards are fixed numbers of the grid, given after every move.</p>
+            <p class="why" data-for="arrows">The arrows are a policy: they say which move to make. The rewards that come back after each move are the feedback.</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="hazard">
+            <fieldset>
+                <legend>Why can a random walker's return be negative?</legend>
+                <label><input type="radio" name="q2" value="random"> Its rewards are random numbers</label>
+                <label><input type="radio" name="q2" value="hazard"> Every move gives <span data-value="step-cost">−0.1</span>, and its episode can end in the hazard</label>
+                <label><input type="radio" name="q2" value="always"> A return is always negative until the agent has been trained</label>
+                <label><input type="radio" name="q2" value="goal"> The goals sometimes give less than zero</label>
+            </fieldset>
+            <p class="why" data-for="hazard">Right. The seeded walker's episode ended in the hazard with <span data-value="walk-return">−10.8</span>, and <span data-value="share-hazard">39.8%</span> of its <span data-value="episodes">1000</span> episodes ended there, so its average is <span data-value="avg-walk">−3.29</span>. Long walks add up costs too.</p>
+            <p class="why" data-for="random">The rewards are fixed by the grid: <span data-value="step-cost">−0.1</span> a move and each goal's or hazard's own number. Only the walker's moves are random.</p>
+            <p class="why" data-for="always">The hand-written arrows were never trained, and their return is <span data-value="hand-return">9.3</span>. The return depends on the moves made, not on training.</p>
+            <p class="why" data-for="goal">The goals always give <span data-value="near-reward">+3</span> and <span data-value="far-reward">+10</span>. The negative numbers are the cost of each move and the hazard.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>In reinforcement learning there are no labelled answers. An agent acts, and the world replies with a new state and a reward.</li>
+            <li>An episode runs from the start to an end; its return is the sum of its rewards.</li>
+            <li>A policy gives an action for every state. Policies are compared by their average return over many episodes.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"Reinforcement learning is told the right move." It is only given rewards; no one said which of the walker's moves were right.</li>
+            <li>"One episode shows how good a policy is." The walker's seeded episode returned <span data-value="walk-return">−10.8</span>, but its average over <span data-value="episodes">1000</span> episodes is <span data-value="avg-walk">−3.29</span>; a random policy's episodes vary.</li>
+            <li>"The return is the reward at the end." It is every reward added up: the arrows end on <span data-value="far-reward">+10</span>, but their return is <span data-value="hand-return">9.3</span>.</li>
+        </ul>
+
+        <a class="next-lesson" href="/ml/bandits/">Next lesson: Explore or exploit →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>Sutton &amp; Barto, <cite>Reinforcement Learning: An Introduction</cite> (2nd ed., MIT Press, 2018), free online from the authors: Chapter 1, "Introduction", and Chapter 3, "Finite Markov Decision Processes", which sets out agents, states, actions, rewards, returns, episodes and policies.</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The grid is invented: <span data-value="grid-size">5 rows by 5 columns</span>, counted from the top left. The start is at <span data-value="start-at">row 5, column 1</span>. Walls are at <span data-value="walls-list">row 2, columns 2 and 3, and row 4, column 4</span>. The <span data-value="near-reward">+3</span> goal is at <span data-value="near-at">row 5, column 3</span>, the <span data-value="far-reward">+10</span> goal at <span data-value="far-at">row 1, column 5</span> and the <span data-value="hazard-reward">−10</span> hazard at <span data-value="hazard-at">row 4, column 3</span>. Every other move gives <span data-value="step-cost">−0.1</span>, and moves never slip. The random walker chooses each move from a seeded random number generator, each direction with chance <span data-value="action-chance">1/4</span>; the episode in steps 1 and 2 uses seed <span data-value="walk-seed">13</span>, and the averages use seeds 1 to <span data-value="episodes">1000</span>. An episode that reaches no goal or hazard is stopped after <span data-value="max-moves">50</span> moves, and its return counts in the average. Returns here are plain sums of rewards.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>
