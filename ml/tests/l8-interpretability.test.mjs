@@ -59,7 +59,7 @@ test('importance bars equal permutationImportance', () => {
   // "The bars move a little": a different seed gives different numbers.
   assert.notEqual(S.importanceAt(6).quiz.mean, imp.quiz.mean);
   const s1 = beforeFold(stepText(1));
-  assert.match(s1, /shuffling the quiz scores drops it by <span data-value="imp-quiz">0\.218<\/span>, hours by <span data-value="imp-hours">0\.054<\/span>, attendance by <span data-value="imp-att">0\.022<\/span>/);
+  assert.match(s1, /Look at the bars \(shuffle seed <span data-value="perm-seed">5<\/span>, on arrival\): shuffling the quiz drops it by <span data-value="imp-quiz">0\.218<\/span>, hours by <span data-value="imp-hours">0\.054<\/span>, attendance by <span data-value="imp-att">0\.022<\/span>/);
   assert.match(s1, /the quiz stays first in <span data-value="quiz-first-count">5<\/span> of <span data-value="reshuffle-count">5<\/span> seeds/);
 });
 
@@ -83,7 +83,7 @@ test('partial dependence lines equal partialDependence and fall for every input'
     const high = D.test.filter((r) => r[f] > max - span / 10).length / N_TEST;
     assert.ok(low < 0.1 && high < 0.1, `${f}: ${low} ${high}`);
   }
-  assert.match(beforeFold(stepText(2)), /Few have hours near 0 or 20, so there the line rests on made-up students/);
+  assert.match(beforeFold(stepText(2)), /Few have hours near 0 or 20, so at the ends the line rests on hours few real students have/);
 });
 
 test('student A, as step 3 describes', () => {
@@ -96,6 +96,14 @@ test('student A, as step 3 describes', () => {
   assert.ok(a.x.hours < avg('hours') && a.x.attendance < avg('attendance'));
   assert.ok(a.x.quiz > avg('quiz') + STUDENT_RULES.quiz.spread);
   assert.match(beforeFold(stepText(3)), /Hours and attendance are below average; the quiz score is well above/);
+  // About the data: test student 1 is skipped because their hours are almost exactly average
+  // and their hours share is tiny (and the only sign that runs against the side of average).
+  const r0 = D.test[0];
+  assert.ok(Math.abs(r0.hours - avg('hours')) < 0.2);
+  const s0 = shapleyExact((row) => predict(D.model, [row])[0], r0, D.test, FEATURES);
+  assert.ok(Math.abs(s0.phi.hours) < 0.02 && s0.phi.hours < 0 && r0.hours < avg('hours'));
+  assert.equal(V['skipped-row'], '1');
+  assert.match(html, /test student <span data-value="skipped-row">1<\/span> is left out because their hours are almost exactly average, so their hours share is tiny and easy to misread/);
 });
 
 test('waterfall numbers equal shapleyExact and sum', () => {
@@ -129,6 +137,9 @@ test('waterfall numbers equal shapleyExact and sum', () => {
   a.table.forEach((t, i) => assert.equal(V[`tbl-${i}`], t.value.toFixed(3)));
   assert.deepEqual([V['fold-phi-hours'], V['fold-phi-attendance'], V['fold-phi-quiz']], ['+0.087', '+0.017', '−0.297']);
   assert.match(beforeFold(stepText(4)), /the model relies most on the high quiz score/);
+  assert.match(beforeFold(stepText(4)), /raise the predicted chance of failing/);
+  assert.match(html, /A near-copy of an input can hide its importance/);
+  assert.match(html, /With the copy in step 6 \(one noise seed\), hours fell from/);
 });
 
 test('orders table: every row totals the gap, the means are the Shapley values, null input gets 0', () => {
@@ -193,8 +204,16 @@ test('correlated copy splits importance', () => {
   // The page's copy run crosses zero, as the fold says.
   assert.ok(pg.imp.hours.lo < 0 && pg.imp.copy.lo < 0);
   const s6 = beforeFold(stepText(6));
-  assert.match(s6, /Each is far below the <span data-value="imp-hours">0\.054<\/span> of hours alone \(dashed outline\), as is their sum/);
-  assert.match(s6, /: shuffle one and the other still carries nearly the same information\. That held in <span data-value="copy-all-below">12<\/span> of <span data-value="copy-seed-count">12<\/span> noise seeds/);
+  // Step 6 quotes this seed's sum next to the across-seed range, and claims only "below".
+  const sums = CR.runs.map((r) => r.imp.hours.mean + r.imp.copy.mean);
+  assert.equal(CR.sumMin, Math.min(...sums));
+  assert.equal(CR.sumMax, Math.max(...sums));
+  assert.deepEqual([V['copy-sum-min'], V['copy-sum-max']], ['0.007', '0.039']);
+  assert.ok(CR.sumMax < alone && CR.sumMin > 0);
+  assert.ok(pg.imp.hours.mean + pg.imp.copy.mean < [...sums].sort((a, b) => a - b)[2], 'the shown seed is among the smallest sums, so the range must sit beside it');
+  assert.match(s6, /Look at the bars \(one noise seed\): shuffling hours drops the test AUC by <span data-value="copy-hours">0\.008<\/span> and the copy by <span data-value="copy-copy">0\.001<\/span>, together <span data-value="copy-sum">0\.009<\/span>, below the <span data-value="imp-hours">0\.054<\/span> of hours alone \(dashed outline\)/);
+  assert.match(s6, /Over <span data-value="copy-seed-count">12<\/span> noise seeds the sum ranged from <span data-value="copy-sum-min">0\.007<\/span> to <span data-value="copy-sum-max">0\.039<\/span>, below <span data-value="imp-hours">0\.054<\/span> in <span data-value="copy-all-below">12<\/span> of them/);
+  assert.doesNotMatch(html, /far below/);
 });
 
 test('step 6 counterfactuals: the copy carries the same information', () => {
@@ -422,7 +441,7 @@ test('lesson page follows the contract', () => {
   assert.match(beforeFold(stepText(6)), /a small importance does not mean an input is ignored/);
   // Picture elements and controls named in step text.
   assert.match(beforeFold(stepText(1)), /Press "Re-shuffle"/);
-  assert.match(beforeFold(stepText(1)), /The thin line on each bar spans the smallest to the largest drop/);
+  assert.match(beforeFold(stepText(1)), /Each thin line spans the smallest to the largest drop/);
   assert.match(beforeFold(stepText(2)), /the "input" menu/);
   assert.match(beforeFold(stepText(2)), /The dashed line is the average prediction/);
   assert.match(beforeFold(stepText(3)), /the "student" menu/);

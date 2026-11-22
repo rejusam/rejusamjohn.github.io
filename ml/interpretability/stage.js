@@ -169,6 +169,8 @@ export function summariseCopy(runs, alone = importanceAt(PERM_SEED).hours.mean) 
     alone,
     page: runs.find((r) => r.seed === COPY_SEED),
     allBelow: runs.filter(below).length,
+    sumMin: Math.min(...runs.map((r) => r.imp.hours.mean + r.imp.copy.mean)),
+    sumMax: Math.max(...runs.map((r) => r.imp.hours.mean + r.imp.copy.mean)),
     hoursMore: runs.filter((r) => r.imp.hours.mean > r.imp.copy.mean).length,
   };
 }
@@ -290,6 +292,7 @@ export function pageValues(model) {
     'a-gap': f3(a.p - a.base),
     'orders': String(ORDERS.length),
     'student-first-row': String(STUDENT_ROWS[0] + 1),
+    'skipped-row': String(STUDENT_ROWS[0]),
     'student-last-row': String(STUDENT_ROWS[STUDENT_ROWS.length - 1] + 1),
     'copy-noise': String(COPY_NOISE),
     'copy-seed': String(COPY_SEED),
@@ -307,6 +310,8 @@ export function copyValues(res = copyResult()) {
     'copy-copy': f3(pg.imp.copy.mean),
     'copy-sum': f3(pg.imp.hours.mean + pg.imp.copy.mean),
     'copy-both': f3(jointDrop(pg)),
+    'copy-sum-min': f3(res.sumMin),
+    'copy-sum-max': f3(res.sumMax),
     'copy-all-below': String(res.allBelow),
     'copy-hours-more': String(res.hoursMore),
     'w-hours-copy': f2(pg.model.w[COPY_FEATURES.indexOf('hours')]),
