@@ -255,6 +255,36 @@
         },
         {
           "@type": "LearningResource",
+          "name": "Learning from reward",
+          "url": "https://rejusamjohn.pages.dev/ml/rl-basics/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Explore or exploit",
+          "url": "https://rejusamjohn.pages.dev/ml/bandits/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Rewards now and later",
+          "url": "https://rejusamjohn.pages.dev/ml/discounting/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Q-learning",
+          "url": "https://rejusamjohn.pages.dev/ml/q-learning/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Learning a policy directly",
+          "url": "https://rejusamjohn.pages.dev/ml/policy-gradient/"
+        },
+        {
+          "@type": "LearningResource",
+          "name": "Reward and language models",
+          "url": "https://rejusamjohn.pages.dev/ml/rl-language-models/"
+        },
+        {
+          "@type": "LearningResource",
           "name": "Save points",
           "url": "https://rejusamjohn.pages.dev/ml/git-save-points/"
         },
@@ -322,7 +352,7 @@
     <header class="hub-head">
         <p class="hub-cap">Machine learning, one idea at a time</p>
         <h1>ML Explorer</h1>
-        <p class="promise">How machine learning works, for students and complete beginners: from what a model is to fitting one, testing it fairly and keeping it from overfitting, and on to the classic methods: nearest neighbours, trees and forests, clustering and PCA, then neural networks, then AI agents.</p>
+        <p class="promise">How machine learning works, for students and complete beginners: from what a model is to fitting one, testing it fairly and keeping it from overfitting, and on to the classic methods: nearest neighbours, trees and forests, clustering and PCA, then neural networks, AI agents and learning from reward.</p>
         <div class="hub-intro">
             <p>Each lesson shows one idea on a single picture, in a few short steps. Move the controls and watch what changes. Every number in the pictures is computed in your browser from the lesson&#8217;s data as you go.</p>
             <p>The main text needs no maths. The formulas, and the reasons behind them, sit one click deeper under &#8220;The maths&#8221;.</p>
@@ -345,7 +375,7 @@
 
     <section class="hub-path-sec" id="path" aria-labelledby="path-title">
         <h2 id="path-title">The path</h2>
-        <p class="hub-sub">Each lesson builds on the ones before it. L0 to L6 are ready; L7 is coming next. Your progress is kept in this browser only.</p>
+        <p class="hub-sub">Each lesson builds on the ones before it. L0 to L7 are ready; L8 is coming next. Your progress is kept in this browser only.</p>
         <!-- Safari drops list semantics when list-style is none; role="list" restores them. -->
         <!-- [html-validate-disable-next no-redundant-role, prefer-native-element] -->
         <ol class="hub-path" role="list">
@@ -601,8 +631,44 @@
                     </li>
                 </ol>
             </li>
-            <li class="hub-level is-soon" data-level="L7">
-                <div class="hub-level-head"><span class="hub-lv">L7</span> <h3 class="hub-lt">In practice</h3></div>
+            <li class="hub-level" data-level="L7">
+                <div class="hub-level-head"><span class="hub-lv">L7</span> <h3 class="hub-lt">Reinforcement learning</h3></div>
+                <!-- [html-validate-disable-next no-redundant-role, prefer-native-element] -->
+                <ol class="hub-lessons" role="list">
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 43 · About 9 min</p>
+                        <a data-slug="rl-basics" href="/ml/rl-basics/"><span class="hub-title">Learning from reward</span></a>
+                        <p class="hub-promise">No labelled answers, only rewards. An agent moves on a small grid, the world replies to each move with a number, and the aim is the most total reward over a run.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 44 · About 10 min</p>
+                        <a data-slug="bandits" href="/ml/bandits/"><span class="hub-title">Explore or exploit</span></a>
+                        <p class="hub-promise">With one state and several actions of unknown worth, always pulling the best-looking one can lock onto a worse choice. A little exploring usually finds the best.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 45 · About 10 min</p>
+                        <a data-slug="discounting" href="/ml/discounting/"><span class="hub-title">Rewards now and later</span></a>
+                        <p class="hub-promise">A reward later is worth less than the same reward now. Shrink every reward by a fixed factor for each move it waits, and each square of the grid gets a value; the values point the way.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 46 · About 10 min</p>
+                        <a data-slug="q-learning" href="/ml/q-learning/"><span class="hub-title">Q-learning</span></a>
+                        <p class="hub-promise">Without the grid's rules, the best move on each square can still be found from experience: keep a number for every square and move, and after each move nudge it towards the reward plus the discounted best next number.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 47 · About 10 min</p>
+                        <a data-slug="policy-gradient" href="/ml/policy-gradient/"><span class="hub-title">Learning a policy directly</span></a>
+                        <p class="hub-promise">Instead of learning a value for each move, hold the policy itself as probabilities, and after each episode nudge up the ones for moves that led to a high return.</p>
+                    </li>
+                    <li class="hub-lesson">
+                        <p class="hub-n">Lesson 48 · About 10 min</p>
+                        <a data-slug="rl-language-models" href="/ml/rl-language-models/"><span class="hub-title">Reward and language models</span></a>
+                        <p class="hub-promise">Language models can be tuned with rewards: people compare pairs of answers, a reward model is fitted to score answers the way they chose, and the model is nudged towards higher scores while kept close to how it answered before.</p>
+                    </li>
+                </ol>
+            </li>
+            <li class="hub-level is-soon" data-level="L8">
+                <div class="hub-level-head"><span class="hub-lv">L8</span> <h3 class="hub-lt">In practice</h3></div>
                 <p class="hub-topics">Evaluation, calibration, interpretability, fairness</p>
                 <p class="hub-soon">Coming next</p>
             </li>

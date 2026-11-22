@@ -363,8 +363,10 @@ test('the page has the lesson parts and no free-text input', () => {
   assert.match(html, /<title>Build your own agent · ML Explorer<\/title>/);
   assert.match(html, /Level 6 · Agents/);
   assert.match(html, /href="\/ml\/agent-mistakes\/"/);
-  assert.match(html, /<a class="next-lesson" href="\/ml\/">Back to the path →<\/a>/);
-  assert.match(html, /Level 7 \(In practice\) is coming next/);
+  // build-an-agent's next link points to /ml/rl-basics/, and the closing line to Level 7.
+  assert.match(html, /<a class="next-lesson" href="\/ml\/rl-basics\/">Next lesson: Learning from reward →<\/a>/);
+  assert.match(html, /<p>That is the end of Level 6\. Level 7, Reinforcement learning, is next\.<\/p>/);
+  assert.doesNotMatch(html, /In practice/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);
   assert.equal((html.match(/<li class="step"/g) || []).length, S.STEP_COUNT);
   const step1 = html.split('id="step-1"')[1].split('id="step-2"')[0];

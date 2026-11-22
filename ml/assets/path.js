@@ -1,4 +1,4 @@
-// The full learning path. L0 to L6 are live; L7 shows the road ahead
+// The full learning path. L0 to L7 are live; L8 shows the road ahead
 // without links. Lesson pages live at /ml/<slug>/.
 
 export const PATH = [
@@ -84,7 +84,19 @@ export const PATH = [
       { slug: 'build-an-agent', title: 'Build your own agent' },
     ],
   },
-  { level: 'L7', name: 'In practice', lessons: [], soon: true, topics: 'Evaluation, calibration, interpretability, fairness' },
+  {
+    level: 'L7',
+    name: 'Reinforcement learning',
+    lessons: [
+      { slug: 'rl-basics', title: 'Learning from reward' },
+      { slug: 'bandits', title: 'Explore or exploit' },
+      { slug: 'discounting', title: 'Rewards now and later' },
+      { slug: 'q-learning', title: 'Q-learning' },
+      { slug: 'policy-gradient', title: 'Learning a policy directly' },
+      { slug: 'rl-language-models', title: 'Reward and language models' },
+    ],
+  },
+  { level: 'L8', name: 'In practice', lessons: [], soon: true, topics: 'Evaluation, calibration, interpretability, fairness' },
 ];
 
 // The Toolkit is a side track, not part of the numbered path. Its navTitles
