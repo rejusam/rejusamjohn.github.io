@@ -23,7 +23,7 @@ function memory() {
 
 test('main path unchanged', () => {
   assert.deepEqual(PATH.map((l) => l.level), ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8']);
-  assert.equal(TOTAL_LIVE, 48);
+  assert.equal(TOTAL_LIVE, 55);
   assert.equal(PATH.flatMap((l) => l.lessons).length, TOTAL_LIVE);
   assert.equal(PATH.flatMap((l) => l.lessons).some((l) => l.slug.startsWith('git-')), false);
 });
@@ -44,7 +44,8 @@ test('nextLesson stays inside the track', () => {
   for (let i = 0; i < TABLE.length - 1; i++) assert.equal(nextLesson(TABLE[i][0]).slug, TABLE[i + 1][0]);
   assert.equal(nextLesson('git-deploy'), null);
   assert.equal(nextLesson('build-an-agent').slug, 'rl-basics');
-  assert.equal(nextLesson('rl-language-models'), null);
+  assert.equal(nextLesson('rl-language-models').slug, 'evaluation');
+  assert.equal(nextLesson('ml-project'), null);
 });
 
 test('firstNotDone and startLink ignore the track', () => {

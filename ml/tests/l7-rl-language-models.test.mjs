@@ -372,8 +372,9 @@ test('lesson page follows the contract', () => {
   assert.match(html, /Level 7 · Reinforcement learning/);
   assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/rl-language-models\/">/);
   assert.match(html, /<meta property="og:url" content="https:\/\/rejusamjohn\.pages\.dev\/ml\/rl-language-models\/">/);
-  assert.match(html, /<a class="next-lesson" href="\/ml\/">Back to the path →<\/a>/);
-  assert.equal((html.match(/Level 8 \(In practice\) is coming next/g) || []).length, 2);
+  assert.match(html, /<a class="next-lesson" href="\/ml\/evaluation\/">Next lesson: Choosing a metric →<\/a>/);
+  assert.equal((html.match(/Level 8, <a href="\/ml\/evaluation\/">In practice<\/a>, is next\./g) || []).length, 2);
+  assert.doesNotMatch(html, /is coming next/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);
   assert.match(html, /<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='\{"token": "e46c62f910fe4def882feaed064efced"\}'><\/script>/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>/);

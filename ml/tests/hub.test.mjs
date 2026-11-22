@@ -147,7 +147,7 @@ test('landing shows the Toolkit band with seven lessons by nav title and its own
     links,
     TK.map((l, i) => ({ href: lessonHref(l.slug), slug: l.slug, n: `${TOOLKIT.track}${i + 1}`, title: l.navTitle })),
   );
-  // Its own count, separate from the main path's x / 48.
+  // Its own count, separate from the main path's x / 55.
   const count = /<p class="hub-tk-count" data-tk-count>([\s\S]*?)<\/p>/.exec(band);
   assert.ok(count, 'band has its own count');
   assert.equal(stripTags(count[1]), `0 / ${TK.length}`);
@@ -301,9 +301,9 @@ test('notation worked examples match the computed values', () => {
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-test('TOTAL_LIVE is 48', () => {
+test('TOTAL_LIVE is 55', () => {
   assert.equal(TOTAL_LIVE, PATH.flatMap((l) => l.lessons).length);
-  assert.equal(TOTAL_LIVE, 48);
+  assert.equal(TOTAL_LIVE, 55);
 });
 
 test('L3 is live: not marked soon, nine lessons, each with a page whose h1 is its title', () => {
@@ -377,30 +377,56 @@ test('L7 is live: not marked soon, six lessons, each with a page whose h1 is its
   }
 });
 
-test('L8 is In practice and coming', () => {
+test('L8 is live: not marked soon, seven lessons, each with a page whose h1 is its title', () => {
   const l8 = PATH.find((l) => l.level === 'L8');
+  assert.ok(!l8.soon);
+  assert.equal(l8.topics, undefined);
   assert.equal(l8.name, 'In practice');
-  assert.ok(l8.soon);
-  assert.deepEqual(l8.lessons, []);
-  assert.equal(l8.topics, 'Evaluation, calibration, interpretability, fairness');
+  assert.deepEqual(l8.lessons.map((l) => l.slug), [
+    'evaluation', 'calibration', 'data-leakage', 'interpretability', 'fairness', 'drift', 'ml-project',
+  ]);
+  assert.deepEqual(l8.lessons.map((l) => l.title), [
+    'Choosing a metric', 'Do the probabilities mean what they say?', 'Leakage and honest scores',
+    'Explaining a model', 'Fairness', 'When the world changes', 'A project, start to finish',
+  ]);
+  for (const l of l8.lessons) {
+    const html = read(`${l.slug}/index.html`);
+    assert.equal(stripTags(/<h1>([\s\S]*?)<\/h1>/.exec(html)[1]), l.title, l.slug);
+  }
   assert.equal(PATH[PATH.length - 1], l8);
 });
 
-test('landing intro says L0 to L7 are ready', () => {
+test('no level is marked soon', () => {
+  assert.deepEqual(PATH.filter((l) => l.soon), []);
+});
+
+test('landing intro says every level is ready', () => {
   const sub = stripTags(/<p class="hub-sub">([\s\S]*?)<\/p>/.exec(landing())[1]);
-  assert.ok(sub.includes('L0 to L7 are ready; L8 is coming next.'), sub);
+  assert.equal(sub, 'Each lesson builds on the ones before it. All levels, L0 to L8, are ready. Your progress is kept in this browser only.');
 });
 
-test('landing promise sentence ends with AI agents and learning from reward', () => {
+test('landing has no Coming next card and renders with no soon level', () => {
+  const html = landing();
+  assert.ok(!html.includes('Coming next'));
+  assert.ok(!html.includes('is-soon'));
+  assert.ok(!html.includes('hub-soon'));
+  const chunks = levelChunks(pathBlock(html));
+  assert.equal(chunks.length, PATH.length);
+  const l8 = chunks.find((c) => c.level === 'L8').chunk;
+  assert.ok(stripTags(l8).includes('In practice'));
+  assert.equal((l8.match(/class="hub-lesson"/g) || []).length, 7);
+});
+
+test('landing promise sentence ends with learning from reward and judging a model', () => {
   const p = stripTags(/<p class="promise">([\s\S]*?)<\/p>/.exec(landing())[1]);
-  assert.ok(p.endsWith('then neural networks, AI agents and learning from reward.'), p);
+  assert.ok(p.endsWith('then neural networks, AI agents and learning from reward, and finally how to judge a model and look after it once it is in use.'), p);
 });
 
-test('JSON-LD lists 48 path lessons', () => {
+test('JSON-LD lists 55 path lessons', () => {
   const inline = [...landing().matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter((s) => !/\bsrc=/.test(s[1]));
   const ld = JSON.parse(inline[0][2]);
-  assert.equal(LIVE.length, 48);
-  assert.equal(ld.hasPart.length, 48 + TK.length);
+  assert.equal(LIVE.length, 55);
+  assert.equal(ld.hasPart.length, 55 + TK.length);
 });
 
 test("build-an-agent's next link points to /ml/rl-basics/", () => {
@@ -490,11 +516,27 @@ test('sitemap lists every lesson URL in PATH', () => {
   }
 });
 
-test('home page card names levels 0 to 7', () => {
+test('home page card names levels 0 to 8', () => {
   const html = readFileSync(`${ROOT}index.html`, 'utf8');
-  assert.ok(html.includes('<div class="project-label">Interactive guide · Levels 0–7 live</div>'));
-  assert.ok(!html.includes('Levels 0–6 live'));
-  assert.ok(html.includes('classic models such as decision trees, random forests, k-means and PCA, then neural networks, attention and transformers, AI agents and reinforcement learning. Every number'));
+  assert.ok(html.includes('<div class="project-label">Interactive guide · Levels 0–8 live</div>'));
+  assert.ok(!html.includes('Levels 0–7 live'));
+  assert.ok(html.includes('classic models such as decision trees, random forests, k-means and PCA, then neural networks, attention and transformers, AI agents and reinforcement learning, and on to judging and looking after a model in practice. Every number'));
+});
+
+test('sitemap has the seven Level 8 URLs dated 2026-11-23', () => {
+  const xml = readFileSync(`${ROOT}sitemap.xml`, 'utf8');
+  for (const l of PATH.find((x) => x.level === 'L8').lessons) {
+    assert.ok(xml.includes(`<url><loc>https://rejusamjohn.pages.dev/ml/${l.slug}/</loc><lastmod>2026-11-23</lastmod></url>`), l.slug);
+  }
+});
+
+test('rl-language-models links to /ml/evaluation/ and points to Level 8 as a link', () => {
+  const html = read('rl-language-models/index.html');
+  assert.ok(html.includes('<a class="next-lesson" href="/ml/evaluation/">Next lesson: Choosing a metric →</a>'));
+  assert.ok(!html.includes('is coming next'));
+  assert.ok(!html.includes('Back to the path'));
+  const lines = html.match(/<p>This is the last lesson of Level 7\. Level 8, <a href="\/ml\/evaluation\/">In practice<\/a>, is next\.<\/p>/g) || [];
+  assert.equal(lines.length, 2);
 });
 
 test('sitemap has the six Level 7 URLs dated 2026-11-22', () => {
@@ -846,4 +888,44 @@ test('notation Level 7 worked examples match the computed values', () => {
   ];
   const tex = [...notation().matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1]));
   for (const t of expected) assert.ok(tex.includes(t), `notation page shows ${t}`);
+});
+
+test('notation page lists the Level 8 symbols', () => {
+  const html = notation();
+  const tex = new Set([...html.matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1])));
+  const has = (t) => [...tex].some((x) => x.includes(t));
+  for (const t of [
+    '\\text{TPR} = \\frac{TP}{TP + FN}', '\\text{FPR} = \\frac{FP}{FP + TN}', '\\text{AUC}',
+    'p_T = \\sigma\\!\\left(\\frac{\\operatorname{logit}(p)}{T}\\right)', '\\varphi_i',
+    '\\text{PSI}', 'B',
+  ]) assert.ok(has(t), `notation page shows ${t}`);
+  for (const id of ['practice', 'tpr', 'fpr', 'auc', 'temperature', 'shapley', 'psi', 'resamples']) {
+    assert.ok(html.includes(`id="${id}"`), `notation page has #${id}`);
+  }
+  assert.ok(html.includes('<li><a href="#practice">In practice</a></li>'), 'contents list the section');
+  const entry = (id) => stripTags(new RegExp(`<div class="sym" id="${id}">[\\s\\S]*?</div>`).exec(html)[0]);
+  const where = (id, slug) => assert.ok(new RegExp(`<div class="sym" id="${id}">[\\s\\S]*?<p class="sym-where">[^<]*<a href="/ml/${slug}/">[\\s\\S]*?</div>`).test(html), `${id} first appears in ${slug}`);
+  where('tpr', 'evaluation'); where('fpr', 'evaluation'); where('auc', 'evaluation'); where('resamples', 'evaluation');
+  where('temperature', 'calibration'); where('shapley', 'interpretability'); where('psi', 'drift');
+  assert.ok(entry('tpr').includes('fails'), 'TPR is stated for the fails class');
+  assert.ok(entry('temperature').includes('divides'), 'T divides the score');
+  assert.ok(entry('shapley').includes('relies on'), 'Shapley says what the model relies on');
+  assert.ok(entry('psi').includes('population stability index'), 'PSI is spelled out');
+  for (const l of PATH.find((x) => x.level === 'L8').lessons) {
+    assert.ok(html.includes(`href="${lessonHref(l.slug)}"`), `notation page links ${l.slug}`);
+  }
+});
+
+test('notation page lists the Level 8 clashes', () => {
+  const sec = /<section class="sym-group" id="clashes"[\s\S]*?<\/section>/.exec(notation());
+  const items = [...sec[0].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  const tex = (item) => [...item.matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1]));
+  const find = (href, ...ts) => items.find((it) => it.includes(`href="${href}"`) && ts.every((t) => tex(it).includes(t)));
+  const T = find('/ml/calibration/', 'T', '\\tau');
+  assert.ok(T && stripTags(T).includes('temperature') && stripTags(T).includes('next-token') && T.includes('href="/ml/language-models/"'), 'T: temperature vs tau');
+  assert.ok(stripTags(T).includes('sequence') && stripTags(T).includes('episode'), 'T: vs length and episode end');
+  const B = find('/ml/evaluation/', 'B');
+  assert.ok(B && stripTags(B).includes('resamples') && stripTags(B).includes('trees'), 'B: resamples vs trees');
+  const phi = find('/ml/interpretability/', '\\varphi_i', '\\varphi');
+  assert.ok(phi && stripTags(phi).includes('Shapley') && stripTags(phi).includes('tilt') && phi.includes('href="/ml/support-vector-machines/"'), 'varphi: Shapley vs tilt');
 });

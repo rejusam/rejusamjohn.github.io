@@ -46,15 +46,15 @@ test('shouldHandleKey ignores form controls', () => {
 
 import { PATH, TOTAL_LIVE, findLesson, nextLesson, lessonHref } from '../assets/path.js';
 
-test('path lists nine levels (L0 to L8) and forty-eight live lessons', () => {
+test('path lists nine levels (L0 to L8) and fifty-five live lessons', () => {
   assert.deepEqual(PATH.map((l) => l.level), ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8']);
   const live = PATH.flatMap((l) => l.lessons);
   assert.equal(live.length, TOTAL_LIVE);
-  assert.equal(TOTAL_LIVE, 48);
+  assert.equal(TOTAL_LIVE, 55);
   assert.equal(new Set(live.map((l) => l.slug)).size, TOTAL_LIVE);
-  for (const l of PATH.slice(8)) {
-    assert.equal(l.soon, true);
-    assert.deepEqual(l.lessons, []);
+  for (const l of PATH) {
+    assert.ok(!l.soon, l.level);
+    assert.ok(l.lessons.length > 0, l.level);
   }
 });
 
@@ -70,7 +70,8 @@ test('findLesson and nextLesson walk the path', () => {
   assert.equal(nextLesson('rnns').slug, 'tokens');
   assert.equal(nextLesson('diffusion').slug, 'agents');
   assert.equal(nextLesson('build-an-agent').slug, 'rl-basics');
-  assert.equal(nextLesson('rl-language-models'), null);
+  assert.equal(nextLesson('rl-language-models').slug, 'evaluation');
+  assert.equal(nextLesson('ml-project'), null);
   assert.equal(nextLesson('nope'), null);
   assert.equal(lessonHref('slopes'), '/ml/slopes/');
 });
