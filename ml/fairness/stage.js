@@ -137,6 +137,51 @@ export function seedResult() {
   return seedCache;
 }
 
+// Every slider pair the page offers (cached groups, so cheap once the groups are drawn):
+// the largest one-threshold PPV gap and where it is, and the largest gap at each equal setting.
+// SMALL_GAP splits the equal settings into "chance gaps grow" (above it) and the rest.
+export const SMALL_GAP = 0.05;
+export function sweep() {
+  // One-threshold rates only (no per-group threshold search), so this stays cheap.
+  const one = {};
+  for (const k of ['A', 'B']) {
+    for (const b of BASES) {
+      const g = groupAt(k, b);
+      one[`${k} ${b}`] = groupRates(g.y, g.p, FAIR_THRESHOLD);
+    }
+  }
+  let worst = { gap: -1 };
+  for (const x of BASES) {
+    for (const y of BASES) {
+      const gap = Math.abs(one[`A ${x}`].ppv - one[`B ${y}`].ppv);
+      if (gap > worst.gap) worst = { gap, baseA: x, baseB: y };
+    }
+  }
+  const equal = BASES.map((b) => {
+    const a = one[`A ${b}`];
+    const c = one[`B ${b}`];
+    return { base: b, gap: Math.max(Math.abs(a.fpr - c.fpr), Math.abs(a.fnr - c.fnr), Math.abs(a.ppv - c.ppv)) };
+  });
+  const lowTop = Math.max(...equal.filter((e) => e.gap > SMALL_GAP).map((e) => e.base));
+  return {
+    worst,
+    equal,
+    lowTop,
+    lowMax: Math.max(...equal.filter((e) => e.base <= lowTop).map((e) => e.gap)),
+    highMax: Math.max(...equal.filter((e) => e.base > lowTop).map((e) => e.gap)),
+  };
+}
+export function sweepValues(w = sweep()) {
+  return {
+    'ppv-worst-gap': f3(w.worst.gap),
+    'ppv-worst-a': pct0(w.worst.baseA),
+    'ppv-worst-b': pct0(w.worst.baseB),
+    'eq-low-top': pct0(w.lowTop),
+    'eq-low-max': f3(w.lowMax),
+    'eq-high-max': f3(w.highMax),
+  };
+}
+
 // ---- formatting -------------------------------------------------------------------------
 
 export const f3 = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : v.toFixed(3));
@@ -208,8 +253,6 @@ export function pageValues(s = stateAt(FAIR_BASE_A, FAIR_BASE_B), e = stateAt(EQ
     'low-base': pct0(LOW_BASE),
     'low-flag-a': String(flagged(low.A.one)),
     'low-flag-b': String(flagged(low.B.one)),
-    'low-ppv-a': f3(low.A.one.ppv),
-    'low-ppv-b': f3(low.B.one.ppv),
     'seed': String(FAIR_SEED),
     'seed-b': String(FAIR_SEED + 1),
     'seed-count': String(SEED_COUNT),
@@ -274,13 +317,17 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     () => { stateAt(EQUAL_BASE, EQUAL_BASE); },
     () => { stateAt(LOW_BASE, LOW_BASE); },
     () => { fill(pageValues()); },
+    ...BASES.flatMap((b) => [() => { groupAt('A', b); }, () => { groupAt('B', b); }]),
+    () => { fill(sweepValues()); },
     ...SEEDS.map(() => () => { seedBuilder.step(1); }),
     () => { seeds = seedBuilder.result(); fill(seedValues(seeds)); },
   ];
   let warmed = 0;
   const builder = {
     done: () => warmed === warm.length,
-    step(n) { for (let k = 0; k < n && warmed < warm.length; k++) warm[warmed++](); },
+    // One piece per frame whatever n the loop asks for: the pieces differ in cost, so the
+    // loop's own pacing (from the last frame's time) could stack a heavy one onto light ones.
+    step() { if (warmed < warm.length) warm[warmed++](); },
   };
   const seedLoop = createTrainLoop({
     step: (n) => builder.step(n),
@@ -354,18 +401,18 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     }
     const x = 304;
     el('circle', { cx: x + 6, cy: 52, r: 5, fill: CYAN, 'fill-opacity': 0.5, stroke: CYAN, 'stroke-width': 1.5 }, svg);
-    label(x + 18, 56, 'group A, solid', { fill: CYAN, size: 11 , grow: false });
-    label(x, 74, `set to ${pct0(s.baseA)}`, { size: 11 , grow: false });
-    label(x, 90, `${big(fails(s.A.one))} of ${big(FAIR_N)} fail`, { fill: INK, size: 11 , grow: false });
-    label(x, 106, `gap ${f3(rel.A.gap)}`, { fill: INK, size: 11 , grow: false });
+    label(x + 18, 56, 'group A, solid', { fill: CYAN, size: 11, grow: false });
+    label(x, 74, `set to ${pct0(s.baseA)}`, { size: 11, grow: false });
+    label(x, 90, `${big(fails(s.A.one))} of ${big(FAIR_N)} fail`, { fill: INK, size: 11, grow: false });
+    label(x, 106, `gap ${f3(rel.A.gap)}`, { fill: INK, size: 11, grow: false });
     el('rect', { x: x + 1, y: 133, width: 10, height: 10, fill: VIOLET, 'fill-opacity': 0.35, stroke: VIOLET, 'stroke-width': 1.5 }, svg);
-    label(x + 18, 142, 'group B, dashed', { fill: VIOLET, size: 11 , grow: false });
-    label(x, 160, `set to ${pct0(s.baseB)}`, { size: 11 , grow: false });
-    label(x, 176, `${big(fails(s.B.one))} of ${big(FAIR_N)} fail`, { fill: INK, size: 11 , grow: false });
-    label(x, 192, `gap ${f3(rel.B.gap)}`, { fill: INK, size: 11 , grow: false });
-    label(x, 222, 'dotted: perfectly', { size: 10 , grow: false });
-    label(x, 236, 'calibrated', { size: 10 , grow: false });
-    label(x, 254, 'dot size: students', { size: 10 , grow: false });
+    label(x + 18, 142, 'group B, dashed', { fill: VIOLET, size: 11, grow: false });
+    label(x, 160, `set to ${pct0(s.baseB)}`, { size: 11, grow: false });
+    label(x, 176, `${big(fails(s.B.one))} of ${big(FAIR_N)} fail`, { fill: INK, size: 11, grow: false });
+    label(x, 192, `gap ${f3(rel.B.gap)}`, { fill: INK, size: 11, grow: false });
+    label(x, 222, 'dotted: perfectly', { size: 10, grow: false });
+    label(x, 236, 'calibrated', { size: 10, grow: false });
+    label(x, 254, 'dot size: students', { size: 10, grow: false });
     return `Reliability plot for both groups. Group A (set to ${pct0(s.baseA)}, ${fails(s.A.one)} of ${FAIR_N} fail): weighted gap from the diagonal ${f3(rel.A.gap)}. Group B (set to ${pct0(s.baseB)}, ${fails(s.B.one)} of ${FAIR_N} fail): weighted gap ${f3(rel.B.gap)}.`;
   }
 
@@ -389,7 +436,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     rows.forEach(([name, key, gloss], i) => {
       const y = 192 + i * 40;
       label(224, y, name, { anchor: 'middle', fill: INK, size: 12, weight: 700 });
-      label(224, y + 17, gloss, { anchor: 'middle', size: 10 , grow: false });
+      label(224, y + 17, gloss, { anchor: 'middle', size: 10, grow: false });
       for (const k of ['A', 'B']) {
         const v = s[k][rule][key];
         if (v === null) nulls.add(key);
@@ -398,13 +445,13 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     });
     let foot = 310;
     if (rule === 'own') {
-      label(0, foot, `own thresholds: group B's chosen so its FPR is at most group A's`, { size: 11 , grow: false });
+      label(0, foot, `own thresholds: group B's chosen so its FPR is at most group A's`, { size: 11, grow: false });
       foot += 16;
     } else if (step === 4) {
-      label(0, foot, `own threshold for group B to match FPR: ${f3(s.B.t)}`, { size: 11 , grow: false });
+      label(0, foot, `own threshold for group B to match FPR: ${f3(s.B.t)}`, { size: 11, grow: false });
       foot += 16;
     }
-    if (nulls.size) label(0, foot, [...nulls].map((k) => `— ${WHY[k]}`).join(' · '), { size: 11, fill: INK , grow: false });
+    if (nulls.size) label(0, foot, [...nulls].map((k) => `— ${WHY[k]}`).join(' · '), { size: 11, fill: INK, grow: false });
     const say = (k) => {
       const r = s[k][rule];
       const t = rule === 'own' ? s[k].t : FAIR_THRESHOLD;
@@ -417,63 +464,65 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   // Step 4: the identity, row by row.
   function drawIdentity(s) {
     label(0, 16, 'FPR = p/(1−p) × (1−PPV)/PPV × (1−FNR)', { fill: STRONG, weight: 700, grow: false });
-    label(0, 34, 'p: the share of the group who fail', { size: 11 , grow: false });
+    label(0, 34, 'p: the share of the group who fail', { size: 11, grow: false });
     const cx = [178, 262, 318, 376, 434];
     const head = 66;
-    ['p/(1−p)', '(1−PPV)/PPV', '1−FNR', 'product', 'FPR'].forEach((t, i) => label(cx[i], head, t, { anchor: 'end', fill: INK, size: 11 , grow: false }));
+    ['p/(1−p)', '(1−PPV)/PPV', '1−FNR', 'product', 'FPR'].forEach((t, i) => label(cx[i], head, t, { anchor: 'end', fill: INK, size: 11, grow: false }));
     line(0, head + 8, 436, head + 8);
     const rows = [
-      ['A, one threshold', s.A.one, CYAN],
-      ['B, one threshold', s.B.one, VIOLET],
-      ['A, own threshold', s.A.own, CYAN],
-      ['B, own threshold', s.B.own, VIOLET],
+      ['A', 'one', s.A.one, CYAN],
+      ['B', 'one', s.B.one, VIOLET],
+      ['A', 'own', s.A.own, CYAN],
+      ['B', 'own', s.B.own, VIOLET],
     ];
     const out = [];
-    rows.forEach(([name, r, colour], i) => {
-      const y = head + 32 + i * 34 + (i >= 2 ? 12 : 0);
+    label(0, head + 26, 'one threshold', { fill: STRONG, size: 11, weight: 700, grow: false });
+    label(0, head + 116, 'own thresholds', { fill: STRONG, size: 11, weight: 700, grow: false });
+    line(0, head + 98, 436, head + 98, { 'stroke-dasharray': '3 3' });
+    rows.forEach(([g, rule, r, colour], i) => {
+      const y = head + 50 + i * 26 + (i >= 2 ? 38 : 0);
       const id = identityRow(r);
-      label(0, y, name, { fill: colour, size: 11, weight: 700 , grow: false });
-      [id.odds, id.ppvFactor, id.recall, id.product, id.fpr].forEach((v, j) => label(cx[j], y, f3(v), { anchor: 'end', fill: j === 3 || j === 4 ? STRONG : INK, size: 12, weight: j >= 3 ? 700 : 400 , grow: false }));
-      out.push(`group ${name}: ${f3(id.odds)} × ${f3(id.ppvFactor)} × ${f3(id.recall)} = ${f3(id.product)}, FPR ${f3(id.fpr)}`);
+      label(8, y, `group ${g}`, { fill: colour, size: 12, weight: 700 });
+      [id.odds, id.ppvFactor, id.recall, id.product, id.fpr].forEach((v, j) => label(cx[j], y, f3(v), { anchor: 'end', fill: j === 3 || j === 4 ? STRONG : INK, size: 12, weight: j >= 3 ? 700 : 400 }));
+      out.push(`group ${g}, ${rule} threshold: ${f3(id.odds)} × ${f3(id.ppvFactor)} × ${f3(id.recall)} = ${f3(id.product)}, FPR ${f3(id.fpr)}`);
     });
-    line(0, head + 32 + 2 * 34 - 16, 436, head + 32 + 2 * 34 - 16, { 'stroke-dasharray': '3 3' });
-    const blank = rows.some(([, r]) => Object.values(identityRow(r)).some((v) => v === null));
-    if (blank) label(0, 282, '—: a factor would divide by 0 (no passes, no fails, or no flagged fails)', { size: 11, fill: INK , grow: false });
-    label(0, 300, 'product: the three factors multiplied; FPR: from the counts', { size: 11 , grow: false });
-    label(0, 318, `sliders: group A ${pct0(s.baseA)}, group B ${pct0(s.baseB)}`, { size: 11 , grow: false });
+    const blank = rows.some(([, , r]) => Object.values(identityRow(r)).some((v) => v === null));
+    if (blank) label(0, 282, '—: a factor would divide by 0 (no passes, no fails, or no flagged fails)', { size: 11, fill: INK, grow: false });
+    label(0, 300, 'product: the three factors multiplied; FPR: from the counts', { size: 11, grow: false });
+    label(0, 318, `sliders: group A ${pct0(s.baseA)}, group B ${pct0(s.baseB)}`, { size: 11, grow: false });
     return `Table of the identity FPR = p/(1−p) × (1−PPV)/PPV × (1−FNR). ${out.join('. ')}${blank ? '. — means a factor would divide by 0' : ''}.`;
   }
 
   // Step 6: both rules side by side, with the gap between the groups.
   function drawBoth(s) {
     label(0, 16, 'Both rules, for the sliders as set now', { fill: STRONG, weight: 700 });
-    label(0, 34, `group A ${pct0(s.baseA)}, group B ${pct0(s.baseB)}`, { size: 11 , grow: false });
+    label(0, 34, `group A ${pct0(s.baseA)}, group B ${pct0(s.baseB)}`, { size: 11, grow: false });
     const cx = [210, 280, 350, 430];
     const head = 66;
-    ['threshold', 'FPR', 'FNR', 'PPV'].forEach((t, i) => label(cx[i], head, t, { anchor: 'end', fill: INK, size: 11 , grow: false }));
+    ['threshold', 'FPR', 'FNR', 'PPV'].forEach((t, i) => label(cx[i], head, t, { anchor: 'end', fill: INK, size: 11, grow: false }));
     line(0, head + 8, 436, head + 8);
     const out = [];
     const nulls = new Set();
     [['one threshold', 'one'], ['own thresholds', 'own']].forEach(([title, rule], b) => {
       const y0 = head + 30 + b * 108;
-      label(0, y0, title, { fill: STRONG, size: 12, weight: 700 , grow: false });
+      label(0, y0, title, { fill: STRONG, size: 12, weight: 700, grow: false });
       for (const [i, k] of ['A', 'B'].entries()) {
         const r = s[k][rule];
         const t = rule === 'own' ? s[k].t : FAIR_THRESHOLD;
         const y = y0 + 22 + i * 20;
-        label(16, y, `group ${k}`, { fill: k === 'A' ? CYAN : VIOLET, size: 12 , grow: false });
+        label(16, y, `group ${k}`, { fill: k === 'A' ? CYAN : VIOLET, size: 12 });
         for (const key of ['fpr', 'fnr', 'ppv']) if (r[key] === null) nulls.add(key);
-        [t, r.fpr, r.fnr, r.ppv].forEach((v, j) => label(cx[j], y, f3(v), { anchor: 'end', fill: STRONG, size: 12 , grow: false }));
+        [t, r.fpr, r.fnr, r.ppv].forEach((v, j) => label(cx[j], y, f3(v), { anchor: 'end', fill: STRONG, size: 12 }));
       }
       const gap = (key) => (s.A[rule][key] === null || s.B[rule][key] === null ? null : Math.abs(s.B[rule][key] - s.A[rule][key]));
       const y = y0 + 64;
-      label(16, y, 'gap', { size: 12 , grow: false });
-      ['fpr', 'fnr', 'ppv'].forEach((key, j) => label(cx[j + 1], y, f3(gap(key)), { anchor: 'end', fill: MUTED, size: 12 , grow: false }));
+      label(16, y, 'gap', { size: 12 });
+      ['fpr', 'fnr', 'ppv'].forEach((key, j) => label(cx[j + 1], y, f3(gap(key)), { anchor: 'end', fill: MUTED, size: 12 }));
       out.push(`${title}: gaps FPR ${f3(gap('fpr'))}, FNR ${f3(gap('fnr'))}, PPV ${f3(gap('ppv'))}`);
     });
-    label(0, 300, 'gap: the difference between the groups, ignoring sign', { size: 11 , grow: false });
+    label(0, 300, 'gap: the difference between the groups, ignoring sign', { size: 11, grow: false });
     const why = [...nulls].map((k) => `— ${WHY[k]}`).join(' · ');
-    if (nulls.size) label(0, 318, why, { size: 11, fill: INK , grow: false });
+    if (nulls.size) label(0, 318, why, { size: 11, fill: INK, grow: false });
     return `Both rules at group A ${pct0(s.baseA)} and group B ${pct0(s.baseB)}. ${out.join('. ')}${nulls.size ? ` (${why})` : ''}.`;
   }
 

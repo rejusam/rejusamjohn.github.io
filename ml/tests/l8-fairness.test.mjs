@@ -18,7 +18,8 @@ const stepText = (n) => {
 const beforeFold = (part) => part.slice(0, part.includes('<details') ? part.indexOf('<details') : undefined);
 const spansIn = (part) => [...part.matchAll(/<span data-value="([^"]+)">([^<]*)<\/span>/g)];
 const plainText = (part) => part.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-const V = { ...S.pageValues(), ...S.seedValues() };
+const SW = S.sweep();
+const V = { ...S.pageValues(), ...S.seedValues(), ...S.sweepValues(SW) };
 const D = S.stateAt(FAIR_BASE_A, FAIR_BASE_B);
 const E = S.stateAt(S.EQUAL_BASE, S.EQUAL_BASE);
 const LOW = S.stateAt(S.LOW_BASE, S.LOW_BASE);
@@ -115,7 +116,18 @@ test('per-group threshold story: FPR matched, FNR close, PPV differs', () => {
   }
   const s3 = beforeFold(stepText(3));
   assert.match(s3, /the FNRs come out close too/);
-  assert.match(s3, /Now look at PPV, the share of flagged students who really fail/);
+  assert.match(s3, /Look at PPV, the share of flagged students who really fail/);
+  // Anchored: the numbers are for the starting sliders, and so is the seed sentence.
+  assert.match(s3, /<p>With the sliders where they start, group A keeps/);
+  assert.match(s3, /At these settings, over <span data-value="seed-count">20<\/span> seeds/);
+  // The fold: "much closer" only at the start; never explained by calibration; the worst pair named.
+  const f3 = stepText(3).slice(stepText(3).indexOf('<details'));
+  assert.doesNotMatch(f3, /since the same calibrated score/);
+  assert.match(f3, /With one threshold \(sliders where they start\), PPV was/);
+  assert.match(f3, /Calibration fixes what a score means, not what a flag at a threshold means\./);
+  assert.deepEqual([SW.worst.baseA, SW.worst.baseB], [0.1, 0.6]);
+  assert.deepEqual([V['ppv-worst-a'], V['ppv-worst-b'], V['ppv-worst-gap']], ['10%', '60%', '0.233']);
+  assert.ok(SW.worst.gap > D.B.own.ppv - D.A.own.ppv, 'the worst one-threshold gap exceeds the start own-threshold gap');
   assert.doesNotMatch(s3, /FNR (then )?differs/);
 });
 
@@ -158,11 +170,17 @@ test('identity holds for every quoted row', () => {
   assert.equal(S.identityRow(none).product, 0);
   const s4 = beforeFold(stepText(4));
   assert.match(s4, /in every row the three factors multiply to the FPR/);
-  assert.match(s4, /only \(1−PPV\)\/PPV can make up the difference, so PPV must differ/);
+  assert.match(s4, /with FPR matched and FNR close, the \(1−PPV\)\/PPV factor has to make up most of the difference, so PPV must differ/);
+  // "Most": on a log scale the PPV factor carries over 80% of the base-rate factor's ratio.
+  const idA = S.identityRow(D.A.own);
+  const idB = S.identityRow(D.B.own);
+  assert.ok(Math.log(idA.ppvFactor / idB.ppvFactor) / Math.log(idB.odds / idA.odds) > 0.8);
+  assert.match(stepText(4), /their "balance" compares the average score of the failing, and of the passing, students across groups, not rates at a threshold/);
   assert.match(s4, /except in extreme cases such as flagging no passing student/);
 });
 
 test('equal base rates story', () => {
+  const s5 = beforeFold(stepText(5));
   assert.equal(V['equal-base'], '30%');
   assert.deepEqual(
     [V['eq-fpr-a'], V['eq-fpr-b'], V['eq-fnr-a'], V['eq-fnr-b'], V['eq-ppv-a'], V['eq-ppv-b']],
@@ -181,9 +199,21 @@ test('equal base rates story', () => {
   const fnrMin = Math.min(...RUNS.map((r) => r.oneFnrGap));
   assert.ok(eqMax < fnrMin / 5);
   // The Note: at the lowest equal setting few are flagged and PPV is noisy.
-  assert.deepEqual([V['low-flag-a'], V['low-flag-b'], V['low-ppv-a'], V['low-ppv-b']], ['18', '19', '0.556', '0.737']);
+  assert.deepEqual([V['low-flag-a'], V['low-flag-b']], ['18', '19']);
   assert.ok(Math.abs(LOW.A.one.ppv - LOW.B.one.ppv) > S.maxGap(E, 'one') * 10);
-  const s5 = beforeFold(stepText(5));
+  // "At 15% or less, chance gaps grow, up to 0.181; above it, the largest is 0.035": every equal stop.
+  assert.equal(SW.lowTop, 0.15);
+  for (const e of SW.equal) assert.equal(e.gap > S.SMALL_GAP, e.base <= SW.lowTop, String(e.base));
+  for (const e of SW.equal) assert.equal(e.gap, S.maxGap(S.stateAt(e.base, e.base), 'one'));
+  // The worst pair really is the largest one-threshold PPV gap over every slider pair.
+  for (const x of S.BASES) for (const y of S.BASES) {
+    const st = S.stateAt(x, y);
+    assert.ok(Math.abs(st.A.one.ppv - st.B.one.ppv) <= SW.worst.gap);
+  }
+  assert.deepEqual([V['eq-low-top'], V['eq-low-max'], V['eq-high-max']], ['15%', '0.181', '0.035']);
+  assert.match(s5, /Note: at <span data-value="eq-low-top">15%<\/span> or less, fewer students are flagged/);
+  // The fold's threshold line is said to hold after the press.
+  assert.match(stepText(5), /After the press, group B's own threshold to match FPR would be <span data-value="eq-t-b">0\.489<\/span>/);
   assert.match(s5, /the largest gap is <span data-value="eq-gap">0\.010<\/span>/);
   assert.match(s5, /one threshold treats both groups alike up to chance/);
 });
@@ -369,7 +399,7 @@ test('page values are computed and match the page', () => {
   }
   for (const key of Object.keys(V)) assert.ok(html.includes(`data-value="${key}"`), `unused value ${key}`);
   // The text never follows a slider: no fill outside pageValues / seedValues.
-  assert.equal((src.match(/fill\(/g) || []).length, 2); // fill(pageValues()) and fill(seedValues(…)) only
+  assert.equal((src.match(/fill\(/g) || []).length, 3); // fill(pageValues()), fill(sweepValues()), fill(seedValues(…)) only
 });
 
 test('lesson page follows the contract', () => {
@@ -401,6 +431,15 @@ test('lesson page follows the contract', () => {
   assert.match(beforeFold(stepText(6)), /Which gap matters more depends on the setting and on the people affected: what a flag leads to, what a miss costs, and who carries each cost\./);
   assert.match(beforeFold(stepText(6)), /Neither rule is fair in every sense/);
   assert.match(beforeFold(stepText(6)), /Note: this page gives no legal or regulatory advice/);
+  // Every step quoting start-setting numbers says so (the sliders are shared across steps).
+  for (const n of [1, 2, 3, 4]) assert.match(beforeFold(stepText(n)), /sliders where they start/, `step ${n}`);
+  assert.match(beforeFold(stepText(5)), /After the press/);
+  assert.match(beforeFold(stepText(5)), /With the sliders where they started/);
+  // The sliders set the expected share; the draws give the counts.
+  assert.match(beforeFold(stepText(1)), /The sliders set it on average/);
+  assert.match(html, /a is set so the expected average score equals the slider's setting/);
+  assert.match(html, /The identity shows that equal FPR, FNR and PPV cannot all hold when base rates differ; it does not say which to give up\./);
+  assert.match(html, /such as a model that never flags a passing student \(a perfect model would be one, and real ones are not\)/);
   // Controls and picture elements named.
   assert.match(beforeFold(stepText(5)), /Press "Set both to <span data-value="equal-base">30%<\/span>"/);
   assert.match(src, /`Set both to \$\{pct0\(EQUAL_BASE\)\}`/);
