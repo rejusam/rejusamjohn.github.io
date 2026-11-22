@@ -168,27 +168,42 @@ function quantile(sorted, q) {
   return sorted[lo] + (h - lo) * (sorted[hi] - sorted[lo]);
 }
 
-// Paired bootstrap of stat(B) − stat(A): each resample draws n row indices with
-// replacement (n draws of the rng, in order) and scores both models on the same rows.
-// Resamples holding one class only are skipped and counted. Percentile 2.5 / 97.5.
-export function bootstrap(y, pA, pB, {B, seed, stat = auc}) {
+// Bootstrap resamples: each draws n row indices with replacement (n draws of the rng, in
+// order). Resamples holding one class only are skipped and counted; score(yb, ...pb) is
+// called on the rest, with every score list resampled on the same rows.
+function resampled(y, ps, {B, seed}, score) {
   const rng = mulberry32(seed);
   const n = y.length;
-  const diffs = [];
+  const out = [];
   let skipped = 0;
-  const yb = new Array(n), ab = new Array(n), bb = new Array(n);
+  const yb = new Array(n), pb = ps.map(() => new Array(n));
   for (let b = 0; b < B; b++) {
     let pos = 0;
     for (let i = 0; i < n; i++) {
       const j = Math.floor(rng() * n);
-      yb[i] = y[j]; ab[i] = pA[j]; bb[i] = pB[j];
+      yb[i] = y[j];
+      for (let m = 0; m < ps.length; m++) pb[m][i] = ps[m][j];
       pos += y[j];
     }
     if (pos === 0 || pos === n) { skipped++; continue; }
-    diffs.push(stat(yb, bb) - stat(yb, ab));
+    out.push(score(yb, ...pb));
   }
-  const sorted = [...diffs].sort((a, b) => a - b);
-  return {diffs, lo: quantile(sorted, 0.025), hi: quantile(sorted, 0.975), skipped};
+  const sorted = [...out].sort((a, b) => a - b);
+  return {values: out, lo: quantile(sorted, 0.025), hi: quantile(sorted, 0.975), skipped};
+}
+
+// Paired bootstrap of stat(B) − stat(A): both models are scored on the same resampled rows.
+// Percentile 2.5 / 97.5.
+export function bootstrap(y, pA, pB, {B, seed, stat = auc}) {
+  const r = resampled(y, [pA, pB], {B, seed}, (yb, ab, bb) => stat(yb, bb) - stat(yb, ab));
+  return {diffs: r.values, lo: r.lo, hi: r.hi, skipped: r.skipped};
+}
+
+// Bootstrap interval for one model's stat (the kit's AUC interval): the same resamples, in
+// the same draw order, as bootstrap. Percentile 2.5 / 97.5.
+export function bootstrapCI(y, p, {B, seed, stat = auc}) {
+  const r = resampled(y, [p], {B, seed}, (yb, pb) => stat(yb, pb));
+  return {stats: r.values, lo: r.lo, hi: r.hi, skipped: r.skipped};
 }
 
 // Equal-width bins on [0, 1]; a score of exactly 1 goes in the last bin.

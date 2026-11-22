@@ -692,3 +692,17 @@ test('drift numbers are browser-stable', () => {
     assert.ok(differs(big.map(r => r[1]), shown.map(r => r[1])));
   }
 });
+
+test('bootstrapCI draws the same resamples as bootstrap and scores one model', async () => {
+  const {bootstrapCI} = await import('../assets/practice.js');
+  const flat = pTest.map(() => 0.5); // a constant score has AUC exactly 0.5 on any resample
+  const ci = bootstrapCI(yTest, pTest, {B: 200, seed: 4});
+  assert.deepEqual(ci, bootstrapCI(yTest, pTest, {B: 200, seed: 4}));
+  const paired = bootstrap(yTest, flat, pTest, {B: 200, seed: 4});
+  assert.equal(ci.skipped, paired.skipped);
+  assert.equal(ci.stats.length, paired.diffs.length);
+  ci.stats.forEach((s, k) => assert.ok(Math.abs(s - (paired.diffs[k] + 0.5)) < 1e-12, `resample ${k}`));
+  assert.ok(ci.lo <= auc(yTest, pTest) && auc(yTest, pTest) <= ci.hi);
+  const sorted = [...ci.stats].sort((a, b) => a - b);
+  assert.ok(sorted.filter(s => s < ci.lo).length <= 6 && sorted.filter(s => s > ci.hi).length <= 6);
+});
