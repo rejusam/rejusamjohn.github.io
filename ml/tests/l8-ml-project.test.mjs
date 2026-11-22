@@ -121,6 +121,12 @@ test('the stories the steps tell', () => {
   assert.equal(cal.top.n, Math.min(...cal.rows.filter((b) => Math.abs(b.gap) >= 0.1).map((b) => b.n)));
   assert.ok(cal.rows.every((b) => b === cal.top || Math.abs(b.gap) < Math.abs(cal.top.gap)));
   assert.ok(cal.top.n <= 20);
+  // Step 4: the gaps go both ways (no steady pattern for a temperature to fix).
+  assert.deepEqual([V['cal-up'], V['cal-down']], ['5', '5']);
+  assert.equal(cal.rows.filter((r) => r.gap > 0).length + cal.rows.filter((r) => r.gap < 0).length, cal.rows.length);
+  const ups = cal.rows.map((r) => r.gap > 0);
+  assert.ok(ups.some((u, i) => i > 0 && u !== ups[i - 1] && i < ups.length - 1), 'signs alternate inside the table, not one run each');
+  assert.deepEqual(ups, [true, true, false, true, true, false, true, false, false, false]);
   // Step 5: quiz most, then hours, attendance least.
   assert.deepEqual(S.importanceOrder(RUN).map((o) => o.feature), ['quiz', 'hours', 'attendance']);
   assert.deepEqual([V['imp-top'], V['imp-low']], ['quiz', 'attendance']);
@@ -436,11 +442,13 @@ test('lesson page follows the contract', () => {
   assert.match(beforeFold(stepText(5)), /scores the model again/);
   assert.match(beforeFold(stepText(6)), /who fails is not known yet/);
   assert.match(beforeFold(stepText(6)), /The alarm says the inputs moved, not why/);
-  assert.match(beforeFold(stepText(6)), /look at what moved, check accuracy once these students' answers are in, and consider retraining on recent students/);
+  assert.match(beforeFold(stepText(6)), /look at what moved, check accuracy once these students' answers \(who failed\) are in, and consider retraining on recent students/);
+  assert.match(beforeFold(stepText(4)), /The gaps go both ways/);
+  assert.match(html, /answers are in \(step 6\)\.<\/p>/);
   assert.match(beforeFold(stepText(6)), /may not hold now/);
   assert.match(beforeFold(stepText(5)), /describes the model, not the students/);
   // Step 7: the kit, the expected output beside the walkthrough, the harmless cache folder.
-  assert.match(beforeFold(stepText(7)), /expected output shown there/);
+  assert.match(beforeFold(stepText(7)), /expected output shown above the walkthrough, with the same scores and tables as steps 2 to 6/);
   assert.match(beforeFold(stepText(7)), /__pycache__/);
   assert.match(beforeFold(stepText(7)), /press "Copy"/);
   // Further reading: the design's list only.

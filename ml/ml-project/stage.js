@@ -152,6 +152,8 @@ export function pageValues(R = lessonRun()) {
     'cal-top-bin': binName(cal.top),
     'cal-top-n': String(cal.top.n),
     'cal-one': f2(1 / cal.top.n),
+    'cal-up': String(cal.rows.filter((r) => r.gap > 0).length),
+    'cal-down': String(cal.rows.filter((r) => r.gap < 0).length),
     'repeats': String(PROJECT_SETTINGS.repeats),
     'imp-hours': f3(imp.hours),
     'imp-attendance': f3(imp.attendance),

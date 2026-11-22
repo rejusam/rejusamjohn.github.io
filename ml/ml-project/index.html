@@ -90,7 +90,7 @@
             <h2>Split and baseline</h2>
             <p class="lede">First, before any model, hold back test rows and set a baseline.</p>
             <div class="happening">
-                <p>Look at the bar: <span data-value="n-test">400</span> of the <span data-value="n-rows">1,000</span> rows, picked at random with a fixed seed, are held back and never used for fitting; the other <span data-value="n-train">600</span> train the model (<a href="/ml/train-test/">Train, validate, test</a>).</p>
+                <p>Look at the bar: <span data-value="n-test">400</span> of the <span data-value="n-rows">1,000</span> rows, picked at random, are held back and never used for fitting; the other <span data-value="n-train">600</span> train the model (<a href="/ml/train-test/">Train, validate, test</a>).</p>
                 <p>Everything fitted, even the averages used to scale the inputs, comes from the training rows only, so nothing from the test rows leaks in (<a href="/ml/data-leakage/">Leakage and honest scores</a>).</p>
                 <p>The baseline always says "pass", the more common outcome in the training rows. On the test rows it is right <span data-value="base-acc">0.698</span> of the time; a model has to beat that.</p>
             </div>
@@ -113,9 +113,9 @@
             <h2>Calibrate</h2>
             <p class="lede">A predicted chance of 0.7 should come true for about 7 in 10 such students (<a href="/ml/calibration/">Do the probabilities mean what they say?</a>).</p>
             <div class="happening">
-                <p>Look at the table, on the test rows: "predicted" is each bin's average of the model's predicted chances of failing, "observed" the share who failed. Weighted by rows, the two differ by <span data-value="cal-gap">0.040</span> on average.</p>
-                <p>The largest gap, <span data-value="cal-top-gap">0.107</span>, is in the <span data-value="cal-top-bin">0.6–0.7</span> bin, which holds only <span data-value="cal-top-n">20</span> students: one student moves its share by <span data-value="cal-one">0.05</span>.</p>
-                <p>The project leaves the chances as they are; large gaps would call for a temperature fitted on separate validation rows.</p>
+                <p>Look at the table of the model's predicted chances on the test rows: "predicted" is each bin's average, "observed" the share who failed. Weighted by rows, they differ by <span data-value="cal-gap">0.040</span> on average.</p>
+                <p>The largest gap, <span data-value="cal-top-gap">0.107</span>, is in the <span data-value="cal-top-bin">0.6–0.7</span> bin of only <span data-value="cal-top-n">20</span> students, where one student moves the share by <span data-value="cal-one">0.05</span>.</p>
+                <p>The gaps go both ways (<span data-value="cal-up">5</span> bars right, <span data-value="cal-down">5</span> left), so the project leaves the chances alone; a temperature fitted on validation rows fixes chances too extreme overall.</p>
             </div>
         </li>
 
@@ -133,8 +133,8 @@
             <p class="lede">later.csv holds <span data-value="n-later">400</span> new students who arrive once the model is in use, with inputs only: who fails is not known yet.</p>
             <div class="happening">
                 <p>Look at the bars: each input's PSI against the training rows (<a href="/ml/drift/">When the world changes</a>). Hours <span data-value="psi-hours">0.403</span>, attendance <span data-value="psi-attendance">0.296</span>, quiz <span data-value="psi-quiz">0.262</span>: all three reach the alarm line at <span data-value="psi-alarm">0.2</span>, a rule of thumb.</p>
-                <p>The alarm says the inputs moved, not why. Step 3's scores, from students similar to the training ones, may not hold now. Next: look at what moved, check accuracy once these students' answers are in, and consider retraining on recent students.</p>
-                <p>Note: this move was built into later.csv (About the data).</p>
+                <p>The alarm says the inputs moved, not why. Step 3's scores, from students similar to the training ones, may not hold now. Next: look at what moved, check accuracy once these students' answers (who failed) are in, and consider retraining on recent students.</p>
+                <p>Note: the move was built in (About the data).</p>
             </div>
         </li>
 
@@ -143,7 +143,7 @@
             <p class="lede">The kit is this project as <span data-value="kit-files">5</span> files: the two CSV files, project.py, its checks and a README.</p>
             <div class="happening">
                 <p>In the kit, pick a file by name and press "Copy". If copying is blocked, the file's text is selected for you to copy by hand.</p>
-                <p>Then follow the <span data-value="walk-steps">7</span>-step walkthrough. Running project.py should print exactly the expected output shown there, the same numbers as steps 2 to 6. It needs only Python 3.8 or later.</p>
+                <p>Then follow the <span data-value="walk-steps">7</span>-step walkthrough. Running project.py should print exactly the expected output shown above the walkthrough, with the same scores and tables as steps 2 to 6. It needs only Python 3.8 or later.</p>
                 <p>Note: running the checks makes a <code>__pycache__</code> folder in the kit's folder; it is harmless.</p>
                 <p>The Toolkit lessons show how to keep the project in version control.</p>
             </div>
@@ -174,7 +174,7 @@
             </fieldset>
             <p class="why" data-for="check">Right. The alarm says the inputs moved, not why; accuracy can be checked only once the later students' answers are in (step 6).</p>
             <p class="why" data-for="ignore">No. The test AUC of <span data-value="auc">0.832</span> came from students similar to the training ones; the later students' inputs have moved, so it may not hold for them (step 6).</p>
-            <p class="why" data-for="now">No. later.csv has no outcomes yet: who fails is not known, and a model is fitted on answers. Retraining waits until recent students' answers are in.</p>
+            <p class="why" data-for="now">No. later.csv has no outcomes yet: who fails is not known, and a model is fitted on answers. Retraining waits until recent students' answers are in (step 6).</p>
         </form>
     </section>
 
