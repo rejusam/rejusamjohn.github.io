@@ -99,6 +99,26 @@ export function fitLogistic(rows, {features = FEATURES, eta = 0.5, steps = 500} 
   return {w0, w, mu, sd, features: [...features]};
 }
 
+// fitLogistic in pieces, for pages that spread the work over frames: the same standardising
+// and the same gradient steps, chunk at a time (yielding after each chunk), so the returned
+// model equals fitLogistic's.
+export function* fitLogisticSteps(rows, {features = FEATURES, eta = 0.5, steps = 500, chunk = 25} = {}) {
+  const mu = features.map(f => mean(rows.map(r => r[f])));
+  const sd = features.map((f, j) => {
+    const s = Math.sqrt(mean(rows.map(r => (r[f] - mu[j]) ** 2)));
+    return s === 0 ? 1 : s;
+  });
+  const X = rows.map(r => features.map((f, j) => (r[f] - mu[j]) / sd[j]));
+  const y = rows.map(r => r.fail);
+  let w0 = 0, w = null;
+  for (let done = 0; done < steps; done += chunk) {
+    const states = logisticGD(X, y, {eta, steps: Math.min(chunk, steps - done), w0, w});
+    ({w0, w} = states[states.length - 1]);
+    yield;
+  }
+  return {w0, w: w || new Array(features.length).fill(0), mu, sd, features: [...features]};
+}
+
 // Probability of fail for each row.
 export function predict(model, rows) {
   const features = model.features || FEATURES;
@@ -556,6 +576,12 @@ export function weeklyBatches({weeks, speed, seed, n}) {
   return Array.from({length: weeks}, (_, w) => drifted(n, seed + w, speed * w));
 }
 
+// The same weeks with only the input–outcome link moving (no shift of the inputs): passing
+// students are drawn exactly as with no drift, and failing students' quiz and hours move.
+export function linkOnlyBatches({weeks, speed, seed, n}) {
+  return Array.from({length: weeks}, (_, w) => relinked(n, seed + w, speed * w));
+}
+
 // Fit on weeks k − window … k − 1 (from week 0 at the earliest).
 export function retrain(batches, k, {window}) {
   return fitLogistic(batches.slice(Math.max(0, k - window), k).flat());
@@ -564,15 +590,17 @@ export function retrain(batches, k, {window}) {
 // One row per week after the training week: accuracy at DRIFT_THRESHOLD, and each input's
 // PSI against the rows the model in use was trained on. The first model is trained on week
 // 0; with retrainAt k, weeks k onwards use retrain(batches, k, {window}). perturb (tests
-// only) scales the model weights.
-export function driftTimeline(batches, {retrainAt = null, window = RETRAIN_WINDOW, perturb = 1} = {}) {
+// only) scales the model weights. driftSteps does the work in pieces (each fit chunk by
+// chunk, then one week at a time), yielding the rows so far, and returns them all.
+export function* driftSteps(batches, {retrainAt = null, window = RETRAIN_WINDOW, perturb = 1} = {}) {
   const scale = m => ({...m, w0: m.w0 * perturb, w: m.w.map(v => v * perturb)});
-  const first = {model: scale(fitLogistic(batches[0])), rows: batches[0]};
-  const later = retrainAt === null ? null : {
-    model: scale(retrain(batches, retrainAt, {window})),
-    rows: batches.slice(Math.max(0, retrainAt - window), retrainAt).flat(),
-  };
   const out = [];
+  const first = {model: scale(yield* fitPieces(batches[0], out)), rows: batches[0]};
+  let later = null;
+  if (retrainAt !== null) {
+    const rows = batches.slice(Math.max(0, retrainAt - window), retrainAt).flat();
+    later = {model: scale(yield* fitPieces(rows, out)), rows};
+  }
   for (let w = 1; w < batches.length; w++) {
     const use = later && w >= retrainAt ? later : first;
     const rows = batches[w], y = labels(rows);
@@ -581,8 +609,24 @@ export function driftTimeline(batches, {retrainAt = null, window = RETRAIN_WINDO
     const ps = {};
     for (const f of FEATURES) ps[f] = psi(use.rows.map(r => r[f]), rows.map(r => r[f]));
     out.push({week: w, accuracy, psi: ps, psiMax: Math.max(...FEATURES.map(f => ps[f]))});
+    yield out;
   }
   return out;
+}
+// fitLogisticSteps, yielding the (still empty) rows after each chunk.
+function* fitPieces(rows, out) {
+  const g = fitLogisticSteps(rows);
+  for (let s = g.next(); ; s = g.next()) {
+    if (s.done) return s.value;
+    yield out;
+  }
+}
+export function driftTimeline(batches, options = {}) {
+  const g = driftSteps(batches, options);
+  for (;;) {
+    const s = g.next();
+    if (s.done) return s.value;
+  }
 }
 
 // The first week whose largest input PSI reaches PSI_ALARM, at the page defaults.
