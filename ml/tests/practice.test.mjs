@@ -294,6 +294,28 @@ import {
 
 const round = (x, dp) => Number(x.toFixed(dp));
 
+// Uneven perturbations for the stability tests. A common factor would keep every rank
+// (and the sign of every logit), so rank-based numbers could never move; instead each
+// value, or each weight, gets its own sign.
+const uneven = (xs, eps, seed) => {
+  const rng = mulberry32(seed);
+  return xs.map(v => v * (1 + (rng() < 0.5 ? -eps : eps)));
+};
+const unevenModel = (m, eps, sign = 1) => ({
+  ...m,
+  w0: m.w0 * (1 + sign * eps),
+  w: m.w.map((v, j) => v * (1 + (j % 2 === 0 ? -sign : sign) * eps)),
+});
+const unevenRows = (rows, eps, seed) => {
+  const rng = mulberry32(seed);
+  return rows.map(r => {
+    const out = {...r};
+    for (const f of FEATURES) out[f] = r[f] * (1 + (rng() < 0.5 ? -eps : eps));
+    return out;
+  });
+};
+const differs = (a, b) => a.some((v, i) => v !== b[i]);
+
 test('part 2 page constants', () => {
   assert.equal(PSI_ALARM, 0.2);
   assert.ok(LEAK_NOISE_COLS >= 100 && LEAK_K >= 2 && LEAK_K < LEAK_NOISE_COLS);
@@ -329,15 +351,21 @@ test('every seed tried shows each leak, and honest noise-only scores average a c
 
 test('leakage scores are browser-stable', () => {
   const runs = leakageRuns({seed: LEAK_SEED});
+  let moved = 0;
   for (const k of ['select', 'answer', 'time']) {
     for (const side of ['leaky', 'honest']) {
       const {y, p} = runs[k][side];
       const a = round(auc(y, p), 3);
-      for (const e of [1 + 1e-12, 1 - 1e-12]) {
-        assert.equal(round(auc(y, p.map(v => v * e)), 3), a, `${k} ${side}`);
+      for (const seed of [1, 2, 3]) {
+        const q = uneven(p, 1e-12, seed);
+        assert.ok(differs(q, p), `${k} ${side} not perturbed`);
+        assert.equal(round(auc(y, q), 3), a, `${k} ${side}`);
       }
+      // The same uneven perturbation, made large, does move the score: the check can fail.
+      if (round(auc(y, uneven(p, 0.5, 1)), 3) !== a) moved++;
     }
   }
+  assert.equal(moved, 6);
 });
 
 // At PERM_SEED, mean drop in test AUC (± sd over PERM_REPEATS shuffles):
@@ -448,10 +476,14 @@ test('importance and shapley numbers are browser-stable', () => {
     ];
   };
   const shown = quote(model);
-  for (const e of [1 + 1e-12, 1 - 1e-12]) {
-    const m = {...model, w0: model.w0 * e, w: model.w.map(v => v * e)};
+  for (const sign of [1, -1]) {
+    const m = unevenModel(model, 1e-12, sign);
+    assert.ok(differs(predict(m, testRows), predict(model, testRows)));
     assert.deepEqual(quote(m), shown);
   }
+  // Large uneven weights change the importance numbers themselves, not only Shapley and PD.
+  const big = quote(unevenModel(model, 0.5));
+  assert.ok(differs(big.slice(0, 2 * FEATURES.length), shown.slice(0, 2 * FEATURES.length)));
 });
 
 test('group rates count the four cells and their rates', () => {
@@ -538,9 +570,12 @@ test('group rates are browser-stable', () => {
     return [A, B, B2].flatMap(r => [r.fpr, r.fnr, r.ppv, r.baseRate].map(v => round(v, 3)));
   };
   const shown = quote(g.A.p, g.B.p);
-  for (const e of [1 + 1e-12, 1 - 1e-12]) {
-    assert.deepEqual(quote(g.A.p.map(v => v * e), g.B.p.map(v => v * e)), shown);
+  for (const seed of [1, 2, 3]) {
+    const pA = uneven(g.A.p, 1e-12, seed), pB = uneven(g.B.p, 1e-12, seed + 10);
+    assert.ok(differs(pA, g.A.p) && differs(pB, g.B.p));
+    assert.deepEqual(quote(pA, pB), shown);
   }
+  assert.ok(differs(quote(uneven(g.A.p, 0.5, 1), uneven(g.B.p, 0.5, 11)), shown));
 });
 
 test('group rates with an empty cell are null', () => {
@@ -626,11 +661,34 @@ test('drift story', () => {
 
 test('drift numbers are browser-stable', () => {
   const b = weeklyBatches({weeks: DRIFT_WEEKS, speed: DRIFT_DEFAULT_SPEED, seed: DRIFT_SEED, n: DRIFT_N});
+  const m0 = fitLogistic(b[0]);
+  const m1 = retrain(b, ALARM_WEEK, {window: RETRAIN_WINDOW});
+  const ref1 = b.slice(ALARM_WEEK - RETRAIN_WINDOW, ALARM_WEEK).flat();
+  const accuracyOf = (m, rows) => {
+    const p = predict(m, rows);
+    return p.filter((v, i) => (v >= 0.5 ? 1 : 0) === rows[i].fail).length / rows.length;
+  };
+  const psiMaxOf = (ref, rows) => Math.max(...FEATURES.map(f => psi(ref.map(r => r[f]), rows.map(r => r[f]))));
+  // The same numbers as driftTimeline, worked from its parts so each part can be perturbed.
+  const quote = (models, rowsOf, retrainAt) => b.slice(1).map((_, i) => {
+    const w = i + 1, late = retrainAt !== null && w >= retrainAt;
+    return [round(accuracyOf(late ? models[1] : models[0], b[w]), 3),
+      round(psiMaxOf(late ? rowsOf(ref1, 100) : rowsOf(b[0], 100), rowsOf(b[w], w)), 2)];
+  });
+  const same = rows => rows;
   for (const retrainAt of [null, ALARM_WEEK]) {
-    const shown = driftTimeline(b, {retrainAt}).map(r => [round(r.accuracy, 3), round(r.psiMax, 2)]);
-    for (const e of [1 + 1e-12, 1 - 1e-12]) {
-      const got = driftTimeline(b, {retrainAt, perturb: e}).map(r => [round(r.accuracy, 3), round(r.psiMax, 2)]);
-      assert.deepEqual(got, shown);
+    const shown = quote([m0, m1], same, retrainAt);
+    assert.deepEqual(shown, driftTimeline(b, {retrainAt}).map(r => [round(r.accuracy, 3), round(r.psiMax, 2)]));
+    for (const sign of [1, -1]) {
+      const models = [unevenModel(m0, 1e-12, sign), unevenModel(m1, 1e-12, sign)];
+      assert.ok(differs(predict(models[0], b[1]), predict(m0, b[1])));
+      const rowsOf = (rows, seed) => unevenRows(rows, 1e-12, seed + (sign > 0 ? 0 : 500));
+      assert.ok(differs(rowsOf(b[1], 1).map(r => r.quiz), b[1].map(r => r.quiz)));
+      assert.deepEqual(quote(models, rowsOf, retrainAt), shown);
     }
+    // Made large, the same perturbations move both the accuracies and the PSI values.
+    const big = quote([unevenModel(m0, 0.5), unevenModel(m1, 0.5)], (rows, seed) => unevenRows(rows, 0.2, seed), retrainAt);
+    assert.ok(differs(big.map(r => r[0]), shown.map(r => r[0])));
+    assert.ok(differs(big.map(r => r[1]), shown.map(r => r[1])));
   }
 });
