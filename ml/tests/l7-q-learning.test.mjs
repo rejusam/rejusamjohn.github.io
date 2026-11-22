@@ -300,7 +300,7 @@ test('run in slices: training animates a few episodes per frame and matches the 
 });
 
 test('direct load of step 5 shows the trained table', async () => {
-  const { stage, svg } = stageFor(false);
+  const { stage, svg, controls } = stageFor(false);
   let t0 = performance.now();
   stage.show(4);
   let ms = performance.now() - t0;
@@ -308,7 +308,11 @@ test('direct load of step 5 shows the trained table', async () => {
   // straight after load the table is still being trained, and the stage says so
   assert.match(svg.attrs['aria-label'], /^Working out the table trained at the page's settings \(2000 episodes\)\.$/);
   assert.equal(shownQ(svg).length, 0);
+  const statusOf = () => all(controls).find((n) => (n.id || n.attrs.id) === 'q-learning-status').textContent;
+  assert.equal(statusOf(), 'working out the trained table…');
   await untilTrained(svg);
+  assert.doesNotMatch(statusOf(), /working out/);
+  assert.match(statusOf(), /^paused at episode \d+: press Run$|^finished: \d+ episodes$/);
   assert.deepEqual(shownQ(svg), expectQ(full.Q));
   assert.deepEqual(shownArrows(svg), Object.fromEntries(open.map((s) => [s, qGreedy(full.Q)[s]])));
   // no square differs: no dashed outline

@@ -440,6 +440,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   });
 
   const runStatus = () => {
+    if (waiting) return 'working out the trained table…';
     if (loop.running()) return 'training…';
     if (trainer.done()) return `finished: ${trainer.episode} episodes`;
     if (trainer.episode === 0) return 'table at 0: press Run';
