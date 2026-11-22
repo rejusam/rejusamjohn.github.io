@@ -314,29 +314,34 @@ const scored = (trainRows, testRows, features) => {
   return {y: labels(testRows), p: predict(m, testRows)};
 };
 
-// Test labels and scores for each mistake and its fix. Each scenario has its own rows.
-export function leakageRuns({seed}) {
+// Test labels and scores for each mistake and its fix, one piece at a time, so a page can
+// spread the work over several frames. Each yield hands back the runs so far; the select
+// scenario's honest side comes first (it needs only the first two pieces). Each scenario has
+// its own rows. Fitting draws no random numbers, so the order of the fits changes nothing.
+export function* leakageSteps({seed}) {
   const rng = mulberry32(seed);
+  const runs = {select: {}, answer: {}, time: {}};
   // select: the students' outcomes plus LEAK_NOISE_COLS pure-noise columns; the model sees
   // only the LEAK_K chosen noise columns. Choosing them on every row lets the test rows in.
   const sel = students({n: LEAK_SELECT_N, seed: seed + 100});
   const cols = Array.from({length: LEAK_NOISE_COLS}, (_, j) => `noise${j + 1}`);
   sel.forEach(r => { for (const c of cols) r[c] = randn(rng); });
   const selTrain = sel.slice(0, LEAK_SELECT_N / 2), selTest = sel.slice(LEAK_SELECT_N / 2);
-  const select = {
-    leaky: scored(selTrain, selTest, topColumns(sel, cols, LEAK_K)),
-    honest: scored(selTrain, selTest, topColumns(selTrain, cols, LEAK_K)),
-  };
+  yield runs;
+  runs.select.honest = scored(selTrain, selTest, topColumns(selTrain, cols, LEAK_K));
+  yield runs;
+  runs.select.leaky = scored(selTrain, selTest, topColumns(sel, cols, LEAK_K));
+  yield runs;
   // answer: a column written after the result, included vs dropped.
   const withResit = rows => rows.map(r => ({
     ...r, resit: rng() < (r.fail ? LEAK_RESIT.fail : LEAK_RESIT.pass) ? 1 : 0,
   }));
   const aTrain = withResit(students({n: N_TRAIN, seed: seed + 200}));
   const aTest = withResit(students({n: N_TEST, seed: seed + 201}));
-  const answer = {
-    leaky: scored(aTrain, aTest, [...FEATURES, 'resit']),
-    honest: scored(aTrain, aTest, FEATURES),
-  };
+  runs.answer.leaky = scored(aTrain, aTest, [...FEATURES, 'resit']);
+  yield runs;
+  runs.answer.honest = scored(aTrain, aTest, FEATURES);
+  yield runs;
   // time: rows in term order; the input–outcome link holds for LEAK_STABLE_TERMS terms,
   // then drifts (relinked). A random split mixes the later terms into training; the honest
   // split trains on the first three terms and tests on the last two.
@@ -346,11 +351,18 @@ export function leakageRuns({seed}) {
   const all = terms.flat();
   const nTest = N_TEST; // the last two terms
   const rand = splitRows(all, nTest / all.length, seed + 400);
-  const time = {
-    leaky: scored(rand.train, rand.test, FEATURES),
-    honest: scored(all.slice(0, all.length - nTest), all.slice(all.length - nTest), FEATURES),
-  };
-  return {select, answer, time};
+  runs.time.leaky = scored(rand.train, rand.test, FEATURES);
+  yield runs;
+  runs.time.honest = scored(all.slice(0, all.length - nTest), all.slice(all.length - nTest), FEATURES);
+  return runs;
+}
+
+// The same runs, all at once.
+export function leakageRuns({seed}) {
+  const it = leakageSteps({seed});
+  let r = it.next();
+  while (!r.done) r = it.next();
+  return r.value;
 }
 
 // Test AUC for each mistake (leaky) and its fix (honest).
