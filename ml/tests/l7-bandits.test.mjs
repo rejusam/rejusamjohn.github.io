@@ -180,6 +180,10 @@ test('regret read-outs equal averageRegret', () => {
   assert.equal(v['regret-01'], at(0.1, 500).toFixed(1));
   assert.equal(v['regret-05'], at(0.5, 500).toFixed(1));
   assert.deepEqual([v['regret-0'], v['regret-01'], v['regret-05']], ['172.9', '63.7', '95.8']);
+  // "Greedy's line is highest": at every pull, not only at 500.
+  for (let t = 0; t < 500; t++) {
+    assert.ok(curves[0].mean[t] >= curves[1].mean[t] && curves[0].mean[t] >= curves[2].mean[t], `pull ${t + 1}`);
+  }
   // The story: at pull 500, eps 0 most, eps 0.5 next, eps 0.1 least.
   assert.ok(at(0, 500) > at(0.5, 500) && at(0.5, 500) > at(0.1, 500));
   // Over the last 100 pulls eps 0.5's line rises more than eps 0.1's.
@@ -279,7 +283,7 @@ test('lesson page follows the contract', () => {
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>/);
   assert.doesNotMatch(html, /\son[a-z]+=/i);
   assert.equal((html.match(/<form class="q"/g) || []).length, 2);
-  assert.match(html, /Why does ε = 0 sometimes stay on a worse machine\?/);
+  assert.match(html, /Why does ε = 0 often stay on a worse machine\?/);
   assert.match(html, /What does regret measure\?/);
   // further reading, checked on the authors' page and the contents of their PDF
   assert.match(html, /Sutton &amp; Barto, <cite>Reinforcement Learning: An Introduction<\/cite> \(2nd ed\., MIT Press, 2018\), free online from the authors: Chapter 2, "Multi-armed Bandits"/);

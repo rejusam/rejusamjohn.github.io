@@ -56,7 +56,7 @@
     <header class="lesson-head">
         <p class="crumbs"><a href="/ml/">ML Explorer</a> · Level 7 · Reinforcement learning</p>
         <h1>Explore or exploit</h1>
-        <p class="promise">With one state and several actions of unknown worth, always pulling the best-looking one can lock onto a worse choice. A little exploring finds the best.</p>
+        <p class="promise">With one state and several actions of unknown worth, always pulling the best-looking one can lock onto a worse choice. A little exploring usually finds the best.</p>
         <p class="meta">About 10 minutes · Every payout, estimate and average is computed in your browser; the formulas are in The maths</p>
     </header>
 
@@ -82,7 +82,7 @@
             <h2>Four machines, hidden averages</h2>
             <p class="lede">There is one state here and four actions: pull machine A, B, C or D. Each pull pays a random amount around that machine's hidden average.</p>
             <div class="happening">
-                <p>Look at the bars. Each is a machine's estimate, Q: the average of what it has paid so far. A machine not yet pulled has Q = <span data-value="q-start">0</span>.</p>
+                <p>After a pull, a bar shows that machine's estimate, Q: the average of what it has paid so far. A machine not yet pulled has Q = <span data-value="q-start">0</span>.</p>
                 <p>From the start (or after "Reset"), press "Pull A", then "Pull D". A pays <span data-value="hand-a1">2.18</span> and D pays <span data-value="hand-d1">0.75</span>, so A looks better. Press both once more: A pays <span data-value="hand-a2">−0.13</span> and D <span data-value="hand-d2">1.96</span>. Now D's estimate, <span data-value="hand-qd2">1.36</span>, is above A's, <span data-value="hand-qa2">1.03</span>.</p>
                 <p>Note: one pull says little. Each machine's payouts come from its own fixed random draws, so "Reset" replays them.</p>
             </div>
@@ -99,8 +99,8 @@
             <p class="lede">Greedy choosing pulls the machine with the highest estimate every time; a tie goes to the first in A-to-D order. Here is one run of <span data-value="steps">500</span> pulls (seed <span data-value="greedy-seed">11</span>).</p>
             <div class="happening">
                 <p>Look at the rows under the bars: one mark per pull, left to right. Every estimate starts at <span data-value="q-start">0</span>, so A goes first. Each time the machine in use drops below <span data-value="q-start">0</span>, the next untried one, still at <span data-value="q-start">0</span>, is highest: B, then C, then D at pull <span data-value="greedy-d-at">11</span>.</p>
-                <p>D's one pull pays <span data-value="greedy-d-reward">−0.51</span>. C's estimate stays above that from then on, so D is never pulled again: C gets <span data-value="greedy-c-pulls">493</span> of <span data-value="steps">500</span> pulls. C is not the best machine.</p>
-                <p>This happens in most runs: <span data-value="stuck-0">82%</span> of <span data-value="seeds">200</span> seeded runs of greedy choosing ended on a machine that is not the best (the one pulled most in its last <span data-value="tail">100</span> pulls).</p>
+                <p>D's one pull pays <span data-value="greedy-d-reward">−0.51</span>. C's estimate stays above that from then on, so D is never pulled again: C gets <span data-value="greedy-c-pulls">493</span> of <span data-value="steps">500</span> pulls.</p>
+                <p>This happens in most runs: <span data-value="stuck-0">82%</span> of <span data-value="seeds">200</span> seeded runs of greedy choosing ended on a machine that is not the best (judged by the machine each run pulled most in its last <span data-value="tail">100</span> pulls).</p>
             </div>
         </li>
 
@@ -122,11 +122,11 @@
 
         <li class="step" id="step-4">
             <h2>Regret: the cost of not knowing</h2>
-            <p class="lede">Regret adds up, pull by pull, how much less the pulled machine pays on average than the best one. The page can count it: it has the hidden averages.</p>
+            <p class="lede">Regret adds up, pull by pull, how much less each pulled machine pays on average than the best one.</p>
             <div class="happening">
-                <p>Look at the three lines, each averaged over <span data-value="seeds">200</span> seeded runs of <span data-value="steps">500</span> pulls. At pull <span data-value="steps">500</span>, ε&nbsp;=&nbsp;<span data-value="eps-greedy">0</span> (dashed) has <span data-value="regret-0">172.9</span>, ε&nbsp;=&nbsp;<span data-value="eps-max">0.5</span> (dotted) <span data-value="regret-05">95.8</span> and ε&nbsp;=&nbsp;<span data-value="eps-default">0.1</span> (solid) the least, <span data-value="regret-01">63.7</span>.</p>
-                <p>Greedy's line is highest; in most runs it stays on a worse machine. Exploring costs too: ε&nbsp;=&nbsp;<span data-value="eps-max">0.5</span> pulls at random half the time, so its line keeps rising, <span data-value="rise-05">16.9</span> over the last <span data-value="tail">100</span> pulls against <span data-value="rise-01">7.1</span> for ε&nbsp;=&nbsp;<span data-value="eps-default">0.1</span>.</p>
-                <p>Note: regret uses the hidden averages, not the payouts, so luck does not move it.</p>
+                <p>Each line is averaged over <span data-value="seeds">200</span> seeded runs. At pull <span data-value="steps">500</span>, ε&nbsp;=&nbsp;<span data-value="eps-greedy">0</span> (dashed) has <span data-value="regret-0">172.9</span>, ε&nbsp;=&nbsp;<span data-value="eps-max">0.5</span> (dotted) <span data-value="regret-05">95.8</span> and ε&nbsp;=&nbsp;<span data-value="eps-default">0.1</span> (solid) the least, <span data-value="regret-01">63.7</span>.</p>
+                <p>Greedy's line is highest; in most runs it ends on a worse machine. Exploring costs too: ε&nbsp;=&nbsp;<span data-value="eps-max">0.5</span> pulls at random half the time, so its line keeps rising (<span data-value="rise-05">16.9</span> over the last <span data-value="tail">100</span> pulls, <span data-value="rise-01">7.1</span> for ε&nbsp;=&nbsp;<span data-value="eps-default">0.1</span>).</p>
+                <p>Note: a pull adds a gap in hidden averages, not its payout; payouts move regret only through which machines get pulled next.</p>
             </div>
             <details class="maths">
                 <summary>The maths</summary>
@@ -153,7 +153,7 @@
 
         <form class="q" id="q1" data-answer="locked">
             <fieldset>
-                <legend>Why does ε = 0 sometimes stay on a worse machine?</legend>
+                <legend>Why does ε = 0 often stay on a worse machine?</legend>
                 <label><input type="radio" name="q1" value="random"> With ε = 0 every pull goes to a machine picked at random</label>
                 <label><input type="radio" name="q1" value="locked"> It always pulls the highest estimate, so a machine whose early payouts were low may never be pulled again</label>
                 <label><input type="radio" name="q1" value="better"> The worse machine pays more than the best one on every pull</label>
@@ -175,7 +175,7 @@
             </fieldset>
             <p class="why" data-for="gap">Right. Each pull adds the best machine's hidden average minus the pulled machine's. Averaged over <span data-value="seeds">200</span> runs, ε&nbsp;=&nbsp;<span data-value="eps-default">0.1</span> had <span data-value="regret-01">63.7</span> by pull <span data-value="steps">500</span>.</p>
             <p class="why" data-for="count">Close, but a pull does not add 1. It adds the gap between the best machine's average and the pulled one's, so pulling a nearly-as-good machine adds little.</p>
-            <p class="why" data-for="payout">Regret uses the hidden averages, not the payouts, so a lucky or unlucky payout does not change it.</p>
+            <p class="why" data-for="payout">Regret adds the gap in hidden averages for each pull, not what the pull paid.</p>
             <p class="why" data-for="error">That is how wrong the estimates are. Regret counts what the choices cost: a run can have rough estimates for machines it rarely pulls and still have low regret.</p>
         </form>
     </section>
@@ -185,7 +185,7 @@
         <ul>
             <li>With one state and several actions, each machine's estimate is the average of what it has paid, updated one payout at a time.</li>
             <li>Always pulling the best-looking machine can lock onto a worse one: here greedy choosing did in <span data-value="stuck-0">82%</span> of <span data-value="seeds">200</span> runs.</li>
-            <li>A little exploring finds the best machine; too much keeps paying for random pulls. Regret measures the total cost of the choices.</li>
+            <li>A little exploring usually finds the best machine (ε&nbsp;=&nbsp;<span data-value="eps-default">0.1</span> ended on a worse one in only <span data-value="stuck-01">12.5%</span> of runs); too much keeps paying for random pulls. Regret measures the total cost of the choices.</li>
         </ul>
 
         <h3>Common misconceptions</h3>
