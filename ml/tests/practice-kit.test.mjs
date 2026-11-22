@@ -171,6 +171,19 @@ test('the printed numbers do not move when the model is nudged (browser-stable)'
   for (const f of FEATURES) assert.ok(Math.abs(RUN.psi[f] - PSI_ALARM) > 1e-9);
 });
 
+// Tiny test sets (found by search): nTest 1 holds one class only; nTest 2 with B 1 resamples one class only.
+const TINY_ONE_CLASS = {...S, nTest: 1, B: 1, steps: 5, repeats: 1};
+const TINY_NO_INTERVAL = {...S, nTest: 2, B: 1, steps: 5, repeats: 1};
+
+test('tiny test sets print a plain message instead of failing', () => {
+  const one = EXPECTED_OUTPUT(TINY_ONE_CLASS).split('\n');
+  assert.equal(one[2], 'The test rows need students who failed and students who passed: make N_TEST larger.');
+  assert.equal(one.length, 4);
+  const few = EXPECTED_OUTPUT(TINY_NO_INTERVAL);
+  assert.ok(few.includes('\nAUC 95% interval: too few test rows for an interval (all 1 resamples held one class only)\n'));
+  assert.ok(few.includes('\nAlarm: '));
+});
+
 test('changing one setting changes the output', () => {
   const fewer = {...S, steps: 50};
   assert.notEqual(EXPECTED_OUTPUT(fewer), EXPECTED_OUTPUT(S));

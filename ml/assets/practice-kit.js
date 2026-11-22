@@ -105,15 +105,24 @@ export function projectRun(settings = PROJECT_SETTINGS) {
 // ---- The printed text ----
 
 const n3 = x => x.toFixed(3);
+const NEED_BOTH = 'The test rows need students who failed and students who passed: make N_TEST larger.';
 
 // The exact text python3 project.py prints for a run.
 export function formatOutput(run, settings = PROJECT_SETTINGS) {
   const out = [];
   out.push(`Rows: ${run.rows.train} to train, ${run.rows.test} to test, ${run.rows.later} later`);
   out.push(`Baseline (always "${run.baseline}"): accuracy ${n3(run.baselineAcc)}`);
+  if (run.auc === null) {
+    out.push(NEED_BOTH);
+    return out.join('\n') + '\n';
+  }
   out.push(`Model: accuracy ${n3(run.acc)}, AUC ${n3(run.auc)}`);
-  const note = run.skipped ? `, ${run.skipped} skipped` : '';
-  out.push(`AUC 95% interval (${settings.B} bootstrap resamples${note}): ${n3(run.ci[0])} to ${n3(run.ci[1])}`);
+  if (run.ci[0] === null) {
+    out.push(`AUC 95% interval: too few test rows for an interval (all ${settings.B} resamples held one class only)`);
+  } else {
+    const note = run.skipped ? `, ${run.skipped} skipped` : '';
+    out.push(`AUC 95% interval (${settings.B} bootstrap resamples${note}): ${n3(run.ci[0])} to ${n3(run.ci[1])}`);
+  }
   out.push('Calibration on the test rows (bins of the predicted chance of failing):');
   out.push(`  ${'bin'.padEnd(10)}${'rows'.padStart(6)}${'predicted'.padStart(11)}${'observed'.padStart(10)}`);
   for (const b of run.calibration) {
@@ -345,6 +354,8 @@ def bootstrap(y, p, resamples, seed):
             skipped += 1  # one class only: no AUC
             continue
         scores.append(auc(yb, pb))
+    if not scores:
+        return None, None, skipped  # every resample held one class only
     scores.sort()
     return quantile(scores, 0.025), quantile(scores, 0.975), skipped
 
@@ -398,6 +409,7 @@ def psi(expected, actual, bins=PSI_BINS):
             while b < len(cuts) and x > cuts[b]:
                 b += 1
             counts[b] += 1
+        # An empty bin would make ln(a / e) infinite, so each share is at least 0.0001.
         return [max(c / len(xs), 1e-4) for c in counts]
 
     e = shares(expected)
@@ -423,11 +435,17 @@ def main():
     model = fit(train)
     p = predict(model, test)
     right = sum(1 for v, chance in zip(y, p) if (1 if chance >= THRESHOLD else 0) == v)
+    if auc(y, p) is None:
+        print("${NEED_BOTH}")
+        return
     print(f"Model: accuracy {fixed(right / len(y))}, AUC {fixed(auc(y, p))}")
 
     lo, hi, skipped = bootstrap(y, p, B, BOOT_SEED)
-    note = f", {skipped} skipped" if skipped else ""
-    print(f"AUC 95% interval ({B} bootstrap resamples{note}): {fixed(lo)} to {fixed(hi)}")
+    if lo is None:
+        print(f"AUC 95% interval: too few test rows for an interval (all {B} resamples held one class only)")
+    else:
+        note = f", {skipped} skipped" if skipped else ""
+        print(f"AUC 95% interval ({B} bootstrap resamples{note}): {fixed(lo)} to {fixed(hi)}")
 
     print("Calibration on the test rows (bins of the predicted chance of failing):")
     print(f"  {'bin':<10}{'rows':>6}{'predicted':>11}{'observed':>10}")
@@ -518,7 +536,7 @@ You need Python 3.8 or later. It uses the standard library only, so nothing need
 ## The files
 
 - \`students.csv\`: ${nTrain + nTest} invented students, one row each: hours studied, attendance (per cent), practice-quiz score (out of 10), and \`fail\` (1 if the student failed, 0 if they passed). About 3 in 10 fail. They were drawn with seed ${PROJECT_SEEDS.data}.
-- \`later.csv\`: ${nLater} more invented students who arrive after the model is built (seed ${PROJECT_SEEDS.later}), without the outcome column, because outcomes come later. Each input's centre has moved up by ${LATER_SHIFT} of its spread, so the drift check has something to find. Who fails was drawn first, so the move does not change it.
+- \`later.csv\`: ${nLater} more invented students who arrive after the model is built (seed ${PROJECT_SEEDS.later}), without the outcome column, because outcomes come later. Each input has been moved up by about half its spread (${LATER_SHIFT} of a spread before values are capped at the top of their range), so the drift check has something to find. Who fails was drawn first, so the move does not change it.
 - \`project.py\`: the project. The settings (\`N_TEST\`, \`ETA\`, \`STEPS\`, \`B\`, \`REPEATS\`) are near the top.
 - \`test_project.py\`: checks that the AUC equals a direct count over pairs, that every chance lies between 0 and 1, and that the split is the same every run.
 - \`README.md\`: this file.
@@ -544,7 +562,7 @@ The positive class is "fails": a student the model flags is one it predicts will
 - **AUC 95% interval**: the test rows are resampled with replacement ${settings.B} times and the AUC recomputed each time; the middle 95% of those values is the interval. It shows how much the AUC could move with a different set of test students.
 - **Calibration**: the test rows grouped by their predicted chance of failing. In each group, "predicted" is the average chance and "observed" the share who actually failed. When the two are close, the chances can be read as chances.
 - **Permutation importance**: how much the AUC drops when one input is shuffled, averaged over ${settings.repeats} shuffles. A big drop means the model relies on that input. It says nothing about what makes a student fail.
-- **Drift**: the population stability index (PSI) of each input in \`later.csv\` against the training rows. 0 means the same spread of values; larger means more change.
+- **Drift**: the population stability index (PSI) of each input in \`later.csv\` against the training rows. 0 means the same share of rows in each of the ten bins; larger means more change.
 - **Alarm**: printed when any PSI is ${PSI_ALARM} or more, a common rule of thumb, not a law. An alarm means the inputs have moved: check the model on recent students before trusting it.
 
 ## Try this
@@ -568,7 +586,7 @@ export function kitFiles(settings = PROJECT_SETTINGS) {
 export const WALKTHROUGH = [
   {title: 'Check that you have Python 3',
     commands: ['python3 --version'],
-    note: 'It should print Python 3.8 or later. If the command is not found, install Python 3 first, or try python --version.'},
+    note: 'It should print Python 3.8 or later. If the command is not found, install Python 3 first, or try python --version: if that works, type python instead of python3 in the steps below.'},
   {title: 'Make a folder for the project',
     commands: ['mkdir student-project', 'cd student-project'],
     note: 'Any folder works. Every command below runs inside it.'},

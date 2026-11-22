@@ -4,7 +4,7 @@ import {mulberry32, randn} from '../assets/maths.js';
 import {sigmoid, confusion} from '../assets/classify.js';
 import {
   FEATURES, STUDENT_RULES, students, splitRows, fitLogistic, predict,
-  rocCurve, prCurve, auc, bootstrap, reliabilityBins, brier, scaleProbs, fitTemperature,
+  rocCurve, prCurve, auc, bootstrap, bootstrapCI, reliabilityBins, brier, scaleProbs, fitTemperature,
   DATA_SEED, N_TRAIN, N_TEST, BOOT_B, BOOT_SEED, TEST_SEED, pageData,
 } from '../assets/practice.js';
 
@@ -693,8 +693,7 @@ test('drift numbers are browser-stable', () => {
   }
 });
 
-test('bootstrapCI draws the same resamples as bootstrap and scores one model', async () => {
-  const {bootstrapCI} = await import('../assets/practice.js');
+test('bootstrapCI draws the same resamples as bootstrap and scores one model', () => {
   const flat = pTest.map(() => 0.5); // a constant score has AUC exactly 0.5 on any resample
   const ci = bootstrapCI(yTest, pTest, {B: 200, seed: 4});
   assert.deepEqual(ci, bootstrapCI(yTest, pTest, {B: 200, seed: 4}));

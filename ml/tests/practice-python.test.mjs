@@ -38,7 +38,9 @@ test('kit compiles with feature_version (3, 8)', opts, () => {
 });
 
 test('python3 project.py prints EXPECTED_OUTPUT exactly', opts, () => {
-  for (const s of [PROJECT_SETTINGS, {...PROJECT_SETTINGS, steps: 50, B: 200, repeats: 3}]) {
+  for (const s of [PROJECT_SETTINGS, {...PROJECT_SETTINGS, steps: 50, B: 200, repeats: 3},
+    // tiny test sets: the plain messages instead of an error
+    {...PROJECT_SETTINGS, nTest: 1, B: 1, steps: 5, repeats: 1}, {...PROJECT_SETTINGS, nTest: 2, B: 1, steps: 5, repeats: 1}]) {
     within(s, dir => {
       const r = py(dir, ['project.py']);
       assert.equal(r.status, 0, r.stderr);
