@@ -6,9 +6,11 @@
 import {el, linearScale, axes, pathFrom, fmt} from './plot.js';
 
 const MINUS = '−';
-const signed = (v) => {
+// Printed step: a step that rounds to 0.00 prints "0.00" with no sign, so it never reads as a rise.
+export const signed = (v) => {
   const t = (Math.round(Math.abs(v) * 100) / 100).toFixed(2);
-  return (v < 0 && Number(t) !== 0 ? MINUS : '+') + t;
+  if (Number(t) === 0) return t;
+  return (v < 0 ? MINUS : '+') + t;
 };
 const plain = (v) => {
   const t = (Math.round(Math.abs(v) * 100) / 100).toFixed(2);
@@ -40,7 +42,7 @@ export function waterfallSteps(base, phi, features) {
   return out;
 }
 
-// Dot radius for a reliability bin: grows with the square root of n (area follows count),
+// Dot radius for a reliability bin: grows with the square root of n,
 // 0 for an empty bin so it is never drawn.
 export const MIN_R = 3;
 export const MAX_R = 12;
@@ -78,6 +80,7 @@ export function confusionGrid(g, {x = 0, y = 0, cell = 80} = {}) {
     const counts = [[tp, fn], [fp, tn]]; // [row][col]: row fails/passes, col flagged/not flagged
     const right = [[true, false], [false, true]];
     const names = [['true positive', 'false negative'], ['false positive', 'true negative']];
+    const words = [['caught', 'missed'], ['false alarm', 'cleared']]; // short plain names under each count
     el('text', {class: 'pv-axis', x: x + lead + cell, y: y + 10, 'text-anchor': 'middle', text: 'Model said'}, r);
     CONFUSION_LABELS.cols.forEach((label, c) => {
       el('text', {class: 'pv-label', x: x + lead + c * cell + cell / 2, y: y + head - 8, 'text-anchor': 'middle', text: label}, r);
@@ -93,8 +96,8 @@ export function confusionGrid(g, {x = 0, y = 0, cell = 80} = {}) {
         const cy = y + head + i * cell;
         const g1 = el('g', {class: 'pv-cell' + (right[i][c] ? ' pv-right' : ' pv-wrong'), 'data-cell': names[i][c]}, r);
         el('rect', {class: 'pv-cell-bg', x: cx + 1, y: cy + 1, width: cell - 2, height: cell - 2, rx: 3}, g1);
-        el('text', {class: 'pv-count', x: cx + cell / 2, y: cy + cell / 2 + 2, 'text-anchor': 'middle', text: String(counts[i][c])}, g1);
-        el('text', {class: 'pv-cell-name', x: cx + cell / 2, y: cy + cell - 9, 'text-anchor': 'middle', text: names[i][c]}, g1);
+        el('text', {class: 'pv-count', x: cx + cell / 2, y: cy + cell / 2 + 8, 'text-anchor': 'middle', text: String(counts[i][c])}, g1);
+        el('text', {class: 'pv-cell-name', x: cx + cell / 2, y: cy + 17, 'text-anchor': 'middle', text: words[i][c]}, g1);
       }
     }
   }
@@ -102,7 +105,8 @@ export function confusionGrid(g, {x = 0, y = 0, cell = 80} = {}) {
 }
 
 // Curves in a box {x, y, w, h} on a 0..1 square. series: [{points: [[x, y], ...], dashed}].
-// The first series is solid cyan; a second is violet and dashed, so they differ without colour.
+// The first series is solid cyan; every later series is violet and always dashed, so they differ
+// without colour. An optional series label is printed at the end of its line.
 // dot {x, y} is the threshold marker: a ring with a cross-hair, not just a coloured blob.
 export function curvePlot(g, box, {xLabel = '', yLabel = '', diagonal = false} = {}) {
   const r = root(g, 'pv-curve');
@@ -116,8 +120,13 @@ export function curvePlot(g, box, {xLabel = '', yLabel = '', diagonal = false} =
       el('path', {class: 'pv-diagonal', d: pathFrom([[0, 0], [1, 1]], xs, ys)}, r);
     }
     series.forEach((s, i) => {
-      const dashed = s.dashed !== undefined ? s.dashed : i > 0;
+      const dashed = i > 0 || s.dashed === true;
       el('path', {class: `pv-line pv-s${i % 2}` + (dashed ? ' pv-dashed' : ''), d: pathFrom(s.points || [], xs, ys)}, r);
+      const last = (s.points || []).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])).pop();
+      if (s.label && last) {
+        const px = xs(last[0]);
+        el('text', {class: `pv-series-label pv-s${i % 2}-text`, x: Math.min(px, box.x + box.w) - 12, y: ys(last[1]) + (i % 2 ? 16 : -8), 'text-anchor': 'end', text: s.label}, r);
+      }
     });
     if (dot && Number.isFinite(dot.x) && Number.isFinite(dot.y)) {
       const px = xs(dot.x);
@@ -140,8 +149,8 @@ export function reliabilityPlot(g, box) {
     clear();
     axes(r, xs, ys, {xLabel: 'Predicted probability of failing', yLabel: 'Share who failed'});
     el('path', {class: 'pv-diagonal', d: pathFrom([[0, 0], [1, 1]], xs, ys)}, r);
-    el('text', {class: 'pv-note', x: xs(0.98), y: ys(0.98) + 16, 'text-anchor': 'end', text: 'perfectly calibrated'}, r);
-    const live = bins.filter((b) => b.n > 0 && b.meanP !== null && b.observed !== null);
+    el('text', {class: 'pv-note', x: xs(0.98), y: ys(0.08), 'text-anchor': 'end', text: 'perfectly calibrated'}, r);
+    const live = bins.filter((b) => b.n > 0 && Number.isFinite(b.meanP) && Number.isFinite(b.observed));
     const nMax = live.reduce((m, b) => Math.max(m, b.n), 0);
     if (live.length > 1) {
       el('path', {class: 'pv-line pv-s0', d: pathFrom(live.map((b) => [b.meanP, b.observed]), xs, ys)}, r);
@@ -189,7 +198,7 @@ export function waterfall(g, box) {
     steps.forEach((s, k) => {
       const i = k + 1;
       const y = rowY(i);
-      const up = s.to >= s.from;
+      const up = Math.round((s.to - s.from) * 100) >= 0; // same rounding as the printed value
       const a = xs(s.from);
       const b = xs(s.to);
       const tip = Math.min(8, Math.abs(b - a));

@@ -4003,7 +4003,10 @@ html:not(.js) .hub-demo {
 .pv-axis { fill: var(--ml-muted); font-size: 11px; }
 .pv-note { fill: var(--ml-muted); font-size: 11px; }
 .pv-count { fill: var(--ml-strong); font-size: 22px; font-weight: 600; }
-.pv-cell-name { fill: var(--ml-muted); font-size: 9px; }
+.pv-cell-name { fill: var(--ml-muted); font-size: 10px; }
+.pv-series-label { font-size: 11px; font-weight: 600; }
+.pv-s0-text { fill: var(--ml-cyan); }
+.pv-s1-text { fill: var(--ml-violet); }
 .pv-cell-bg { fill: var(--ml-surface); stroke: var(--ml-line); stroke-width: 1; }
 .pv-right .pv-cell-bg { stroke: var(--ml-cyan); stroke-width: 2.5; }
 .pv-wrong .pv-cell-bg { stroke: var(--ml-violet); stroke-width: 1.5; stroke-dasharray: 5 3; }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {waterfallSteps, binRadius, CONFUSION_LABELS, toXY, confusionGrid, curvePlot, reliabilityPlot, waterfall} from '../assets/practice-view.js';
+import {signed, waterfallSteps, binRadius, CONFUSION_LABELS, toXY, confusionGrid, curvePlot, reliabilityPlot, waterfall} from '../assets/practice-view.js';
 
 // A minimal stand-in for the DOM: enough for el() and the views, no dependencies.
 function fakeDocument() {
@@ -60,6 +60,10 @@ test('confusion labels name fails and passes', () => {
   v.update({tp: 12, fp: 3, tn: 40, fn: 5});
   const t = texts(g);
   for (const s of ['fails', 'passes', 'flagged', 'not flagged', '12', '3', '40', '5']) assert.ok(t.includes(s), s);
+  // each count sits in its own cell
+  const cellOf = (n, name) => n.children.flatMap(function walk(c) { return [c, ...c.children.flatMap(walk)]; }).find((c) => c.attrs['data-cell'] === name);
+  const countIn = (name) => cellOf(g, name).children.find((c) => c.attrs.class === 'pv-count').textContent;
+  assert.deepEqual(['true positive', 'false negative', 'false positive', 'true negative'].map(countIn), ['12', '5', '3', '40']);
   const n = g.children[0].children.length;
   v.update({tp: 1, fp: 2, tn: 3, fn: 4});
   assert.equal(g.children[0].children.length, n); // redraw, not append
@@ -97,6 +101,36 @@ test('views redraw on repeated update and skip empty bins', () => {
   assert.equal(count(g3, 'rect') + count(g3, 'polygon'), rects);
   wf.clear();
   assert.equal(texts(g3).length, 0);
+});
+
+test('a step that rounds to zero prints without a sign and points the same way as it reads', () => {
+  assert.equal(signed(-0.004), '0.00');
+  assert.equal(signed(0.004), '0.00');
+  assert.equal(signed(-0.1), '−0.10');
+  assert.equal(signed(0.2), '+0.20');
+  const g = fakeDocument();
+  const wf = waterfall(g, {x: 0, y: 0, w: 400, h: 200});
+  wf.update({base: 0.3, phi: {a: -0.004, b: 0.3}, features: ['a', 'b']});
+  assert.ok(texts(g).includes('0.00'));
+  assert.ok(!texts(g).includes('+0.00') && !texts(g).includes('−0.00'));
+  const all = (n) => [n, ...n.children.flatMap(all)];
+  const steps = all(g).filter((n) => /pv-step/.test(n.attrs.class || ''));
+  assert.match(steps[0].attrs.class, /pv-up/); // rounds to zero: not drawn as a fall
+});
+
+test('a second series is always dashed and labels are printed', () => {
+  const g = fakeDocument();
+  const cp = curvePlot(g, {x: 40, y: 10, w: 300, h: 220}, {});
+  cp.update({series: [{points: [[0, 0], [1, 1]], label: 'one'}, {points: [[0, 1], [1, 0]], dashed: false, label: 'two'}]});
+  const all = (n) => [n, ...n.children.flatMap(all)];
+  const lines = all(g).filter((n) => /pv-line/.test(n.attrs.class || ''));
+  assert.ok(!/pv-dashed/.test(lines[0].attrs.class));
+  assert.match(lines[1].attrs.class, /pv-dashed/);
+  assert.ok(texts(g).includes('one') && texts(g).includes('two'));
+  // bins with undefined fields are skipped, not drawn at NaN
+  const g2 = fakeDocument();
+  reliabilityPlot(g2, {x: 0, y: 0, w: 100, h: 100}).update({bins: [{n: 4}, {n: 5, meanP: 0.5, observed: 0.4}]});
+  assert.equal(count(g2, 'circle'), 1);
 });
 
 test('source has no innerHTML', () => {
