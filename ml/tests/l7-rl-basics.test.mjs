@@ -106,6 +106,11 @@ test('average returns and hazard share match the page', () => {
   // The story: the walker averages below zero, the arrows well above; hazard endings
   // are common enough to drag the walker's mean below zero.
   assert.ok(avg.walk.mean < 0 && avg.hand.mean > avg.walk.mean);
+  // Step 4: "The hazard's -10 pulls its average below zero": with the hazard's -10 taken
+  // out of every hazard ending, the walker's mean would be above zero (+0.692 here).
+  const noHazard = avg.walk.mean + (10 * avg.walk.ends.hazard) / avg.n;
+  assert.ok(noHazard > 0);
+  close(noHazard, 0.692, 'mean without the hazard reward');
   const v = S.averageValues(avg);
   assert.equal(v['avg-walk'], '−3.29');
   assert.equal(v['avg-hand'], '9.30');
@@ -167,7 +172,7 @@ test('readout lines follow the episode move by move', () => {
   assert.deepEqual(S.readout(ep, 9), ['move 9 of 9: down', 'reward −10: hazard', 'return G = −10.8']);
   const hand = S.handEpisode();
   assert.deepEqual(S.readout(hand, 8), ['move 8 of 8: right', 'reward +10: goal', 'return G = 9.3']);
-  // Every line fits the panel at phone size (about 19 characters).
+  // Every line fits the panel at phone size: at most 24 characters (15-unit text, about 176 units wide).
   for (const e of [ep, hand]) for (let k = 0; k <= e.actions.length; k++) for (const line of S.readout(e, k)) assert.ok(line.length <= 24, line);
   assert.deepEqual(S.strip(ep, 3), ['−0.1', '−0.1', '−0.1']);
   assert.deepEqual(S.strip(hand, 8), ['−0.1', '−0.1', '−0.1', '−0.1', '−0.1', '−0.1', '−0.1', '+10']);

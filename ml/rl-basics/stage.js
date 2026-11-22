@@ -288,7 +288,8 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     const view = createGridView(gridG, WORLD, { cell: CELL });
     const shown = step === 4 ? ep.actions.length : k;
     view.draw({
-      agent: step === 4 ? ep.states[0] : ep.states[shown],
+      // Step 5 draws no agent dot: tag 1 marks the state.
+      agent: step === 4 ? null : ep.states[shown],
       path: ep.states.slice(0, shown + 1),
       policy: arrows ? HAND_POLICY : null,
     });
@@ -315,9 +316,11 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       });
       const centre = (s) => s.split(',').map(Number);
       const corner = (s) => { const [r, c] = centre(s); return [c * CELL + 10, r * CELL + 10]; };
+      // Tight in the top-left of the goal's square, clear of the diamond and of the +10 label.
+      const goalCorner = (s) => { const [r, c] = centre(s); return [c * CELL + 8, r * CELL + 8]; };
       tag(svg, ...corner(ep.states[0]), 1);
       tag(svg, ...corner('3,0'), 2);
-      tag(svg, ...corner(at('far')), 3);
+      tag(svg, ...goalCorner(at('far')), 3);
       tag(svg, ...corner('0,2'), 4);
       tag(svg, sumX + 6, sumY - 5, 5);
       label(svg, sumX + 18, sumY, `= ${num(returnOf(ep))}`, { fill: STRONG, weight: 700 });
@@ -330,7 +333,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     label(side, PANEL_X, 22, arrows ? 'following the arrows' : 'random walker', { fill: STRONG, weight: 700 });
     lines.forEach((t, i) => label(side, PANEL_X, 52 + i * 24, t, { fill: i === 2 ? STRONG : MUTED, weight: i === 2 && ended ? 700 : 400 }));
     const who = arrows ? 'Following the hand-written arrows' : 'The random walker';
-    const arrowsNote = arrows ? ' Arrows on every open square show the policy.' : '';
+    const arrowsNote = arrows ? ' Arrows on every square that is not a wall, goal or the hazard show the policy.' : '';
     return `${who} on the grid: start bottom left, walls in grey, goals +3 and +10 as diamonds, the hazard −10 as a cross.${arrowsNote} ${lines.join('; ')}.`;
   }
 
@@ -373,10 +376,10 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       const y = 196 + i * 28;
       label(svg, 0, y + 13, name);
       const w = (count / n) * 230;
-      el('rect', { x: 190, y, width: w, height: 16, fill: VIOLET, 'fill-opacity': 0.35, stroke: VIOLET, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, svg);
-      label(svg, 190 + w + 4, y + 13, share, { fill: STRONG });
+      el('rect', { x: 200, y, width: w, height: 16, fill: VIOLET, 'fill-opacity': 0.35, stroke: VIOLET, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, svg);
+      label(svg, 200 + w + 4, y + 13, share, { fill: STRONG });
     });
-    el('line', { x1: 190, y1: 192, x2: 190, y2: 304, stroke: LINE, 'stroke-width': 1 }, svg);
+    el('line', { x1: 200, y1: 192, x2: 200, y2: 304, stroke: LINE, 'stroke-width': 1 }, svg);
     return `Average return over ${n} episodes each: random walker ${v['avg-walk']}, following the arrows ${v['avg-hand']}. The walker's episodes ended in the hazard ${v['share-hazard']}, at the +3 goal ${v['share-near']}, at the +10 goal ${v['share-far']}, and ${v['share-stopped']} were stopped at ${MAX_MOVES} moves.`;
   }
 

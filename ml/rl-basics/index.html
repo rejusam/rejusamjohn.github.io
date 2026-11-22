@@ -80,22 +80,22 @@
     <ol class="steps">
         <li class="step" id="step-1">
             <h2>No answers, only rewards</h2>
-            <p class="lede">Nobody here says which move is right. An agent, the program that moves, acts on a grid, and the world replies to each move with a number: a reward.</p>
+            <p class="lede">Nobody here says which move is right. An agent, the program that moves, acts on a grid. After each move the world gives the new state, here a square, and a number: a reward.</p>
             <div class="happening">
                 <p>Look at the grid. The agent (the cyan dot) starts on the outlined square, bottom left. Grey squares are walls. The diamonds are two goals, <span data-value="near-reward">+3</span> and <span data-value="far-reward">+10</span>; the cross is the hazard, <span data-value="hazard-reward">−10</span>.</p>
-                <p>Every move gives a reward of <span data-value="step-cost">−0.1</span>, even one into a wall or the edge, which leaves the agent where it is. A move onto a goal or the hazard gives its number instead and ends the run.</p>
-                <p>From the start, press "Step". The agent here is a random walker; its first move is <span data-value="walk-first">down</span>, into the edge, so it stays put and gets <span data-value="step-cost">−0.1</span>.</p>
+                <p>Every move gives a reward of <span data-value="step-cost">−0.1</span>, even one into a wall or the edge (the agent stays put). A move onto a goal or the hazard gives its number instead and ends the run.</p>
+                <p>From the start, press "Step". This random walker's first move is <span data-value="walk-first">down</span>, into the edge: it stays put and gets <span data-value="step-cost">−0.1</span>.</p>
             </div>
         </li>
 
         <li class="step" id="step-2">
             <h2>One episode, one return</h2>
-            <p class="lede">An episode is one run from the start until a goal or the hazard. Here is the random walker's.</p>
+            <p class="lede">An episode is one run from the start until a goal or the hazard (or until the page stops it after <span data-value="max-moves">50</span> moves). Here is the random walker's.</p>
             <div class="happening">
-                <p>Look at the dashed line, the walker's path. Each move is chosen at random, the four directions equally likely, from fixed random draws (a seed), so the episode is the same every time.</p>
+                <p>Look at the dashed line, the walker's path. Each move is chosen at random, from fixed random draws (a seed), so the episode is the same every time.</p>
                 <p>It took <span data-value="walk-moves">9</span> moves, <span data-value="walk-bumps">4</span> of them into a wall or the edge, and ended in <span data-value="walk-end">the hazard</span>.</p>
-                <p>Its return, G, is all its rewards (under the grid) added up: <span data-value="walk-sum">8 × (−0.1) + (−10) = −10.8</span>. "Run" replays the episode move by move.</p>
-                <p>Note: here a late reward counts as much as an early one; Rewards now and later, two lessons on, changes that.</p>
+                <p>Its return, G, is all its rewards (under the grid) added up: <span data-value="walk-sum">8 × (−0.1) + (−10) = −10.8</span>. "Run" replays it move by move.</p>
+                <p>Note: here a late reward counts as much as an early one; "Rewards now and later", two lessons on, changes that.</p>
             </div>
             <details class="maths">
                 <summary>The maths</summary>
@@ -109,9 +109,9 @@
             <h2>A policy: arrows to follow</h2>
             <p class="lede">A policy is a rule that gives an action, here a move, for every square. These arrows are one, written by hand.</p>
             <div class="happening">
-                <p>Look at the arrows, one on each of the <span data-value="hand-arrows">19</span> open squares. Each points along a shortest route to the <span data-value="far-reward">+10</span> goal that never enters the hazard or the <span data-value="near-reward">+3</span> goal.</p>
+                <p>Look at the arrows, one on each of the <span data-value="hand-arrows">19</span> squares that are not walls, goals or the hazard. Each points along a shortest route to the <span data-value="far-reward">+10</span> goal that never enters the hazard or the <span data-value="near-reward">+3</span> goal.</p>
                 <p>From the start the agent follows them: <span data-value="hand-route">up 4 times, then right 4 times</span>, <span data-value="hand-moves">8</span> moves.</p>
-                <p>The first <span data-value="hand-cost-moves">7</span> moves give <span data-value="step-cost">−0.1</span> each, and the last gives <span data-value="far-reward">+10</span> instead, so G = <span data-value="hand-sum">7 × (−0.1) + 10 = 9.3</span>. The walker's episode returned <span data-value="walk-return">−10.8</span>.</p>
+                <p>The first <span data-value="hand-cost-moves">7</span> moves give <span data-value="step-cost">−0.1</span> each, and the last gives <span data-value="far-reward">+10</span> instead, so G = <span data-value="hand-sum">7 × (−0.1) + 10 = 9.3</span>.</p>
                 <p>Note: moves here never slip, so these arrows give the same episode every time.</p>
             </div>
             <details class="maths">
@@ -122,7 +122,7 @@
 
         <li class="step" id="step-4">
             <h2>Many episodes, on average</h2>
-            <p class="lede">One episode can be lucky or unlucky, so the page runs each <span data-value="episodes">1000</span> times, each with its own seed, and averages the returns.</p>
+            <p class="lede">One episode can be lucky or unlucky, so the page runs each <span data-value="episodes">1000</span> times (the walker with a new seed each time) and averages the returns.</p>
             <div class="happening">
                 <p>Look at the top bars. On average the random walker's return is <span data-value="avg-walk">−3.29</span>. The arrows average <span data-value="avg-hand">9.30</span>: all their episodes are the same.</p>
                 <p>In the lower bars, <span data-value="share-hazard">39.8%</span> of the walker's episodes ended in the hazard, <span data-value="share-near">46.5%</span> at the <span data-value="near-reward">+3</span> goal and <span data-value="share-far">7.7%</span> at the <span data-value="far-reward">+10</span> goal. The hazard's <span data-value="hazard-reward">−10</span> pulls its average below zero.</p>
@@ -140,11 +140,11 @@
             <h2>The words for what you saw</h2>
             <p class="lede">Six words name the parts of this picture; each number in brackets is a tag on it.</p>
             <div class="happening">
-                <p>State (1): where the agent is, here its square. Action (2): one move, up, right, down or left.</p>
-                <p>Reward (3): the number the world gives back after a move, such as <span data-value="far-reward">+10</span> at this goal. Episode (4): one run from the start to a goal or the hazard, the dashed line.</p>
+                <p>State (1): where the agent is. Action (2): one move, up, right, down or left.</p>
+                <p>Reward (3): the number the world gives after a move, such as <span data-value="far-reward">+10</span> at this goal. Episode (4): one run from the start to its end, the dashed line.</p>
                 <p>Return (5): the episode's rewards added up, <span data-value="hand-return">9.3</span> here. Policy (6): the rule that chooses the action in each state, here the arrows.</p>
                 <p>The aim of reinforcement learning is a policy with a high average return, found from rewards alone.</p>
-                <p>The next lesson, Explore or exploit, starts simpler: one state and a few actions of unknown worth.</p>
+                <p>The next lesson, Explore or exploit, starts simpler: one state, and a few actions of unknown worth.</p>
             </div>
         </li>
     </ol>
@@ -174,7 +174,7 @@
                 <label><input type="radio" name="q2" value="always"> A return is always negative until the agent has been trained</label>
                 <label><input type="radio" name="q2" value="goal"> The goals sometimes give less than zero</label>
             </fieldset>
-            <p class="why" data-for="hazard">Right. The seeded walker's episode ended in the hazard with <span data-value="walk-return">−10.8</span>, and <span data-value="share-hazard">39.8%</span> of its <span data-value="episodes">1000</span> episodes ended there, so its average is <span data-value="avg-walk">−3.29</span>. Long walks add up costs too.</p>
+            <p class="why" data-for="hazard">Right. The seeded walker's episode ended in the hazard with <span data-value="walk-return">−10.8</span>, and <span data-value="share-hazard">39.8%</span> of its <span data-value="episodes">1000</span> episodes ended there; its average over <span data-value="episodes">1000</span> episodes is <span data-value="avg-walk">−3.29</span>. Long walks add up costs too.</p>
             <p class="why" data-for="random">The rewards are fixed by the grid: <span data-value="step-cost">−0.1</span> a move and each goal's or hazard's own number. Only the walker's moves are random.</p>
             <p class="why" data-for="always">The hand-written arrows were never trained, and their return is <span data-value="hand-return">9.3</span>. The return depends on the moves made, not on training.</p>
             <p class="why" data-for="goal">The goals always give <span data-value="near-reward">+3</span> and <span data-value="far-reward">+10</span>. The negative numbers are the cost of each move and the hazard.</p>
