@@ -83,7 +83,7 @@
             <p class="lede">Value iteration in <a href="/ml/discounting/">Rewards now and later</a> used the grid's rules. Q-learning is given no rules: after each move it gets only the square the move landed on and the reward.</p>
             <div class="happening">
                 <p>Look at the dashed path, the first training episode, with its moves listed beside the grid. It took <span data-value="first-moves">7</span> moves. <span data-value="first-bumps">2</span> of them hit the edge and stayed put, still costing <span data-value="step-cost">−0.1</span>, and the last went into the <span data-value="hazard-reward">−10</span> hazard, so the return was <span data-value="first-return">−10.6</span>.</p>
-                <p>During training most moves are picked at random (step 4 explains). From thousands of such episodes, Q-learning can still work out the best move on each square, with no map at all.</p>
+                <p>During training most moves are picked at random (step 4 explains). From <span data-value="episodes">2000</span> such episodes, Q-learning can still work out the best move on each square, with no map at all.</p>
             </div>
         </li>
 
@@ -117,7 +117,7 @@
             <h2>Training</h2>
             <p class="lede">Press "Run" to train for <span data-value="episodes">2000</span> episodes. On each move, with chance ε (epsilon) <span data-value="eps">0.8</span> the move is picked at random; otherwise the agent follows the arrow.</p>
             <div class="happening">
-                <p>Under the grid, the cyan line is the return from following the arrows from the start, with no random moves: <span data-value="ret-none">−5.0</span> at first (no exit in <span data-value="max-steps">50</span> moves), <span data-value="ret-near">2.9</span> at the +3 goal from episode <span data-value="near-from">5</span>, and <span data-value="ret-far">9.3</span> at the +10 goal from episode <span data-value="far-from">275</span> on. No arrow changes after episode <span data-value="settle-at">602</span>.</p>
+                <p>As it trains, the cyan line under the grid is the return from following the arrows from the start, with no random moves: <span data-value="ret-none">−5.0</span> at first (no exit in <span data-value="max-steps">50</span> moves), <span data-value="ret-near">2.9</span> at the +3 goal from episode <span data-value="near-from">5</span>, and <span data-value="ret-far">9.3</span> at the +10 goal from episode <span data-value="far-from">275</span> on. No arrow changes after episode <span data-value="settle-at">602</span>.</p>
                 <p>The violet dashed line is the training return, averaged over the last <span data-value="smooth">100</span> episodes. With about <span data-value="eps-tenths">8</span> moves in 10 random, it never rises above <span data-value="smooth-max">2.2</span>.</p>
                 <p>Note: both returns add rewards without γ.</p>
             </div>
@@ -131,11 +131,11 @@
 
         <li class="step" id="step-5">
             <h2>Compare with value iteration</h2>
-            <p class="lede">Once trained, the arrows match value iteration's (γ <span data-value="gamma">0.9</span>) on all <span data-value="agree-default">19</span> squares. In most runs, not all: <span data-value="match-count">18</span> of seeds 1 to <span data-value="match-seeds">20</span> agree everywhere.</p>
+            <p class="lede">Once trained, every arrow is one of value iteration's best moves (γ <span data-value="gamma">0.9</span>), on all <span data-value="agree-default">19</span> squares. In most runs, not all: <span data-value="match-count">18</span> of seeds 1 to <span data-value="match-seeds">20</span> do so everywhere.</p>
             <div class="happening">
-                <p>Training moves were mostly random, yet these are the best moves: the target always takes the landing square's biggest number.</p>
-                <p>Now set "ε" to <span data-value="eps-low">0.1</span> and press "Run". With so little exploring, only <span data-value="low-far">2</span> of <span data-value="episodes">2000</span> episodes reach the +10, and the arrows from the start settle on the +3 in <span data-value="low-moves">2</span> moves; only <span data-value="low-agree">6</span> of <span data-value="open-squares">19</span> squares agree: the trade-off from <a href="/ml/bandits/">Explore or exploit</a>. Either slider or "Reset" clears the table to 0.</p>
-                <p>Note: learning the best moves while making others is called off-policy learning.</p>
+                <p>Most training moves were random, yet the arrows on arrival are best moves: the target takes the landing square's top number.</p>
+                <p>Set "ε" to <span data-value="eps-low">0.1</span> and press "Run". With little exploring, only <span data-value="low-far">2</span> of <span data-value="episodes">2000</span> episodes reach the +10, the arrows from the start settle on the +3, and <span data-value="low-agree">9</span> of <span data-value="open-squares">19</span> are on a best move: the trade-off from <a href="/ml/bandits/">Explore or exploit</a>. A slider or "Reset" clears the table.</p>
+                <p>Note: on <span data-value="vi-ties">5</span> squares two moves tie as best. Learning best moves while making others is called off-policy learning.</p>
             </div>
             <details class="maths">
                 <summary>The maths</summary>
@@ -145,7 +145,7 @@
 
         <li class="step" id="step-6">
             <h2>Too many squares for a table</h2>
-            <p class="lede">This grid needs <span data-value="q-count">76</span> numbers. A board game or a camera image has far more states than any table could list, and most of them are never seen at all.</p>
+            <p class="lede">This grid needs <span data-value="q-count">76</span> numbers. A board game, or a task seen through a camera, has far more states than any table could list, and most of them are never seen at all.</p>
             <div class="happening">
                 <p>Deep Q-learning replaces the table with a neural network (see <a href="/ml/neurons/">Neurons</a>): the state goes in, one number per move comes out, and the network is trained towards the same target.</p>
                 <p>Note: this page builds no network; for a grid this small the table is enough.</p>
@@ -175,11 +175,11 @@
             <fieldset>
                 <legend>Why keep ε above 0 while training?</legend>
                 <label><input type="radio" name="q2" value="bigger"> Random moves make each update bigger</label>
-                <label><input type="radio" name="q2" value="unfound"> Without random moves, a move that looks worse now may never be tried, so a reward it leads to can stay unfound</label>
+                <label><input type="radio" name="q2" value="unfound"> Without enough random moves, a move that looks worse now may be tried too rarely, so the value of a better route never reaches the start</label>
                 <label><input type="radio" name="q2" value="frozen"> Without random moves the table cannot change</label>
                 <label><input type="radio" name="q2" value="arrows"> The arrows then include random moves</label>
             </fieldset>
-            <p class="why" data-for="unfound">Right. At the page's other settings, ε 0 and ε <span data-value="eps-low">0.1</span> both leave the arrows from the start on the +3, with <span data-value="zero-agree">6</span> and <span data-value="low-agree">6</span> squares agreeing with value iteration; ε <span data-value="eps">0.8</span> finds the +10 route.</p>
+            <p class="why" data-for="unfound">Right. At the page's other settings, ε 0 and ε <span data-value="eps-low">0.1</span> both leave the arrows from the start on the +3: in <span data-value="episodes">2000</span> episodes the +10 was reached only <span data-value="zero-far">2</span> and <span data-value="low-far">2</span> times, and only <span data-value="zero-agree">9</span> and <span data-value="low-agree">9</span> arrows are on a best move. ε <span data-value="eps">0.8</span> finds the +10 route.</p>
             <p class="why" data-for="bigger">The step size η sets how far a number moves. ε only sets how often a move is picked at random.</p>
             <p class="why" data-for="frozen">Every move changes one number, random or not. Without random moves, the moves made are only the ones the arrows choose.</p>
             <p class="why" data-for="arrows">The arrows always show the biggest number on each square. ε only changes which moves are made while training.</p>
@@ -191,7 +191,7 @@
         <ul>
             <li>Q-learning keeps a number Q(s, a) for each square and move. After each move it nudges that number, by the step size η, towards the reward plus γ times the biggest number on the landing square.</li>
             <li>It needs no rules of the world, only the landing square and the reward after each move, over many episodes.</li>
-            <li>With ε <span data-value="eps">0.8</span>, the arrows here match value iteration's on all <span data-value="agree-default">19</span> squares (<span data-value="match-count">18</span> of <span data-value="match-seeds">20</span> seeds match everywhere); with ε <span data-value="eps-low">0.1</span> they settle on the near <span data-value="near-reward">+3</span>.</li>
+            <li>With ε <span data-value="eps">0.8</span>, the arrows here are on value iteration's best moves on all <span data-value="agree-default">19</span> squares (<span data-value="match-count">18</span> of <span data-value="match-seeds">20</span> seeds manage this everywhere); with ε <span data-value="eps-low">0.1</span> they settle on the near <span data-value="near-reward">+3</span>.</li>
         </ul>
 
         <h3>Common misconceptions</h3>
@@ -209,7 +209,7 @@
             <li>Sutton &amp; Barto, <cite>Reinforcement Learning: An Introduction</cite> (2nd ed., MIT Press, 2018), free online from the authors: Chapter 6, "Temporal-Difference Learning", whose section 6.5 is Q-learning.</li>
         </ol>
 
-        <p class="data-note"><strong>About the data.</strong> The grid is the invented one from Learning from reward: the start at <span data-value="start-at">row 5, column 1</span>, the <span data-value="near-reward">+3</span> and <span data-value="far-reward">+10</span> goals, the <span data-value="hazard-reward">−10</span> hazard, and <span data-value="step-cost">−0.1</span> for every other move. Moves never slip. Training uses γ <span data-value="gamma">0.9</span>, η <span data-value="eta">0.5</span>, ε <span data-value="eps">0.8</span>, <span data-value="episodes">2000</span> episodes of at most <span data-value="max-steps">50</span> moves, and fixed random draws from seed <span data-value="seed">1</span>; the table starts at 0. The share of runs that match value iteration uses seeds 1 to <span data-value="match-seeds">20</span>. The "ε" slider runs from 0 to <span data-value="eps-max">1</span> and the "η" slider from <span data-value="eta-min">0.1</span> to <span data-value="eta-max">1</span>, both in steps of <span data-value="eps-step">0.1</span>.</p>
+        <p class="data-note"><strong>About the data.</strong> The grid is the invented one from Learning from reward: the start at <span data-value="start-at">row 5, column 1</span>, the <span data-value="near-reward">+3</span> and <span data-value="far-reward">+10</span> goals, the <span data-value="hazard-reward">−10</span> hazard, and <span data-value="step-cost">−0.1</span> for every other move. Moves never slip. Training uses γ <span data-value="gamma">0.9</span>, η <span data-value="eta">0.5</span>, ε <span data-value="eps">0.8</span>, <span data-value="episodes">2000</span> episodes of at most <span data-value="max-steps">50</span> moves, and fixed random draws from seed <span data-value="seed">1</span>; the table starts at 0. The share of runs whose arrows are all on value iteration's best moves uses seeds 1 to <span data-value="match-seeds">20</span>. The "ε" slider runs from 0 to <span data-value="eps-max">1</span> and the "η" slider from <span data-value="eta-min">0.1</span> to <span data-value="eta-max">1</span>, both in steps of <span data-value="eps-step">0.1</span>.</p>
 
         <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
     </section>

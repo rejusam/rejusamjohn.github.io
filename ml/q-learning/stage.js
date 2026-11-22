@@ -5,7 +5,7 @@
 
 import {
   GRID, ACTIONS, makeGrid, step as move, runEpisode, valueIteration, greedyPolicy,
-  qLearning, qGreedy, Q_DEFAULTS, Q_MATCH_SHARE,
+  qLearning, qGreedy, Q_DEFAULTS,
 } from '../assets/rl.js';
 import { mulberry32 } from '../assets/maths.js';
 import { createGridView, arrowFor } from '../assets/grid-view.js';
@@ -23,7 +23,7 @@ export const EPS_MAX = 1;
 export const ETA_MIN = 0.1;
 export const ETA_MAX = 1;
 export const ETA_STEP = 0.1;
-// Step 5's low exploration rate, and the seeds behind Q_MATCH_SHARE.
+// Step 5's low exploration rate, and the seeds behind MATCH_COUNT.
 export const EPS_LOW = 0.1;
 export const MATCH_SEEDS = 20;
 // The training return on step 4 is averaged over the last SMOOTH episodes.
@@ -36,6 +36,24 @@ export const STEP3_EPISODES = 10;
 // Value iteration's greedy arrows at the same discount: what Q-learning is compared with.
 export const VI = valueIteration(WORLD, Q_DEFAULTS.gamma);
 export const VI_POLICY = greedyPolicy(WORLD, VI.V, Q_DEFAULTS.gamma);
+// Two moves count as equally good when their one-step values differ by less than this.
+export const TIE_TOL = 1e-9;
+// Value iteration's best moves on each square: on a few squares two moves tie.
+export const VI_BEST = Object.fromEntries(OPEN.map((s) => {
+  const q = ACTIONS.map((a) => {
+    const o = move(WORLD, s, a);
+    return o.r + (o.done ? 0 : Q_DEFAULTS.gamma * VI.V[o.s2]);
+  });
+  const top = Math.max(...q);
+  return [s, ACTIONS.filter((_, i) => Math.abs(q[i] - top) < TIE_TOL)];
+}));
+export const VI_TIES = OPEN.filter((s) => VI_BEST[s].length > 1);
+// Seeds 1..MATCH_SEEDS at Q_DEFAULTS whose arrows are on a best move on every square
+// (counted tie-aware; pinned by a test against matchCount(), which takes about 0.3 s).
+export const MATCH_COUNT = 18;
+// The Q numbers' size in viewBox units: larger at phone width, where the stage shrinks.
+// 10.5 keeps a gap between "4.3" and "−10.0" on one 60-unit square (11 does not).
+export const Q_FONT = { wide: 9, narrow: 10.5 };
 
 const MINUS = '−';
 const sign = (t) => (t.startsWith('-') ? MINUS + t.slice(1) : t);
@@ -122,10 +140,10 @@ export function pathWords(p) {
   return `${name}, ${n} ${n === 1 ? 'move' : 'moves'}`;
 }
 
-// Squares (not walls or exits) whose arrow is the same as value iteration's.
+// Squares (not walls or exits) whose arrow is one of value iteration's best moves.
 export function agreement(Q) {
   const g = qGreedy(Q);
-  return OPEN.filter((s) => g[s] === VI_POLICY[s]);
+  return OPEN.filter((s) => VI_BEST[s].includes(g[s]));
 }
 
 // Mean of the last SMOOTH training returns at each episode (fewer at the start).
@@ -150,7 +168,7 @@ export function trainedDefault() {
   return trainedCache;
 }
 
-// Seeds 1..MATCH_SEEDS at Q_DEFAULTS whose arrows agree with value iteration everywhere.
+// Seeds 1..MATCH_SEEDS at Q_DEFAULTS whose arrows are on a best move everywhere.
 export function matchCount() {
   let n = 0;
   for (let seed = 1; seed <= MATCH_SEEDS; seed++) {
@@ -242,9 +260,9 @@ export function lowRun(eps) {
 export const HEAVY = {
   'settle-at': () => String(arrowsSettleAt()),
   'low-agree': () => String(lowRun(EPS_LOW).agree),
-  'low-moves': () => String(lowRun(EPS_LOW).path.actions.length),
   'low-far': () => String(lowRun(EPS_LOW).far),
   'zero-agree': () => String(lowRun(0).agree),
+  'zero-far': () => String(lowRun(0).far),
 };
 
 export function pageValues() {
@@ -305,7 +323,8 @@ export function lightValues() {
     'smooth-max': f1(Math.max(...sm)),
     'agree-default': String(agreement(tr.Q).length),
     'match-seeds': String(MATCH_SEEDS),
-    'match-count': String(Math.round(Q_MATCH_SHARE * MATCH_SEEDS)),
+    'match-count': String(MATCH_COUNT),
+    'vi-ties': String(VI_TIES.length),
     'eps-low': num(EPS_LOW),
     'eps-max': num(EPS_MAX),
     'eps-step': num(EPS_STEP),
@@ -339,6 +358,11 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   let trainer = createTrainer(Q_DEFAULTS);
   let eps = Q_DEFAULTS.eps;
   let eta = Q_DEFAULTS.eta;
+
+  // Phone width, as in ml.css: the stage shrinks, so the Q numbers are drawn larger.
+  const view = doc.defaultView;
+  const narrow = view && view.matchMedia ? view.matchMedia('(max-width: 760px)') : null;
+  if (narrow && narrow.addEventListener) narrow.addEventListener('change', () => draw());
 
   const fill = (values) => {
     for (const span of doc.querySelectorAll('main.lesson [data-value]')) {
@@ -444,7 +468,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     const g = el('g', {}, svg);
     createGridView(g, WORLD, { cell: CELL }).draw({ q: Q, highlight, path, agent });
     walk(g, (n) => {
-      if (n.getAttribute && (n.getAttribute('class') || '') === 'gw-q') n.style.fontSize = '9px';
+      if (n.getAttribute && (n.getAttribute('class') || '') === 'gw-q') n.style.fontSize = `${narrow && narrow.matches ? Q_FONT.narrow : Q_FONT.wide}px`;
     });
     if (arrows) {
       const pol = qGreedy(Q);
@@ -530,14 +554,15 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     const differ = OPEN.filter((s) => !agree.includes(s));
     qGrid({ Q: trainer.Q, highlight: differ });
     const p = arrowPath(trainer.Q);
-    panel([{ t: `ε ${num(eps)} · η ${num(eta)}` }, `episode ${trainer.episode}`, `of ${trainer.settings.episodes}`, '', 'arrows agree with', 'value iteration', `(γ ${num(Q_DEFAULTS.gamma)}) on`, { t: `${agree.length} of ${OPEN.length} squares` }, '', 'from the start:', { t: pathWords(p) }]);
+    panel([{ t: `ε ${num(eps)} · η ${num(eta)}` }, `episode ${trainer.episode}`, `of ${trainer.settings.episodes}`, '', 'arrows on one of', 'value iteration\'s', 'best moves', `(γ ${num(Q_DEFAULTS.gamma)}) on`, { t: `${agree.length} of ${OPEN.length} squares` }, '', 'from the start:', { t: pathWords(p) }]);
     if (differ.length) {
-      label(svg, 0, BAND_Y + 22, `dashed outline: ${differ.length === 1 ? 'the arrow that differs' : `the ${differ.length} arrows that differ`}`, { size: 12 });
-      label(svg, 0, BAND_Y + 44, 'from value iteration\'s best move', { size: 12 });
+      label(svg, 0, BAND_Y + 22, `dashed outline: ${differ.length === 1 ? 'the arrow' : `the ${differ.length} arrows`} not on one`, { size: 12 });
+      label(svg, 0, BAND_Y + 44, 'of value iteration\'s best moves', { size: 12 });
     } else {
-      label(svg, 0, BAND_Y + 22, 'no arrow differs from value iteration\'s', { size: 12 });
+      label(svg, 0, BAND_Y + 22, 'every arrow is one of value iteration\'s', { size: 12 });
+      label(svg, 0, BAND_Y + 44, `best moves (${VI_TIES.length} squares have two)`, { size: 12 });
     }
-    return `Trained at ε ${num(eps)} and η ${num(eta)}, episode ${trainer.episode} of ${trainer.settings.episodes}: the arrows agree with value iteration on ${agree.length} of ${OPEN.length} squares${differ.length ? `; they differ at ${differ.map(place).join('; ')}` : ''}. From the start the arrows reach the ${pathWords(p)}.`;
+    return `Trained at ε ${num(eps)} and η ${num(eta)}, episode ${trainer.episode} of ${trainer.settings.episodes}: the arrow is one of value iteration's best moves on ${agree.length} of ${OPEN.length} squares${differ.length ? `; it is not at ${differ.map(place).join('; ')}` : ''}. From the start the arrows reach the ${pathWords(p)}.`;
   }
 
   function drawEnd() {
@@ -557,7 +582,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   const runWords = () => {
     const p = arrowPath(trainer.Q);
     const base = `Episode ${trainer.episode} of ${trainer.settings.episodes}. From the start the arrows reach the ${pathWords(p)}.`;
-    return step === 4 ? `${base} They agree with value iteration on ${agreement(trainer.Q).length} of ${OPEN.length} squares.` : base;
+    return step === 4 ? `${base} On ${agreement(trainer.Q).length} of ${OPEN.length} squares the arrow is one of value iteration's best moves.` : base;
   };
 
   function stopRun() {

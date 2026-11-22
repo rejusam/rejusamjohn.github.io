@@ -141,25 +141,41 @@ test('training story: the arrows\' return and the training return', () => {
 
 test('agreement with value iteration as quoted', () => {
   const v = S.pageValues();
+  // value iteration's best moves: on 5 squares, up and right tie (the start is one)
+  assert.deepEqual(S.VI_TIES, ['1,3', '2,0', '2,3', '3,0', '4,0']);
+  for (const s of S.VI_TIES) assert.deepEqual(S.VI_BEST[s], ['up', 'right']);
+  for (const s of open) assert.ok(S.VI_BEST[s].includes(viPolicy[s]), s);
+  assert.equal(v['vi-ties'], '5');
+  // agreement counts a square when its arrow is one of the best moves
+  const tiedRight = Object.fromEntries(world.states.map((s) => [s, [0, 0, 0, 0]]));
+  tiedRight[world.start] = [0, 1, 0, 0];
+  assert.ok(S.agreement(tiedRight).includes(world.start));
   assert.equal(v['agree-default'], '19');
-  // 18 of 20 seeds agree on every square
+  // 18 of 20 seeds have every arrow on a best move (the same share as rl.js's strict count)
   assert.equal(S.MATCH_SEEDS, 20);
-  assert.equal(S.matchCount(), 18);
-  assert.equal(S.matchCount() / S.MATCH_SEEDS, Q_MATCH_SHARE);
+  assert.equal(S.matchCount(), S.MATCH_COUNT);
+  assert.equal(S.MATCH_COUNT, 18);
+  assert.equal(S.MATCH_COUNT / S.MATCH_SEEDS, Q_MATCH_SHARE);
   assert.equal(v['match-count'], '18');
-  // ε 0.1 and ε 0 at the other settings: the arrows from the start take the +3 in 2 moves
+  // ε 0.1 and ε 0 at the other settings: the arrows from the start take the +3 in 2 moves,
+  // the +10 is reached only twice in training, and its value never reaches the start
   for (const eps of [0.1, 0]) {
     const r = S.lowRun(eps);
     assert.equal(r.path.end, 'near', `ε ${eps}`);
     assert.equal(r.path.actions.length, 2);
-    assert.equal(r.agree, 6, `ε ${eps}`);
+    assert.equal(r.agree, 9, `ε ${eps}`);
+    assert.equal(r.far, 2, `ε ${eps}`);
+    const t = S.createTrainer({ ...Q_DEFAULTS, eps });
+    t.finish();
+    assert.ok(Math.max(...t.Q[world.start]) < 2.9 + 1e-9, `max Q(start) at ε ${eps}`);
+    // the start's arrow (right) is one of the tied best moves, so it counts
+    assert.equal(qGreedy(t.Q)[world.start], 'right');
+    assert.ok(S.agreement(t.Q).includes(world.start));
   }
-  assert.equal(v['low-agree'], '6');
-  assert.equal(v['zero-agree'], '6');
-  assert.equal(v['low-moves'], '2');
-  // the +10 is seldom reached in training at ε 0.1
-  assert.equal(S.lowRun(0.1).far, 2);
+  assert.equal(v['low-agree'], '9');
+  assert.equal(v['zero-agree'], '9');
   assert.equal(v['low-far'], '2');
+  assert.equal(v['zero-far'], '2');
   assert.ok(S.trainedDefault().ends.filter((e) => e === 'far').length > 100);
   // every slider setting trains to finite numbers
   for (let e = 0; e <= 10; e++) {
@@ -319,7 +335,7 @@ test('changing a slider resets the run', () => {
   const low = S.createTrainer({ ...Q_DEFAULTS, eps: 0.1 });
   low.finish();
   assert.deepEqual(shownQ(svg2), expectQ(low.Q));
-  assert.equal(ofClass(svg2, 'gw-hi').length, 19 - 6);
+  assert.equal(ofClass(svg2, 'gw-hi').length, 19 - 9);
   // Reset sets the table back to 0
   b2('Reset').fire('click');
   assert.ok(shownQ(svg2).every((t) => t === '0.0'));
@@ -409,4 +425,18 @@ test('wording rules', () => {
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
   assert.doesNotMatch(src, /innerHTML|\beval\(|new Function/);
   assert.doesNotMatch(body, /aligned|honest|safe AI/i);
+});
+
+test('Q numbers are larger at phone width', () => {
+  const doc = fakeDocument([]);
+  doc.defaultView = { matchMedia: () => ({ matches: true, addEventListener() {} }) };
+  globalThis.document = doc;
+  const svg = doc.createElementNS('', 'svg');
+  svg.ownerDocument = doc;
+  const stage = S.createStage(svg, { controls: doc.createElement('div'), reduced: true });
+  stage.show(1);
+  assert.ok(ofClass(svg, 'gw-q').every((n) => n.style.fontSize === `${S.Q_FONT.narrow}px`));
+  const { stage: wide, svg: svg2 } = stageFor();
+  wide.show(1);
+  assert.ok(ofClass(svg2, 'gw-q').every((n) => n.style.fontSize === `${S.Q_FONT.wide}px`));
 });
