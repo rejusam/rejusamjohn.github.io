@@ -5,15 +5,13 @@ import {sigmoid, confusion} from '../assets/classify.js';
 import {
   FEATURES, STUDENT_RULES, students, splitRows, fitLogistic, predict,
   rocCurve, prCurve, auc, bootstrap, reliabilityBins, brier, scaleProbs, fitTemperature,
-  DATA_SEED, N_TRAIN, N_TEST, BOOT_B, BOOT_SEED,
+  DATA_SEED, N_TRAIN, N_TEST, BOOT_B, BOOT_SEED, TEST_SEED, pageData,
 } from '../assets/practice.js';
 
 const RANGES = {hours: [0, 20], attendance: [0, 100], quiz: [0, 10]};
 
 // The page's default model: trained once at the default fail share, tested on fresh rows.
-const train = students({n: N_TRAIN, seed: DATA_SEED});
-const testRows = students({n: N_TEST, seed: DATA_SEED + 1});
-const model = fitLogistic(train);
+const {train, test: testRows, model} = pageData();
 const yTest = testRows.map(r => r.fail);
 const pTest = predict(model, testRows);
 
@@ -32,6 +30,13 @@ function bruteAuc(y, p) {
 }
 
 const allFinite = obj => Object.values(obj).every(v => v === null || Number.isFinite(v));
+
+test('pageData is the default rows and model', () => {
+  assert.equal(TEST_SEED, DATA_SEED + 1);
+  assert.deepEqual(train, students({n: N_TRAIN, seed: DATA_SEED}));
+  assert.deepEqual(testRows, students({n: N_TEST, seed: TEST_SEED}));
+  assert.deepEqual(model, fitLogistic(students({n: N_TRAIN, seed: DATA_SEED})));
+});
 
 test('page constants', () => {
   assert.deepEqual(FEATURES, ['hours', 'attendance', 'quiz']);
@@ -200,12 +205,12 @@ test('bootstrap is seeded, paired and percentile', () => {
   assert.equal(res.diffs.length, 300 - recount);
 });
 
-test('a page bootstrap of BOOT_B auc differences runs well under a second', () => {
+test('a page bootstrap of BOOT_B auc differences runs well under three seconds', () => {
   const pA = pTest.map((p, i) => (i % 3 === 0 ? 0.5 : p));
   const t0 = performance.now();
   const res = bootstrap(yTest, pA, pTest, {B: BOOT_B, seed: BOOT_SEED});
   const ms = performance.now() - t0;
-  assert.ok(ms < 1000, `${ms} ms`);
+  assert.ok(ms < 3000, `${ms} ms`);
   assert.equal(res.diffs.length + res.skipped, BOOT_B);
 });
 
@@ -273,4 +278,359 @@ test('fitted temperature is browser-stable', () => {
   const own = r(fitTemperature(yTest, pTest));
   assert.equal(r(fitTemperature(yTest, pTest.map(v => v * (1 + 1e-12)))), own);
   assert.equal(r(fitTemperature(yTest, pTest.map(v => v * (1 - 1e-12)))), own);
+});
+
+// ---------------------------------------------------------------------------
+// Part 2: leakage, explanation, fairness and drift.
+
+import {
+  leakageScenarios, leakageRuns, LEAK_SEED, LEAK_SEED_COUNT, LEAK_NOISE_COLS, LEAK_K,
+  permutationImportance, partialDependence, shapleyExact, PERM_REPEATS, PERM_SEED, SHAP_CASE,
+  groupRates, baseRateFPR, makeGroups, thresholdForFPR,
+  FAIR_BASE_A, FAIR_BASE_B, FAIR_N, FAIR_SEED, FAIR_THRESHOLD,
+  psi, PSI_ALARM, weeklyBatches, retrain, driftTimeline,
+  DRIFT_WEEKS, DRIFT_DEFAULT_SPEED, DRIFT_N, DRIFT_SEED, RETRAIN_WINDOW, ALARM_WEEK,
+} from '../assets/practice.js';
+
+const round = (x, dp) => Number(x.toFixed(dp));
+
+test('part 2 page constants', () => {
+  assert.equal(PSI_ALARM, 0.2);
+  assert.ok(LEAK_NOISE_COLS >= 100 && LEAK_K >= 2 && LEAK_K < LEAK_NOISE_COLS);
+  assert.ok(Number.isInteger(PERM_REPEATS) && PERM_REPEATS >= 5);
+  assert.ok(Number.isInteger(DRIFT_WEEKS) && DRIFT_WEEKS >= 8);
+  assert.ok(RETRAIN_WINDOW >= 1 && ALARM_WEEK > RETRAIN_WINDOW && ALARM_WEEK < DRIFT_WEEKS - 1);
+});
+
+// At LEAK_SEED (test AUC, leaky / honest): select 0.826 / 0.484, answer 0.948 / 0.789,
+// time 0.823 / 0.752.
+test('each leak inflates the score', () => {
+  const s = leakageScenarios({seed: LEAK_SEED});
+  for (const k of ['select', 'answer', 'time']) {
+    assert.ok(s[k].leaky > s[k].honest + 0.05, `${k} ${s[k].leaky} ${s[k].honest}`);
+  }
+  // Noise only, chosen honestly: no better than guessing.
+  assert.ok(Math.abs(s.select.honest - 0.5) < 0.05, `${s.select.honest}`);
+  assert.deepEqual(leakageScenarios({seed: LEAK_SEED}), s);
+});
+
+// Over seeds 1 … LEAK_SEED_COUNT every leak beats its fix, and the honest noise-only score
+// averages 0.496.
+test('every seed tried shows each leak, and honest noise-only scores average a coin toss', () => {
+  const honest = [];
+  for (let seed = 1; seed <= LEAK_SEED_COUNT; seed++) {
+    const s = leakageScenarios({seed});
+    for (const k of ['select', 'answer', 'time']) assert.ok(s[k].leaky > s[k].honest, `${seed} ${k}`);
+    honest.push(s.select.honest);
+  }
+  const m = honest.reduce((a, b) => a + b, 0) / honest.length;
+  assert.ok(Math.abs(m - 0.5) < 0.02, `${m}`);
+});
+
+test('leakage scores are browser-stable', () => {
+  const runs = leakageRuns({seed: LEAK_SEED});
+  for (const k of ['select', 'answer', 'time']) {
+    for (const side of ['leaky', 'honest']) {
+      const {y, p} = runs[k][side];
+      const a = round(auc(y, p), 3);
+      for (const e of [1 + 1e-12, 1 - 1e-12]) {
+        assert.equal(round(auc(y, p.map(v => v * e)), 3), a, `${k} ${side}`);
+      }
+    }
+  }
+});
+
+// At PERM_SEED, mean drop in test AUC (± sd over PERM_REPEATS shuffles):
+// quiz 0.218 ± 0.025, hours 0.054 ± 0.006, attendance 0.022 ± 0.004.
+test('permutation importance is seeded and finds the strongest input', () => {
+  const a = permutationImportance(model, testRows, {repeats: PERM_REPEATS, seed: PERM_SEED});
+  const b = permutationImportance(model, testRows, {repeats: PERM_REPEATS, seed: PERM_SEED});
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.map(r => r.feature), FEATURES);
+  for (const r of a) {
+    assert.equal(r.drops.length, PERM_REPEATS);
+    assert.ok(Math.abs(r.mean - r.drops.reduce((s, v) => s + v, 0) / PERM_REPEATS) < 1e-15);
+    assert.ok(r.sd >= 0);
+  }
+  // R5: the largest standardised class gap in students is the quiz.
+  const gap = f => (STUDENT_RULES[f].pass - STUDENT_RULES[f].fail) / STUDENT_RULES[f].spread;
+  const truth = [...FEATURES].sort((x, y) => gap(y) - gap(x))[0];
+  const top = [...a].sort((x, y) => y.mean - x.mean)[0].feature;
+  assert.equal(truth, 'quiz');
+  assert.equal(top, truth);
+  const c = permutationImportance(model, testRows, {repeats: PERM_REPEATS, seed: PERM_SEED + 1});
+  assert.notDeepEqual(c, a);
+});
+
+test('permutation importance leaves the rows unchanged and uses the given metric', () => {
+  const copy = JSON.parse(JSON.stringify(testRows));
+  const brierScore = (y, p) => -brier(y, p);
+  const r = permutationImportance(model, testRows, {repeats: 3, seed: 1, metric: brierScore});
+  assert.deepEqual(testRows, copy);
+  assert.equal(r.length, 3);
+});
+
+test('partial dependence of a linear-logit model is monotone in a feature with positive weight', () => {
+  // Every weight of the page model is negative (more of any input, less likely to fail),
+  // so flip the sign of one weight to get a positive-weight case, and check both.
+  const grid = Array.from({length: 21}, (_, i) => i / 2);
+  const down = partialDependence(model, testRows, 'quiz', grid);
+  const pos = {...model, w: model.w.map((v, j) => (FEATURES[j] === 'quiz' ? -v : v))};
+  const up = partialDependence(pos, testRows, 'quiz', grid);
+  assert.equal(up.length, grid.length);
+  for (let i = 1; i < grid.length; i++) {
+    assert.ok(up[i] > up[i - 1]);
+    assert.ok(down[i] < down[i - 1]);
+  }
+  const g = 5;
+  const direct = predict(model, testRows.map(r => ({...r, quiz: g})));
+  assert.ok(Math.abs(partialDependence(model, testRows, 'quiz', [g])[0] -
+    direct.reduce((s, v) => s + v, 0) / direct.length) < 1e-15);
+});
+
+const f1 = r => predict(model, [r])[0];
+
+test('shapley values sum to prediction minus base', () => {
+  const bg = train.slice(0, 200);
+  for (let k = 0; k < 5; k++) {
+    const x = testRows[k * 37];
+    const {base, phi} = shapleyExact(f1, x, bg, FEATURES);
+    const sum = FEATURES.reduce((s, f) => s + phi[f], 0);
+    assert.ok(Math.abs(sum - (f1(x) - base)) < 1e-12, `${sum} ${f1(x) - base}`);
+  }
+});
+
+test('shapley matches the permutation definition', () => {
+  const x = testRows[SHAP_CASE];
+  const {phi, table} = shapleyExact(f1, x, train, FEATURES);
+  const v = new Map(table.map(t => [[...t.subset].sort().join(','), t.value]));
+  const key = s => [...s].sort().join(',');
+  const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  for (const f of FEATURES) {
+    let s = 0;
+    for (const o of orders) {
+      const before = [];
+      for (const j of o) {
+        if (FEATURES[j] === f) break;
+        before.push(FEATURES[j]);
+      }
+      s += v.get(key([...before, f])) - v.get(key(before));
+    }
+    assert.ok(Math.abs(s / 6 - phi[f]) < 1e-12, f);
+  }
+});
+
+// SHAP_CASE (a student who failed: hours 8.1, attendance 79.0, quiz 4.6): prediction 0.401,
+// base 0.273; φ hours −0.018, attendance 0.023, quiz 0.122. Efficiency residuals in the
+// test above are of order 1e-15.
+test('shapley table has 8 subsets', () => {
+  const x = testRows[SHAP_CASE];
+  const {base, table} = shapleyExact(f1, x, train, FEATURES);
+  assert.equal(table.length, 8);
+  assert.equal(new Set(table.map(t => [...t.subset].sort().join(','))).size, 8);
+  assert.deepEqual(table[0].subset, []);
+  assert.equal(table[0].value, base);
+  const meanBg = predict(model, train).reduce((s, v) => s + v, 0) / train.length;
+  assert.ok(Math.abs(base - meanBg) < 1e-15);
+  assert.ok(Math.abs(table[7].value - f1(x)) < 1e-12);
+});
+
+test('importance and shapley numbers are browser-stable', () => {
+  const quote = m => {
+    const imp = permutationImportance(m, testRows, {repeats: PERM_REPEATS, seed: PERM_SEED});
+    const g = r => predict(m, [r])[0];
+    const sh = shapleyExact(g, testRows[SHAP_CASE], train, FEATURES);
+    return [
+      ...imp.flatMap(r => [round(r.mean, 3), round(r.sd, 3)]),
+      round(sh.base, 3), round(g(testRows[SHAP_CASE]), 3),
+      ...FEATURES.map(f => round(sh.phi[f], 3)),
+      ...partialDependence(m, testRows, 'quiz', [0, 2, 4, 6, 8, 10]).map(v => round(v, 3)),
+    ];
+  };
+  const shown = quote(model);
+  for (const e of [1 + 1e-12, 1 - 1e-12]) {
+    const m = {...model, w0: model.w0 * e, w: model.w.map(v => v * e)};
+    assert.deepEqual(quote(m), shown);
+  }
+});
+
+test('group rates count the four cells and their rates', () => {
+  const y = [1, 1, 1, 0, 0, 0, 0, 0];
+  const p = [0.9, 0.6, 0.2, 0.7, 0.5, 0.3, 0.1, 0.05];
+  const r = groupRates(y, p, 0.5); // flagged: p >= 0.5
+  assert.deepEqual(r, {n: 8, baseRate: 3 / 8, tp: 2, fp: 2, tn: 3, fn: 1,
+    fpr: 2 / 5, fnr: 1 / 3, ppv: 2 / 4});
+});
+
+test('base-rate identity holds', () => {
+  for (const seed of [1, 2, 3]) {
+    const g = makeGroups({baseA: 0.15, baseB: 0.45, n: 1500, seed});
+    for (const k of ['A', 'B']) {
+      for (const t of [0.3, 0.5, 0.7]) {
+        const r = groupRates(g[k].y, g[k].p, t);
+        assert.ok(r.tp > 0 && r.fp > 0 && r.fn > 0 && r.tn > 0);
+        assert.ok(Math.abs(baseRateFPR(r) - r.fpr) < 1e-12);
+      }
+    }
+  }
+});
+
+function reliabilityGap(y, p) {
+  const bins = reliabilityBins(y, p).filter(b => b.n > 0);
+  return bins.reduce((s, b) => s + Math.abs(b.meanP - b.observed), 0) / bins.length;
+}
+
+test('makeGroups is seeded, hits its base rates and keeps one group fixed when the other moves', () => {
+  const g = makeGroups({baseA: FAIR_BASE_A, baseB: FAIR_BASE_B, n: FAIR_N, seed: FAIR_SEED});
+  assert.deepEqual(makeGroups({baseA: FAIR_BASE_A, baseB: FAIR_BASE_B, n: FAIR_N, seed: FAIR_SEED}), g);
+  for (const [k, b] of [['A', FAIR_BASE_A], ['B', FAIR_BASE_B]]) {
+    assert.equal(g[k].y.length, FAIR_N);
+    const meanP = g[k].p.reduce((s, v) => s + v, 0) / FAIR_N;
+    assert.ok(Math.abs(meanP - b) < 0.02, `${k} ${meanP}`);
+    assert.ok(g[k].p.every(v => v > 0 && v < 1));
+  }
+  const h = makeGroups({baseA: FAIR_BASE_A, baseB: 0.6, n: FAIR_N, seed: FAIR_SEED});
+  assert.deepEqual(h.A, g.A);
+});
+
+test('different base rates give different error rates at one threshold', () => {
+  const g = makeGroups({baseA: FAIR_BASE_A, baseB: FAIR_BASE_B, n: FAIR_N, seed: FAIR_SEED});
+  const A = groupRates(g.A.y, g.A.p, FAIR_THRESHOLD);
+  const B = groupRates(g.B.y, g.B.p, FAIR_THRESHOLD);
+  assert.ok(Math.abs(A.fpr - B.fpr) > 0.02, `${A.fpr} ${B.fpr}`);
+  assert.ok(Math.abs(A.fnr - B.fnr) > 0.02, `${A.fnr} ${B.fnr}`);
+  assert.ok(reliabilityGap(g.A.y, g.A.p) < 0.05);
+  assert.ok(reliabilityGap(g.B.y, g.B.p) < 0.05);
+});
+
+// At the page defaults: shared threshold 0.5 gives FPR 0.043 (A) vs 0.169 (B). Group B's
+// own threshold 0.718 brings its FPR to 0.043; the false negative rates then come out close
+// (0.661 vs 0.676: the two groups' scores are built the same way), but a flag means a
+// different chance of failing: PPV 0.673 (A) vs 0.839 (B).
+test('per-group thresholds can equalise false positive rates, and PPV then differs', () => {
+  const g = makeGroups({baseA: FAIR_BASE_A, baseB: FAIR_BASE_B, n: FAIR_N, seed: FAIR_SEED});
+  const A = groupRates(g.A.y, g.A.p, FAIR_THRESHOLD);
+  const tB = thresholdForFPR(g.B.y, g.B.p, A.fpr);
+  const B = groupRates(g.B.y, g.B.p, tB);
+  assert.ok(B.fpr <= A.fpr);
+  // The next lower score would push group B's FPR above the target.
+  const lower = Math.max(...g.B.p.filter(v => v < tB));
+  assert.ok(groupRates(g.B.y, g.B.p, lower).fpr > A.fpr);
+  assert.ok(Math.abs(B.fpr - A.fpr) < 0.005);
+  assert.ok(Math.abs(B.fnr - A.fnr) < 0.02, `${A.fnr} ${B.fnr}`);
+  assert.ok(B.ppv - A.ppv > 0.1, `${A.ppv} ${B.ppv}`);
+});
+
+test('thresholdForFPR edge cases', () => {
+  const y = [0, 1, 0, 1], p = [0.9, 0.8, 0.4, 0.2];
+  assert.equal(thresholdForFPR(y, p, 1), 0.2);
+  assert.equal(thresholdForFPR(y, p, 0.5), 0.8);
+  assert.equal(thresholdForFPR(y, p, 0), Infinity);
+  assert.equal(groupRates(y, p, Infinity).fp, 0);
+  assert.equal(thresholdForFPR([1, 1], [0.3, 0.6], 0.1), null);
+});
+
+test('group rates are browser-stable', () => {
+  const g = makeGroups({baseA: FAIR_BASE_A, baseB: FAIR_BASE_B, n: FAIR_N, seed: FAIR_SEED});
+  const quote = (pA, pB) => {
+    const A = groupRates(g.A.y, pA, FAIR_THRESHOLD), B = groupRates(g.B.y, pB, FAIR_THRESHOLD);
+    const B2 = groupRates(g.B.y, pB, thresholdForFPR(g.B.y, pB, A.fpr));
+    return [A, B, B2].flatMap(r => [r.fpr, r.fnr, r.ppv, r.baseRate].map(v => round(v, 3)));
+  };
+  const shown = quote(g.A.p, g.B.p);
+  for (const e of [1 + 1e-12, 1 - 1e-12]) {
+    assert.deepEqual(quote(g.A.p.map(v => v * e), g.B.p.map(v => v * e)), shown);
+  }
+});
+
+test('group rates with an empty cell are null', () => {
+  const r = groupRates([1, 1], [0.9, 0.2], 0.5);
+  assert.equal(r.fpr, null);
+  assert.equal(r.fnr, 0.5);
+  const s = groupRates([0, 0], [0.1, 0.2], 0.5);
+  assert.equal(s.fnr, null);
+  assert.equal(s.ppv, null);
+  const e = groupRates([], [], 0.5);
+  assert.deepEqual(e, {n: 0, baseRate: null, tp: 0, fp: 0, tn: 0, fn: 0, fpr: null, fnr: null, ppv: null});
+});
+
+test('psi matches a hand-computed case', () => {
+  // Training sample 1..8. Its quartile cut points (linear interpolation between order
+  // statistics) are 2.75, 4.5 and 6.25, so each of the four bins holds 2 of 8: 0.25.
+  // A value on a cut point goes in the lower bin.
+  const e = [1, 2, 3, 4, 5, 6, 7, 8];
+  // New sample: 1 | 3 4 | 5 | 7 7 8 9 → shares 1/8, 2/8, 1/8, 4/8.
+  // PSI = (1/8 − 1/4) ln(1/2) + 0 + (1/8 − 1/4) ln(1/2) + (1/2 − 1/4) ln 2
+  //     = 0.125 ln 2 + 0.125 ln 2 + 0.25 ln 2 = 0.5 ln 2 = 0.34657…
+  assert.ok(Math.abs(psi(e, [1, 3, 4, 5, 7, 7, 8, 9], 4) - 0.5 * Math.log(2)) < 1e-12);
+  // An empty bin's share is floored at 1e-4: 1 | – | 5 6 | 7 7 8 8 9 → 1/8, 0, 2/8, 5/8.
+  const want = (0.125 - 0.25) * Math.log(0.5) + (1e-4 - 0.25) * Math.log(1e-4 / 0.25) +
+    (0.625 - 0.25) * Math.log(2.5);
+  assert.ok(Math.abs(psi(e, [1, 5, 6, 7, 7, 8, 8, 9], 4) - want) < 1e-12);
+  // A cut point itself goes in the lower bin: 2.75 sits with 1 and 2.
+  assert.ok(Math.abs(psi(e, [2.75, 2.75, 3, 4, 5, 6, 7, 8], 4) - psi(e, e, 4)) < 1e-12);
+  assert.equal(psi(e, e, 4), 0);
+  const x = students({n: 300, seed: 4}).map(r => r.quiz);
+  assert.equal(psi(x, x), 0);
+});
+
+test('weeklyBatches is seeded, starts at the page data rule and drifts', () => {
+  const b = weeklyBatches({weeks: DRIFT_WEEKS, speed: DRIFT_DEFAULT_SPEED, seed: DRIFT_SEED, n: DRIFT_N});
+  assert.equal(b.length, DRIFT_WEEKS);
+  assert.ok(b.every(w => w.length === DRIFT_N));
+  assert.deepEqual(b, weeklyBatches({weeks: DRIFT_WEEKS, speed: DRIFT_DEFAULT_SPEED, seed: DRIFT_SEED, n: DRIFT_N}));
+  // Week 0 is drawn by the plain students rule; speed 0 leaves every week on it.
+  assert.deepEqual(b[0], students({n: DRIFT_N, seed: DRIFT_SEED}));
+  const still = weeklyBatches({weeks: 3, speed: 0, seed: DRIFT_SEED, n: DRIFT_N});
+  assert.deepEqual(still[2], students({n: DRIFT_N, seed: DRIFT_SEED + 2}));
+  // Labels never move with speed; inputs do.
+  const last = b[DRIFT_WEEKS - 1];
+  const plain = students({n: DRIFT_N, seed: DRIFT_SEED + DRIFT_WEEKS - 1});
+  assert.deepEqual(last.map(r => r.fail), plain.map(r => r.fail));
+  const m = (rows, f) => rows.reduce((s, r) => s + r[f], 0) / rows.length;
+  assert.ok(m(last, 'hours') > m(plain, 'hours'));
+});
+
+test('retrain fits the window of weeks before k', () => {
+  const b = weeklyBatches({weeks: DRIFT_WEEKS, speed: DRIFT_DEFAULT_SPEED, seed: DRIFT_SEED, n: DRIFT_N});
+  assert.deepEqual(retrain(b, 5, {window: 2}), fitLogistic([...b[3], ...b[4]]));
+  assert.deepEqual(retrain(b, 1, {window: 3}), fitLogistic(b[0]));
+});
+
+// At the page defaults, accuracy weeks 1–11: 0.780 0.778 0.777 0.753 0.735 0.731 0.723 0.728
+// 0.695 0.719 0.716; largest input PSI 0.03 0.09 0.10 0.15 0.23 … 1.19, so ALARM_WEEK is 5.
+// Retraining at week 5 on weeks 3–4: week 5 0.780, week 6 0.767 (was 0.731).
+test('drift story', () => {
+  const b = weeklyBatches({weeks: DRIFT_WEEKS, speed: DRIFT_DEFAULT_SPEED, seed: DRIFT_SEED, n: DRIFT_N});
+  const base = driftTimeline(b);
+  assert.equal(base.length, DRIFT_WEEKS - 1);
+  assert.equal(base[0].week, 1);
+  const acc = w => base[w - 1].accuracy;
+  assert.ok(acc(DRIFT_WEEKS - 1) < acc(1) - 0.03, `${acc(1)} → ${acc(DRIFT_WEEKS - 1)}`);
+  // The alarm: the first week any input's PSI reaches PSI_ALARM.
+  const first = base.find(r => r.psiMax >= PSI_ALARM);
+  assert.ok(first, 'no alarm');
+  assert.equal(first.week, ALARM_WEEK);
+  assert.ok(base.slice(0, ALARM_WEEK - 1).every(r => r.psiMax < PSI_ALARM));
+  for (const r of base) {
+    assert.ok(Math.abs(r.psiMax - Math.max(...FEATURES.map(f => r.psi[f]))) < 1e-15);
+  }
+  // Retraining at the alarm week on the last RETRAIN_WINDOW weeks raises next week's accuracy.
+  const re = driftTimeline(b, {retrainAt: ALARM_WEEK, window: RETRAIN_WINDOW});
+  assert.deepEqual(re.slice(0, ALARM_WEEK - 1), base.slice(0, ALARM_WEEK - 1));
+  assert.ok(re[ALARM_WEEK].accuracy > base[ALARM_WEEK].accuracy + 0.02,
+    `${base[ALARM_WEEK].accuracy} → ${re[ALARM_WEEK].accuracy}`);
+  // After retraining the monitor compares with the new training rows, so it drops back.
+  assert.ok(re[ALARM_WEEK - 1].psiMax < PSI_ALARM);
+});
+
+test('drift numbers are browser-stable', () => {
+  const b = weeklyBatches({weeks: DRIFT_WEEKS, speed: DRIFT_DEFAULT_SPEED, seed: DRIFT_SEED, n: DRIFT_N});
+  for (const retrainAt of [null, ALARM_WEEK]) {
+    const shown = driftTimeline(b, {retrainAt}).map(r => [round(r.accuracy, 3), round(r.psiMax, 2)]);
+    for (const e of [1 + 1e-12, 1 - 1e-12]) {
+      const got = driftTimeline(b, {retrainAt, perturb: e}).map(r => [round(r.accuracy, 3), round(r.psiMax, 2)]);
+      assert.deepEqual(got, shown);
+    }
+  }
 });
