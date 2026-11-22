@@ -125,7 +125,19 @@ test('sweep deltas fall and match valueIteration', () => {
     const V = S.valuesAfter(0.9, k);
     for (const s of open) assert.equal(V[s] > 0, dist[s] <= k, `sweep ${k}, ${s}`);
   }
+  // Some squares change more than once: the start holds 2.60 (the +3 route) after sweep 2,
+  // keeps it through sweep 7, and takes 4.26 (the +10 route) in sweep 8, its last change.
+  const hist = S.startHistory(0.9);
+  close(hist[1].v, 2.6, 'start after sweep 2');
+  assert.ok(hist[0].v < 0 && hist[1].v > 0);
+  for (let k = 2; k <= 7; k++) close(hist[k - 1].v, 2.6, `start after sweep ${k}`);
+  close(hist[7].v, valueIteration(world, 0.9).V[world.start], 'start after sweep 8');
+  assert.deepEqual(hist.filter((h) => h.changed).map((h) => h.k), [1, 2, 8]);
+  close(S.routeWorth(S.NEAR_ROUTE, 0.9), 2.6, 'the 2.60 is the +3 route');
   const v = S.pageValues();
+  assert.equal(v['start-early'], '2.60');
+  assert.equal(v['start-early-sweep'], '2');
+  assert.equal(v['start-late-sweep'], '8');
   assert.equal(v['sweep1-pos'], '4');
   assert.equal(v['sweep1-rest'], '15');
   assert.equal(v['sweeps-default'], '9');

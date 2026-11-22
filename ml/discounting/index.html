@@ -68,7 +68,7 @@
         <ul>
             <li>what the discount γ does to a reward that comes later</li>
             <li>what the value of a square is, and how sweeps fill the values in</li>
-            <li>how arrows follow from the values, and why a small γ takes the near goal</li>
+            <li>how arrows follow from the values, and why a small γ above 0 takes the near goal</li>
         </ul>
     </section>
 
@@ -114,11 +114,11 @@
 
         <li class="step" id="step-3">
             <h2>Sweeps fill the values in</h2>
-            <p class="lede">Value iteration finds the values in sweeps. A sweep gives each square the best, over its moves, of reward plus γ times the value where the move lands, using values from before the sweep.</p>
+            <p class="lede">Value iteration fills the values in by sweeps. A sweep gives each square the best, over its moves, of reward plus γ times the old value where the move lands.</p>
             <div class="happening">
-                <p>The values start at 0. Press "Sweep" once: the <span data-value="sweep1-pos">4</span> squares next to a goal take that goal's reward, and the other <span data-value="sweep1-rest">15</span> get <span data-value="step-cost">−0.1</span>, one move's cost.</p>
-                <p>Keep pressing: at γ <span data-value="gamma-default">0.9</span> the cyan spreads one square further from the goals each sweep. Beside the grid, the biggest change per sweep falls: <span data-value="delta-first">10.00</span>, <span data-value="delta-second">9.00</span>, <span data-value="delta-third">8.10</span>… Sweep <span data-value="sweeps-default">9</span> changes nothing: the values have settled.</p>
-                <p>"Run" sweeps to the end; a new γ on the slider starts again from 0.</p>
+                <p>The values start at 0. Press "Sweep": the <span data-value="sweep1-pos">4</span> squares next to a goal take the goal's reward, the other <span data-value="sweep1-rest">15</span> get <span data-value="step-cost">−0.1</span>, one move's cost. "Run" sweeps to the end; a new γ starts again from 0.</p>
+                <p>Beside the grid, the biggest change per sweep falls at γ <span data-value="gamma-default">0.9</span>: <span data-value="delta-first">10.00</span>, <span data-value="delta-second">9.00</span>, <span data-value="delta-third">8.10</span>… Sweep <span data-value="sweeps-default">9</span> changes nothing: settled.</p>
+                <p>Some squares change more than once: the start holds <span data-value="start-early">2.60</span> after sweep <span data-value="start-early-sweep">2</span> (the +3 route) and <span data-value="v-start">4.26</span> after sweep <span data-value="start-late-sweep">8</span> (the +10 route).</p>
             </div>
             <details class="maths">
                 <summary>The maths</summary>
@@ -146,11 +146,11 @@
 
         <li class="step" id="step-5">
             <h2>Near or far</h2>
-            <p class="lede">With a small γ the near <span data-value="near-reward">+3</span> goal gives the higher discounted return; with a large γ the far <span data-value="far-reward">+10</span> goal does, though it is <span data-value="far-moves">8</span> moves away.</p>
+            <p class="lede">On the slider, γ from <span data-value="gamma-step">0.01</span> to <span data-value="switch-near">0.83</span> makes the near <span data-value="near-reward">+3</span> goal give the higher discounted return; from <span data-value="switch-far">0.84</span> up the far <span data-value="far-reward">+10</span> goal does, though it is <span data-value="far-moves">8</span> moves away.</p>
             <div class="happening">
-                <p>Look at the two grids. At γ <span data-value="gamma-low">0.5</span> (left) the path takes <span data-value="near-moves">2</span> moves to the +3 goal. From the start that route is worth <span data-value="near-low">1.40</span>, the far route only <span data-value="far-low">−0.12</span>.</p>
+                <p>Look at the two grids (moves never slip). At γ <span data-value="gamma-low">0.5</span> (left) the path takes <span data-value="near-moves">2</span> moves to the +3 goal. From the start that route is worth <span data-value="near-low">1.40</span>, the far route only <span data-value="far-low">−0.12</span>.</p>
                 <p>At γ <span data-value="gamma-default">0.9</span> (right) the far route is worth <span data-value="far-high">4.26</span>, more than the near route's <span data-value="near-high">2.60</span>, so the path goes to the +10.</p>
-                <p>The switch comes between γ <span data-value="switch-near">0.83</span> and <span data-value="switch-far">0.84</span>: from <span data-value="gamma-step">0.01</span> to <span data-value="switch-near">0.83</span> the path takes the +3, and from <span data-value="switch-far">0.84</span> up the +10. Try it with the slider in step 4.</p>
+                <p>So the switch comes between γ <span data-value="switch-near">0.83</span> and <span data-value="switch-far">0.84</span>. Try it with the slider in step 4.</p>
             </div>
             <details class="maths">
                 <summary>The maths</summary>
@@ -205,7 +205,7 @@
             <p class="why" data-for="all">Right. The first sweep starts from values of 0, so the <span data-value="sweep1-pos">4</span> squares next to a goal take its reward and the other <span data-value="sweep1-rest">15</span> get <span data-value="step-cost">−0.1</span>.</p>
             <p class="why" data-for="agent">No agent moves in a sweep. Every square is updated at once from the values before the sweep, using the grid's rules.</p>
             <p class="why" data-for="episode">A sweep plays no episode. It works out every square from the rules and the old values.</p>
-            <p class="why" data-for="fix">Squares keep changing over many sweeps: at γ <span data-value="gamma-default">0.9</span> some square still changes by <span data-value="delta-third">8.10</span> in the third sweep, and settling takes <span data-value="sweeps-default">9</span> sweeps.</p>
+            <p class="why" data-for="fix">A square can change more than once: at γ <span data-value="gamma-default">0.9</span> the start holds <span data-value="start-early">2.60</span> after sweep <span data-value="start-early-sweep">2</span> and <span data-value="v-start">4.26</span> after sweep <span data-value="start-late-sweep">8</span>, once the +10 has reached it.</p>
         </form>
     </section>
 
@@ -214,7 +214,7 @@
         <ul>
             <li>A reward that waits is multiplied by the discount γ once for each move it waits, so the same reward later is worth less now.</li>
             <li>A square's value is the best discounted return from it. Sweeps of value iteration fill the values in until they stop changing; then they satisfy the Bellman equation.</li>
-            <li>The greedy arrows follow from the settled values. On this grid a small γ takes the near <span data-value="near-reward">+3</span> goal and a large γ the far <span data-value="far-reward">+10</span> goal.</li>
+            <li>The greedy arrows follow from the settled values. On this grid γ from <span data-value="gamma-step">0.01</span> to <span data-value="switch-near">0.83</span> takes the near <span data-value="near-reward">+3</span> goal, and <span data-value="switch-far">0.84</span> or more the far <span data-value="far-reward">+10</span> goal.</li>
         </ul>
 
         <h3>Common misconceptions</h3>

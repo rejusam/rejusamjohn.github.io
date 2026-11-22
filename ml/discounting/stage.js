@@ -76,6 +76,17 @@ export function valuesAfter(gamma, k) {
   return solve(gamma).sweeps[k - 1].V;
 }
 
+// The start square's value after each sweep, and whether that sweep changed it.
+export function startHistory(gamma) {
+  let prev = 0;
+  return solve(gamma).sweeps.map((sw, i) => {
+    const v = sw.V[WORLD.start];
+    const out = { k: i + 1, v, changed: v !== prev };
+    prev = v;
+    return out;
+  });
+}
+
 export function sweepStatus({ k, n, settled }) {
   if (k === 0) return 'values start at 0: press Sweep';
   if (k < n) return `sweep ${k} of ${n}`;
@@ -213,6 +224,8 @@ export function pageValues() {
   const sw = findSwitch();
   const nextFar = open.find((s) => backups(g, s).some((b) => b.done && b.to === at('far')));
   const startB = backupLines(g, WORLD.start);
+  const startEarly = startHistory(g).find((h) => h.v > 0);
+  const startLate = startHistory(g).filter((h) => h.changed).at(-1).k;
   const bestB = startB.find((b) => b.best);
   return {
     'step-cost': reward(WORLD.stepReward),
@@ -232,6 +245,9 @@ export function pageValues() {
     'sweep1-pos': String(pos1),
     'sweep1-rest': String(open.length - pos1),
     'sweeps-default': String(vi.sweeps.length),
+    'start-early': f2(startEarly.v),
+    'start-early-sweep': String(startEarly.k),
+    'start-late-sweep': String(startLate),
     'delta-first': f2(d[0]),
     'delta-second': f2(d[1]),
     'delta-third': f2(d[2]),
