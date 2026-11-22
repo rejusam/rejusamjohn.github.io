@@ -314,6 +314,14 @@ const scored = (trainRows, testRows, features) => {
   return {y: labels(testRows), p: predict(m, testRows)};
 };
 
+// The time scenario's terms, in order (LEAK_TERMS arrays of n rows). The input–outcome
+// link holds for LEAK_STABLE_TERMS terms, then moves by `drift` per term (relinked: the
+// inputs' centre stays put). drift 0 gives the same students with no change (for checks).
+export function leakTerms({seed, drift = LEAK_TERM_DRIFT, n = (N_TRAIN + N_TEST) / LEAK_TERMS}) {
+  return Array.from({length: LEAK_TERMS}, (_, t) =>
+    relinked(n, seed + 300 + t, drift * Math.max(0, t - LEAK_STABLE_TERMS + 1)));
+}
+
 // Test labels and scores for each mistake and its fix, one piece at a time, so a page can
 // spread the work over several frames. Each yield hands back the runs so far; the select
 // scenario's honest side comes first (it needs only the first two pieces). Each scenario has
@@ -345,10 +353,7 @@ export function* leakageSteps({seed}) {
   // time: rows in term order; the input–outcome link holds for LEAK_STABLE_TERMS terms,
   // then drifts (relinked). A random split mixes the later terms into training; the honest
   // split trains on the first three terms and tests on the last two.
-  const per = (N_TRAIN + N_TEST) / LEAK_TERMS;
-  const terms = Array.from({length: LEAK_TERMS}, (_, t) =>
-    relinked(per, seed + 300 + t, LEAK_TERM_DRIFT * Math.max(0, t - LEAK_STABLE_TERMS + 1)));
-  const all = terms.flat();
+  const all = leakTerms({seed}).flat();
   const nTest = N_TEST; // the last two terms
   const rand = splitRows(all, nTest / all.length, seed + 400);
   runs.time.leaky = scored(rand.train, rand.test, FEATURES);

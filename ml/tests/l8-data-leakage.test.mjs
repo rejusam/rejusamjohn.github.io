@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   N_TRAIN, N_TEST, LEAK_SEED, LEAK_SEED_COUNT, LEAK_NOISE_COLS, LEAK_K, LEAK_SELECT_N, LEAK_TERMS,
-  LEAK_RESIT, leakageScenarios, leakageRuns, leakageSteps, auc, splitRows,
+  LEAK_RESIT, LEAK_STABLE_TERMS, leakageScenarios, leakageRuns, leakTerms, auc, splitRows, fitLogistic, predict, FEATURES,
 } from '../assets/practice.js';
 import { mulberry32 } from '../assets/maths.js';
 import * as S from '../data-leakage/stage.js';
@@ -94,7 +94,62 @@ test('time scenario: what changes, and how the random split spreads the test row
   assert.equal(S.OFFSETS.split, 400);
   assert.equal(S.TERM_N, 200);
   assert.equal(LEAK_TERMS, 5);
-  assert.match(stepText(4), /tells less about who fails from term <span data-value="first-late">4<\/span>, and nothing by term <span data-value="quiz-gone">5<\/span>; hours studied tells more instead/);
+  assert.match(stepText(4), /tells less about who fails from term <span data-value="first-late">4<\/span>, and nothing by term <span data-value="quiz-gone">5<\/span>; hours studied tells more\./);
+});
+
+// Step 4's story, pinned (review 7): the fixed score is lower because the pattern moved.
+const fitScore = (trainRows, testRows) => auc(testRows.map((r) => r.fail), predict(fitLogistic(trainRows, { features: FEATURES }), testRows));
+const earlyLate = (terms) => {
+  const all = terms.flat();
+  return { train: all.slice(0, all.length - N_TEST), test: all.slice(all.length - N_TEST) };
+};
+
+test('step 4 counterfactual: with no change, earlier-to-later scores like the random split', () => {
+  // The same students with drift switched off: the earlier-to-later score climbs back, so
+  // the drop to time-honest comes from the change, not from splitting by time as such.
+  const { train, test: rows } = earlyLate(leakTerms({ seed: LEAK_SEED, drift: 0 }));
+  const noChange = fitScore(train, rows);
+  assert.equal(noChange.toFixed(3), '0.828');
+  assert.ok(noChange > R.scen.time.honest + 0.05);
+  assert.ok(Math.abs(noChange - R.scen.time.leaky) < 0.03);
+  // The honest split with drift reproduces the page's number.
+  const withChange = earlyLate(leakTerms({ seed: LEAK_SEED }));
+  assert.equal(fitScore(withChange.train, withChange.test), R.scen.time.honest);
+  assert.match(beforeFold(stepText(4)), /The model meets the change for the first time/);
+});
+
+test('step 4: the later terms are no harder in themselves', () => {
+  // Page size, seed 4: trained and tested within terms 4–5, the score is at least that within
+  // terms 1–3.
+  const terms = leakTerms({ seed: LEAK_SEED });
+  // Within a segment, a random half/half split (so the training and test rows share one mix of terms).
+  const within = (rows) => { const sp = splitRows(rows, 0.5, LEAK_SEED); return fitScore(sp.train, sp.test); };
+  const early = within(terms.slice(0, LEAK_STABLE_TERMS).flat());
+  const late = within(terms.slice(LEAK_STABLE_TERMS).flat());
+  assert.ok(late >= early, `late ${late} early ${early}`);
+  // Large samples, one term at each drift level: the score within a term barely moves.
+  const big = leakTerms({ seed: LEAK_SEED, n: 20000 });
+  const levels = [0, LEAK_STABLE_TERMS, LEAK_TERMS - 1].map((t) => within(big[t]));
+  assert.ok(Math.max(...levels) - Math.min(...levels) < 0.01, levels.join(' '));
+  assert.match(stepText(4), /The later terms are no harder in themselves; the pattern has moved/);
+});
+
+test('step 4: the random-split model has already seen some later terms', () => {
+  // On the same later-term test rows, the random-split model beats the earlier-terms model.
+  const terms = leakTerms({ seed: LEAK_SEED });
+  const all = terms.flat();
+  const n = all.length;
+  const idx = splitRows(Array.from({ length: n }, (_, i) => i), N_TEST / n, LEAK_SEED + S.OFFSETS.split);
+  const lateStart = LEAK_STABLE_TERMS * S.TERM_N;
+  const lateTest = idx.test.filter((i) => i >= lateStart).map((i) => all[i]);
+  const randModel = fitLogistic(idx.train.map((i) => all[i]), { features: FEATURES });
+  const earlyModel = fitLogistic(all.slice(0, lateStart), { features: FEATURES });
+  const y = lateTest.map((r) => r.fail);
+  const aRand = auc(y, predict(randModel, lateTest));
+  const aEarly = auc(y, predict(earlyModel, lateTest));
+  assert.ok(aRand > aEarly + 0.03, `${aRand} vs ${aEarly}`);
+  assert.ok(idx.train.some((i) => i >= lateStart), 'training holds later-term rows');
+  assert.match(beforeFold(stepText(4)), /so the model has already seen some later terms/);
 });
 
 test('builder: pieces are small and the result matches', () => {
@@ -220,9 +275,16 @@ test('switch per scenario shows its pair', () => {
   assert.match(svg.attrs['aria-label'], /85, 82, 78, 85, 70 of 200/);
   fixedBtn.handlers.click();
   assert.match(svg.attrs['aria-label'], /terms 1 to 3 train, terms 4 and 5 test/);
-  // Step 5: all three pairs, no switch.
+  // Step 5: all three pairs, no switch; a stray click does nothing.
   stage.show(4);
   assert.equal(group.style.display, 'none');
+  const before = svg.attrs['aria-label'];
+  fixedBtn.handlers.click();
+  assert.equal(svg.attrs['aria-label'], before);
+  stage.show(0);
+  leakyBtn.handlers.click();
+  assert.match(svg.attrs['aria-label'], /kept apart/);
+  stage.show(4);
   for (const [kl, kh] of keys) assert.ok(texts(svg).includes(V[kl]) && texts(svg).includes(V[kh]));
   cleanup();
 });
@@ -252,6 +314,7 @@ test('page values are computed and match the page', () => {
   assert.equal(V['n-train'], String(N_TRAIN));
   assert.deepEqual([V['resit-fail'], V['resit-pass']], [`${100 * LEAK_RESIT.fail}%`, `${100 * LEAK_RESIT.pass}%`]);
   assert.deepEqual([V['seed-sel'], V['seed-ans-train'], V['seed-ans-test'], V['seed-term-first'], V['seed-term-last'], V['seed-split']], ['104', '204', '205', '304', '308', '404']);
+  assert.deepEqual([V['seed-sel-first'], V['seed-sel-last']], ['101', '112']);
   const spans = spansIn(html);
   assert.ok(spans.length >= 70);
   for (const [, key, text] of spans) {
@@ -282,20 +345,22 @@ test('lesson page follows the contract', () => {
   // The positive class is said once, where the AUC is recalled.
   assert.equal((html.match(/the positive class is "fails"/gi) || []).length, 1);
   assert.match(beforeFold(stepText(1)), /the positive class is "fails"/);
+  // "Features" (the quiz's word) is glossed where the columns are chosen.
+  assert.match(stepText(2), /columns \(features\)/);
   // The leaked column is named plainly and why it leaks is said in step text.
   assert.match(beforeFold(stepText(3)), /"resit booked"/);
-  assert.match(beforeFold(stepText(3)), /It is recorded after the result, so it carries the answer/);
+  assert.match(beforeFold(stepText(3)), /It is recorded after the result, and it carries much of the answer/);
   // Picture elements and controls named in step text.
   assert.match(beforeFold(stepText(1)), /Look at the picture/);
   assert.match(beforeFold(stepText(2)), /Press "Fixed"/);
   assert.match(beforeFold(stepText(3)), /Press "Fixed"/);
   assert.match(beforeFold(stepText(4)), /Press "Fixed"/);
-  assert.match(beforeFold(stepText(4)), /dashed violet in the picture/);
+  assert.match(beforeFold(stepText(4)), /terms \(dashed violet\), so the model/);
   assert.match(beforeFold(stepText(5)), /The picture shows all three pairs: each dashed violet bar \(mistake\) is taller than its solid cyan bar \(fixed\)/);
   // Quiz answers and misconceptions backed by step text.
   assert.match(beforeFold(stepText(2)), /so the <span data-value="sel-half">100<\/span> test rows help choose\. Noise columns that match those test students' results by chance get kept/);
   assert.match(beforeFold(stepText(4)), /The model meets the change for the first time, as it would in use/);
-  assert.match(beforeFold(stepText(4)), /takes <span data-value="n-test">400<\/span> test rows from every term/);
+  assert.match(beforeFold(stepText(4)), /takes its <span data-value="n-test">400<\/span> test rows from all <span data-value="terms">5<\/span> terms/);
   assert.match(beforeFold(stepText(5)), /None is a bug: each runs without an error/);
   // Further reading: checked against the Crossref DOI record.
   assert.match(html, /Kaufman, Rosset, Perlich &amp; Stitelman, "Leakage in data mining: formulation, detection, and avoidance", <em>ACM Transactions on Knowledge Discovery from Data<\/em> 6\(4\), 2012/);

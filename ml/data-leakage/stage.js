@@ -129,6 +129,8 @@ export function pageValues() {
     'leak-seed': String(LEAK_SEED),
     'seed-count': String(LEAK_SEED_COUNT),
     'seed-sel': String(LEAK_SEED + OFFSETS.select),
+    'seed-sel-first': String(SEEDS[0] + OFFSETS.select),
+    'seed-sel-last': String(SEEDS[SEEDS.length - 1] + OFFSETS.select),
     'seed-ans-train': String(LEAK_SEED + OFFSETS.answerTrain),
     'seed-ans-test': String(LEAK_SEED + OFFSETS.answerTest),
     'seed-term-first': String(LEAK_SEED + OFFSETS.termFirst),
@@ -427,6 +429,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   });
 
   const choose = (isFixed) => {
+    if (step < 1 || step > 3) return; // the switch shows only on steps 2–4
     fixed = isFixed;
     draw();
     const k = SCENARIOS[step - 1];

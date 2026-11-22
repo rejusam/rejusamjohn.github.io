@@ -284,7 +284,8 @@ test('fitted temperature is browser-stable', () => {
 // Part 2: leakage, explanation, fairness and drift.
 
 import {
-  leakageScenarios, leakageRuns, LEAK_SEED, LEAK_SEED_COUNT, LEAK_NOISE_COLS, LEAK_K,
+  leakageScenarios, leakageRuns, leakageSteps, leakTerms, LEAK_SEED, LEAK_SEED_COUNT, LEAK_NOISE_COLS, LEAK_K,
+  LEAK_TERMS, LEAK_STABLE_TERMS,
   permutationImportance, partialDependence, shapleyExact, PERM_REPEATS, PERM_SEED, SHAP_CASE,
   groupRates, baseRateFPR, makeGroups, thresholdForFPR,
   FAIR_BASE_A, FAIR_BASE_B, FAIR_N, FAIR_SEED, FAIR_THRESHOLD,
@@ -704,4 +705,38 @@ test('bootstrapCI draws the same resamples as bootstrap and scores one model', (
   assert.ok(ci.lo <= auc(yTest, pTest) && auc(yTest, pTest) <= ci.hi);
   const sorted = [...ci.stats].sort((a, b) => a - b);
   assert.ok(sorted.filter(s => s < ci.lo).length <= 6 && sorted.filter(s => s > ci.hi).length <= 6);
+});
+
+test('leakageSteps yields in pieces: select honest first, then the rest', () => {
+  const it = leakageSteps({seed: LEAK_SEED});
+  const seen = [];
+  let r = it.next();
+  while (!r.done) {
+    const v = r.value;
+    seen.push([!!v.select.honest, !!v.select.leaky, !!v.answer.leaky, !!v.answer.honest, !!v.time.leaky]);
+    r = it.next();
+  }
+  // 6 yields, then the return: 7 pieces.
+  assert.equal(seen.length + 1, 7);
+  assert.deepEqual(seen[0], [false, false, false, false, false]);
+  assert.deepEqual(seen[1], [true, false, false, false, false]);
+  assert.deepEqual(seen[2], [true, true, false, false, false]);
+  assert.deepEqual(seen.at(-1), [true, true, true, true, true]);
+  assert.ok(r.value.time.honest);
+  assert.deepEqual(r.value, leakageRuns({seed: LEAK_SEED}));
+});
+
+test('leakTerms: terms in order, the link moves only after the stable terms', () => {
+  const terms = leakTerms({seed: LEAK_SEED});
+  assert.equal(terms.length, LEAK_TERMS);
+  assert.ok(terms.every(t => t.length === (N_TRAIN + N_TEST) / LEAK_TERMS));
+  const flat = leakTerms({seed: LEAK_SEED, drift: 0});
+  // The stable terms are the same students with or without drift; later terms differ.
+  for (let t = 0; t < LEAK_TERMS; t++) {
+    if (t < LEAK_STABLE_TERMS) assert.deepEqual(terms[t], flat[t], `term ${t + 1}`);
+    else assert.notDeepEqual(terms[t], flat[t], `term ${t + 1}`);
+    // Labels never depend on drift.
+    assert.deepEqual(terms[t].map(r => r.fail), flat[t].map(r => r.fail));
+  }
+  assert.equal(leakTerms({seed: LEAK_SEED, n: 50})[0].length, 50);
 });
