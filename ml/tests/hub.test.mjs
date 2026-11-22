@@ -63,17 +63,12 @@ test('landing path lists every live lesson, in order, matching path.js', () => {
   );
 });
 
-test('landing path shows every level; coming levels have topics and no links', () => {
+test('landing path shows every level by name', () => {
   const chunks = levelChunks(pathBlock(landing()));
   assert.deepEqual(chunks.map((c) => c.level), PATH.map((l) => l.level));
   chunks.forEach(({ chunk }, i) => {
     const level = PATH[i];
     assert.ok(stripTags(chunk).includes(level.name), `${level.level} shows its name`);
-    if (level.soon) {
-      assert.ok(!/<a\b/.test(chunk), `${level.level} has no links`);
-      assert.ok(stripTags(chunk).includes('Coming next'), `${level.level} says Coming next`);
-      assert.ok(stripTags(chunk).includes(level.topics), `${level.level} lists its topics`);
-    }
   });
 });
 
@@ -520,7 +515,7 @@ test('home page card names levels 0 to 8', () => {
   const html = readFileSync(`${ROOT}index.html`, 'utf8');
   assert.ok(html.includes('<div class="project-label">Interactive guide · Levels 0–8 live</div>'));
   assert.ok(!html.includes('Levels 0–7 live'));
-  assert.ok(html.includes('classic models such as decision trees, random forests, k-means and PCA, then neural networks, attention and transformers, AI agents and reinforcement learning, and on to judging and looking after a model in practice. Every number'));
+  assert.ok(html.includes('classic models such as decision trees, random forests, k-means and PCA, then neural networks, attention and transformers, AI agents and reinforcement learning, and finally judging and looking after a model in practice. Every number'));
 });
 
 test('sitemap has the seven Level 8 URLs dated 2026-11-23', () => {
@@ -897,8 +892,10 @@ test('notation page lists the Level 8 symbols', () => {
   for (const t of [
     '\\text{TPR} = \\frac{TP}{TP + FN}', '\\text{FPR} = \\frac{FP}{FP + TN}', '\\text{AUC}',
     'p_T = \\sigma\\!\\left(\\frac{\\operatorname{logit}(p)}{T}\\right)', '\\varphi_i',
-    '\\text{PSI}', 'B',
+    '\\text{PSI}',
   ]) assert.ok(has(t), `notation page shows ${t}`);
+  assert.ok(tex.has('B'), 'notation page has a lone B');
+  assert.ok(tex.has('B = 1000'), 'B = 1000 resamples');
   for (const id of ['practice', 'tpr', 'fpr', 'auc', 'temperature', 'shapley', 'psi', 'resamples']) {
     assert.ok(html.includes(`id="${id}"`), `notation page has #${id}`);
   }
@@ -924,8 +921,36 @@ test('notation page lists the Level 8 clashes', () => {
   const T = find('/ml/calibration/', 'T', '\\tau');
   assert.ok(T && stripTags(T).includes('temperature') && stripTags(T).includes('next-token') && T.includes('href="/ml/language-models/"'), 'T: temperature vs tau');
   assert.ok(stripTags(T).includes('sequence') && stripTags(T).includes('episode'), 'T: vs length and episode end');
+  // tau is Lessons 31 and 34; T is a sequence length in Lessons 32 to 34 (checked against the pages).
+  for (const slug of ['language-models', 'llms']) {
+    const h = read(`${slug}/index.html`);
+    assert.ok([...h.matchAll(/data-tex="([^"]*)"/g)].some((m) => decode(m[1]).includes('\\tau')), `${slug} uses tau`);
+  }
+  assert.ok(![...read('language-models/index.html').matchAll(/data-tex="([^"]*)"/g)].some((m) => /\bT\b/.test(decode(m[1]))), 'Lesson 31 has no T');
+  for (const slug of ['attention', 'transformers', 'llms']) {
+    assert.ok([...read(`${slug}/index.html`).matchAll(/data-tex="([^"]*)"/g)].some((m) => /\bT\b/.test(decode(m[1]))), `${slug} uses T`);
+    assert.ok(T.includes(`href="/ml/${slug}/"`) || slug === 'transformers', slug);
+  }
+  assert.ok(T.includes('href="/ml/attention/"') && T.includes('href="/ml/llms/"'), 'T item names Lessons 32 to 34');
   const B = find('/ml/evaluation/', 'B');
   assert.ok(B && stripTags(B).includes('resamples') && stripTags(B).includes('trees'), 'B: resamples vs trees');
   const phi = find('/ml/interpretability/', '\\varphi_i', '\\varphi');
   assert.ok(phi && stripTags(phi).includes('Shapley') && stripTags(phi).includes('tilt') && phi.includes('href="/ml/support-vector-machines/"'), 'varphi: Shapley vs tilt');
+});
+
+test('notation Level 8 worked examples match the computed values', () => {
+  const sigma = (z) => 1 / (1 + Math.exp(-z));
+  const f2 = (v) => String(Math.round(v * 100) / 100);
+  const p09 = sigma(Math.log(9) / 2);
+  const psi = 0.2 * Math.log(0.7 / 0.5) + -0.2 * Math.log(0.3 / 0.5);
+  const expected = [
+    `\\text{TPR} = \\frac{TP}{TP + FN} = \\frac{8}{8 + 2} = ${8 / 10}`,
+    `\\text{FPR} = \\frac{FP}{FP + TN} = \\frac{6}{6 + 54} = ${6 / 60}`,
+    `p_T = \\sigma\\!\\left(\\frac{\\operatorname{logit}(p)}{T}\\right) = \\sigma\\!\\left(\\frac{\\ln 9}{2}\\right) = \\sigma(\\ln 3) = ${f2(p09)}`,
+    `0.12 + 0.05 + 0.03 = 0.50 - 0.30`,
+    `\\text{PSI} = 0.2\\,\\ln\\frac{0.7}{0.5} + (-0.2)\\,\\ln\\frac{0.3}{0.5} \\approx ${f2(psi)}`,
+  ];
+  assert.ok(Math.abs(0.12 + 0.05 + 0.03 - (0.5 - 0.3)) < 1e-12);
+  const tex = [...notation().matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1]));
+  for (const t of expected) assert.ok(tex.includes(t), `notation page shows ${t}`);
 });

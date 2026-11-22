@@ -34,43 +34,36 @@ function renderPath(nav) {
 
   for (const level of PATH) {
     const li = make('li', 'ml-level');
-    if (level.soon) li.classList.add('is-soon');
     if (level.lessons.some((l) => l.slug === here)) li.classList.add('is-here');
 
     const body = make('div', 'ml-level-body');
 
-    if (level.soon) {
-      body.appendChild(make('p', 'ml-lt', level.name));
-      body.appendChild(make('p', 'ml-topics', level.topics || ''));
-      body.appendChild(make('p', 'ml-soon', 'Coming next'));
-    } else {
-      // Each level folds away; the reader's own level starts open.
-      const box = make('details', 'ml-fold');
-      box.open = level.lessons.some((l) => l.slug === here);
-      const summary = make('summary');
-      const doneHere = level.lessons.filter((l) => progress.get(l.slug).done).length;
-      const tally = make('span', 'ml-tally');
-      const shown = make('span', null, `${doneHere}/${level.lessons.length}`);
-      shown.setAttribute('aria-hidden', 'true');
-      tally.append(shown, make('span', 'vh', `${doneHere} of ${level.lessons.length} done`));
-      summary.append(make('span', 'ml-lt', level.name), tally);
-      box.appendChild(summary);
-      body.appendChild(box);
-      const ul = make('ul', 'ml-lessons');
-      for (const lesson of level.lessons) {
-        const item = make('li');
-        const a = make('a', null, lesson.title);
-        a.href = lessonHref(lesson.slug);
-        if (lesson.slug === here) a.setAttribute('aria-current', 'page');
-        if (progress.get(lesson.slug).done) {
-          a.classList.add('is-done');
-          a.appendChild(make('span', 'vh', ' (done)'));
-        }
-        item.appendChild(a);
-        ul.appendChild(item);
+    // Each level folds away; the reader's own level starts open.
+    const box = make('details', 'ml-fold');
+    box.open = level.lessons.some((l) => l.slug === here);
+    const summary = make('summary');
+    const doneHere = level.lessons.filter((l) => progress.get(l.slug).done).length;
+    const tally = make('span', 'ml-tally');
+    const shown = make('span', null, `${doneHere}/${level.lessons.length}`);
+    shown.setAttribute('aria-hidden', 'true');
+    tally.append(shown, make('span', 'vh', `${doneHere} of ${level.lessons.length} done`));
+    summary.append(make('span', 'ml-lt', level.name), tally);
+    box.appendChild(summary);
+    body.appendChild(box);
+    const ul = make('ul', 'ml-lessons');
+    for (const lesson of level.lessons) {
+      const item = make('li');
+      const a = make('a', null, lesson.title);
+      a.href = lessonHref(lesson.slug);
+      if (lesson.slug === here) a.setAttribute('aria-current', 'page');
+      if (progress.get(lesson.slug).done) {
+        a.classList.add('is-done');
+        a.appendChild(make('span', 'vh', ' (done)'));
       }
-      box.appendChild(ul);
+      item.appendChild(a);
+      ul.appendChild(item);
     }
+    box.appendChild(ul);
 
     li.append(make('span', 'ml-lv', level.level), body);
     levels.appendChild(li);

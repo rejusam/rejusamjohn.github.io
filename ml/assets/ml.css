@@ -527,27 +527,6 @@ button {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ml-cyan) 22%, transparent);
 }
 
-.ml-level.is-soon .ml-lt,
-.ml-level.is-soon .ml-lv {
-  color: var(--ml-muted);
-}
-
-.ml-topics {
-  margin-top: 3px;
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--ml-muted);
-}
-
-.ml-soon {
-  margin-top: 2px;
-  font-family: var(--ml-mono);
-  font-size: 0.625rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ml-muted);
-}
-
 /* ---------- Lesson: shared pieces ---------- */
 
 .lesson {
@@ -2412,7 +2391,6 @@ html:not(.js) .coffee-line {
 
 .hub-cap,
 .hub-n,
-.hub-soon,
 .hub .sym-k {
   font-family: var(--ml-mono);
   font-size: var(--ml-t-label);
@@ -2633,20 +2611,6 @@ html:not(.js) .coffee-line {
   border-color: color-mix(in srgb, var(--ml-cyan) 45%, var(--ml-line));
 }
 
-.hub-level.is-soon .hub-lv,
-.hub-level.is-soon .hub-lt {
-  color: var(--ml-muted);
-}
-
-.hub-topics {
-  font-size: var(--ml-t-info);
-  color: var(--ml-muted);
-}
-
-.hub-soon {
-  margin-top: 2px;
-}
-
 .hub-foot {
   margin-top: var(--ml-s7);
   font-size: var(--ml-t-small);
@@ -2800,10 +2764,6 @@ html:not(.js) .coffee-line {
 
   .hub-level > :not(.hub-level-head) {
     grid-column: 1;
-  }
-
-  .hub-level.is-soon .hub-level-head {
-    margin-bottom: var(--ml-s1);
   }
 
   .hub-lesson {
@@ -3309,11 +3269,6 @@ html:not(.js) .hub-demo {
   color: var(--ml-bg);
 }
 
-.hub-landing .hub-level.is-soon .hub-lv {
-  border-style: dashed;
-  border-color: var(--ml-muted);
-}
-
 .hub-landing .hub-lt {
   font-size: 1.25rem;
   font-weight: 700;
@@ -3389,11 +3344,6 @@ html:not(.js) .hub-demo {
   color: var(--ml-bg);
   font-weight: 500;
   letter-spacing: 0.06em;
-}
-
-.hub-landing .hub-level.is-soon .hub-topics {
-  margin-top: var(--ml-s3);
-  max-width: 60ch;
 }
 
 @media (max-width: 960px) {
