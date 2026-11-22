@@ -9,6 +9,7 @@ import {
   meanCurve, curveSpread, PG_DEFAULTS,
 } from '../assets/rl.js';
 import { createTrainLoop } from '../assets/train-loop.js';
+import { inSlices } from '../assets/grid-view.js';
 import { el } from '../assets/plot.js';
 
 export const CELLS = decisionStates(CORRIDOR);
@@ -61,6 +62,10 @@ export function runFor({ eta = ETA, baseline = false, seed = RUN_SEED, episodes 
 
 // Runs used for counts and curves, worked out once each (about 0.3 ms a run).
 const cache = new Map();
+// The cache's size, and a way to empty it (the tests check that the stage's slices cover
+// every run the heavy values need).
+export const cachedCount = () => cache.size;
+export const clearCache = () => cache.clear();
 export function cachedRun(eta, baseline, seed) {
   const k = `${eta}|${baseline}|${seed}`;
   if (!cache.has(k)) cache.set(k, runFor({ eta, baseline, seed }));
@@ -239,8 +244,16 @@ export function lightValues() {
   };
 }
 
-// Story numbers that need 30 to 60 extra runs (about 10 to 20 ms each). The page already
-// prints them; the stage confirms them one per task after load, so no task runs long.
+// Story numbers that need 30 to 60 extra runs. The page already prints them; after load the
+// stage works out the runs below one per piece, a few pieces per task (into cachedRun's
+// cache), and then fills these from the cache, so no task runs long.
+export const HEAVY_RUNS = [
+  ...SEEDS.map((seed) => [ETA_MAX, false, seed]),
+  ...SEEDS.map((seed) => [ETA, false, seed]),
+  ...SEEDS.map((seed) => [ETA, true, seed]),
+  ...OTHER_SEEDS.map((seed) => [ETA, false, seed]),
+  ...OTHER_SEEDS.map((seed) => [ETA, true, seed]),
+];
 export const HEAVY = {
   'small-fast': () => String(smallSeeds({ eta: ETA_MAX }).length),
   'small-slow': () => String(smallSeeds().length),
@@ -303,14 +316,18 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     }
   };
   fill(lightValues());
-  const heavy = Object.entries(HEAVY);
-  const next = () => {
-    const item = heavy.shift();
-    if (!item) return;
-    fill({ [item[0]]: item[1]() });
-    setTimeout(next, 0);
-  };
-  setTimeout(next, 0);
+  // The runs behind the heavier story numbers, one per piece; then the numbers, one per task.
+  let r = 0;
+  inSlices(() => { cachedRun(...HEAVY_RUNS[r++]); return r >= HEAVY_RUNS.length; }, () => {
+    const heavy = Object.entries(HEAVY);
+    const next = () => {
+      const item = heavy.shift();
+      if (!item) return;
+      fill({ [item[0]]: item[1]() });
+      setTimeout(next, 0);
+    };
+    next();
+  });
 
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.style.aspectRatio = `${W} / ${H}`;

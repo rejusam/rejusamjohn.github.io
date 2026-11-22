@@ -117,7 +117,7 @@
             <p class="lede">Value iteration fills the values in by sweeps. A sweep gives each square the best, over its moves, of reward plus γ times the old value where the move lands.</p>
             <div class="happening">
                 <p>The values start at 0. Press "Sweep": the <span data-value="sweep1-pos">4</span> squares next to a goal take the goal's reward, the other <span data-value="sweep1-rest">15</span> get <span data-value="step-cost">−0.1</span>, one move's cost. "Run" sweeps to the end; a new γ starts again from 0.</p>
-                <p>Beside the grid, the biggest change per sweep falls at γ <span data-value="gamma-default">0.9</span>: <span data-value="delta-first">10.00</span>, <span data-value="delta-second">9.00</span>, <span data-value="delta-third">8.10</span>… Sweep <span data-value="sweeps-default">9</span> changes nothing: settled.</p>
+                <p>After each sweep, its biggest change appears beside the grid: <span data-value="delta-first">10.00</span>, <span data-value="delta-second">9.00</span>, <span data-value="delta-third">8.10</span>… at γ <span data-value="gamma-default">0.9</span>. Sweep <span data-value="sweeps-default">9</span> changes nothing: settled.</p>
                 <p>Some squares change more than once: the start holds <span data-value="start-early">2.60</span> after sweep <span data-value="start-early-sweep">2</span> (the +3 route) and <span data-value="v-start">4.26</span> after sweep <span data-value="start-late-sweep">8</span> (the +10 route).</p>
             </div>
             <details class="maths">
@@ -166,7 +166,7 @@
             <div class="happening">
                 <p>Look at the panel for the start at γ <span data-value="gamma-default">0.9</span>. <span data-value="bellman-best">Up and right</span> both give <span data-value="bellman-start">−0.1 + 0.9 × 4.846 = 4.261</span>, the best of the four: the start's value. (A move into a wall or the edge lands on the same square.) Pick any square to check it.</p>
                 <p>A sweep is this equation used as an update; once nothing changes, it holds everywhere.</p>
-                <p>Value iteration needs the grid's rules: each move's reward and landing square. The next lesson, Q-learning, finds values from experience alone.</p>
+                <p>Value iteration needs the grid's rules: each move's reward and landing square. The next lesson, "Q-learning", finds values from experience alone.</p>
             </div>
             <details class="maths">
                 <summary>The maths</summary>

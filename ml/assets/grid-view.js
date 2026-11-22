@@ -1,6 +1,6 @@
 // Level 7 grid view: draws the shared grid world (rl.js) into an SVG group.
-// Pure helpers (cellRect, valueFill, arrowFor, scheduleRun) are tested in Node; the DOM is
-// only touched inside createGridView. All text goes in with textContent, never as markup.
+// Pure helpers (cellRect, valueFill, arrowFor, scheduleRun, inSlices) are tested in Node; the
+// DOM is only touched inside createGridView. All text goes in with textContent, never as markup.
 import {el} from './plot.js';
 
 const key = (r, c) => `${r},${c}`;
@@ -51,6 +51,22 @@ export function scheduleRun(total, tickMs, reduced) {
     },
     cancel() { live = false; },
   };
+}
+
+// Long work split into tasks of about budgetMs each, so a slow phone never runs one long
+// task. work() does one small piece and returns true once everything is done; the pieces
+// run in the same order as in one go, so the results are the same. Returns {cancel}.
+export function inSlices(work, onDone = () => {}, {budgetMs = 8, now = () => performance.now(), later = (f) => setTimeout(f, 0)} = {}) {
+  let live = true;
+  const tick = () => {
+    if (!live) return;
+    const t0 = now();
+    let done;
+    do done = work(); while (!done && now() - t0 < budgetMs);
+    if (done) { live = false; onDone(); } else later(tick);
+  };
+  later(tick);
+  return {cancel() { live = false; }};
 }
 
 const fmtV = (v) => {

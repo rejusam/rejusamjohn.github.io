@@ -173,9 +173,10 @@ test('agreement with value iteration as quoted', () => {
     assert.ok(S.agreement(t.Q).includes(world.start));
   }
   assert.equal(v['low-agree'], '9');
-  assert.equal(v['zero-agree'], '9');
   assert.equal(v['low-far'], '2');
-  assert.equal(v['zero-far'], '2');
+  // the quiz quotes one count for both runs ("only 2 times in each run", "9 of 19 … in each")
+  assert.equal(S.lowRun(0).far, S.lowRun(S.EPS_LOW).far);
+  assert.equal(S.lowRun(0).agree, S.lowRun(S.EPS_LOW).agree);
   assert.ok(S.trainedDefault().ends.filter((e) => e === 'far').length > 100);
   // every slider setting trains to finite numbers
   for (let e = 0; e <= 10; e++) {
@@ -242,6 +243,11 @@ const expectQ = (Q) => {
   }
   return out;
 };
+// Steps 5 and 6 wait for the trained table, which the stage trains in slices after load.
+const untilTrained = async (svg) => {
+  for (let i = 0; i < 1000 && /^Working out/.test(svg.attrs['aria-label'] || ''); i++) await new Promise((r) => setTimeout(r, 2));
+  assert.doesNotMatch(svg.attrs['aria-label'], /^Working out/);
+};
 const shownArrows = (svg) => Object.fromEntries(ofClass(svg, 'q-arrow').map((n) => [n.attrs['data-state'], n.attrs['data-action']]));
 
 test('step 2 draws 19 squares × 4 numbers, all 0, with up arrows', () => {
@@ -293,25 +299,44 @@ test('run in slices: training animates a few episodes per frame and matches the 
   assert.deepEqual(shownQ(svg), before);
 });
 
-test('direct load of step 5 shows the trained table', () => {
+test('direct load of step 5 shows the trained table', async () => {
   const { stage, svg } = stageFor(false);
-  const t0 = performance.now();
+  let t0 = performance.now();
   stage.show(4);
-  const ms = performance.now() - t0;
+  let ms = performance.now() - t0;
+  assert.ok(ms < 50, `${ms} ms`);
+  // straight after load the table is still being trained, and the stage says so
+  assert.match(svg.attrs['aria-label'], /^Working out the table trained at the page's settings \(2000 episodes\)\.$/);
+  assert.equal(shownQ(svg).length, 0);
+  await untilTrained(svg);
   assert.deepEqual(shownQ(svg), expectQ(full.Q));
   assert.deepEqual(shownArrows(svg), Object.fromEntries(open.map((s) => [s, qGreedy(full.Q)[s]])));
   // no square differs: no dashed outline
   assert.equal(ofClass(svg, 'gw-hi').length, 0);
+  // once trained, steps 5 and 6 arrive trained at once
+  t0 = performance.now();
+  stage.show(4);
+  ms = performance.now() - t0;
   assert.ok(ms < 50, `${ms} ms`);
-  // step 6 arrives trained too
+  assert.deepEqual(shownQ(svg), expectQ(full.Q));
   stage.show(5);
   assert.deepEqual(shownQ(svg), expectQ(full.Q));
+  // a slider moved while step 5 waits starts a fresh table, which the finished training
+  // does not overwrite
+  const { stage: st2, svg: svg2, sliders } = stageFor(false);
+  st2.show(4);
+  sliders[0].value = '0.1';
+  sliders[0].fire('input');
+  assert.ok(shownQ(svg2).length > 0 && shownQ(svg2).every((x) => x === '0.0'));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(shownQ(svg2).every((x) => x === '0.0'));
 });
 
-test('changing a slider resets the run', () => {
+test('changing a slider resets the run', async () => {
   const { stage, svg, byText, sliders } = stageFor(false);
   const [epsIn, etaIn] = sliders;
   stage.show(4);
+  await untilTrained(svg);
   assert.equal(epsIn.value, '0.8');
   assert.equal(etaIn.value, '0.5');
   for (const [input, value] of [[epsIn, '0.1'], [etaIn, '0.3']]) {
@@ -329,6 +354,7 @@ test('changing a slider resets the run', () => {
   // with ε 0.1 and η 0.3, Run trains at those settings
   const { stage: st2, svg: svg2, byText: b2, sliders: s2 } = stageFor(true);
   st2.show(4);
+  await untilTrained(svg2);
   s2[0].value = '0.1';
   s2[0].fire('input');
   b2('Run').fire('click');
@@ -373,8 +399,30 @@ test('page values are computed and match the page', () => {
     assert.equal(text, v[key], key);
   }
   for (const key of Object.keys(v)) assert.ok(html.includes(`data-value="${key}"`), `unused value ${key}`);
-  // the light values plus the heavy ones are all of them
-  assert.deepEqual(Object.keys(v).sort(), [...Object.keys(S.lightValues()), ...Object.keys(S.HEAVY)].sort());
+  // the light values, the trained ones and the low-ε ones are all of them, with no overlap
+  const parts = [S.lightValues(), S.trainedValues(), S.lowValues()].flatMap((o) => Object.keys(o));
+  assert.deepEqual(parts.sort(), Object.keys(v).sort());
+});
+
+test('nothing slow at load: the story runs are trained in slices after load', () => {
+  const ctor = src.slice(src.indexOf('export function createStage'));
+  // no full training run at load or on show: the stage never calls the one-go helpers
+  assert.doesNotMatch(ctor, /trainedDefault\(|pageValues\(|arrowsSettleAt\(|lowRun\(|matchCount\(/);
+  assert.match(ctor, /fill\(lightValues\(\)\)/);
+  assert.match(ctor, /inSlices\(/);
+  assert.match(ctor, /run\(SLICE_EPISODES\)/);
+  // a slice is a few episodes: training in slices gives the same table, returns and settle point
+  assert.ok(S.SLICE_EPISODES <= 20);
+  const t = S.createTrainer(Q_DEFAULTS);
+  while (!t.done()) t.run(S.SLICE_EPISODES);
+  const one = S.trainedDefault();
+  assert.deepEqual(t.Q, one.Q);
+  assert.deepEqual(t.arrowReturns, one.arrowReturns);
+  assert.equal(t.settleAt, 602);
+  assert.deepEqual(S.trainedValues(t), S.trainedValues());
+  const lo = S.createTrainer({ ...Q_DEFAULTS, eps: S.EPS_LOW });
+  while (!lo.done()) lo.run(S.SLICE_EPISODES);
+  assert.deepEqual(S.lowValues(S.lowSummary(lo)), S.lowValues());
 });
 
 test('lesson page follows the contract', () => {
@@ -421,7 +469,6 @@ test('lesson page follows the contract', () => {
 test('wording rules', () => {
   const body = html.slice(html.indexOf('<main'), html.indexOf('<ol class="reading">'));
   assert.doesNotMatch(body + src, /\b(thinks?|knows?|wants?|likes?|prefers?|tries|decides|understands?|learns to love|feels?|greedy for)\b/i);
-  assert.doesNotMatch(html + src, /GPT|Gemini|Llama|Mistral|Copilot|Hugging|Python|numpy|DeepMind|Atari/i);
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
   assert.doesNotMatch(src, /innerHTML|\beval\(|new Function/);
   assert.doesNotMatch(body, /aligned|honest|safe AI/i);

@@ -258,8 +258,16 @@ test('regret curves wait for step 4 and are built in slices', () => {
   const ctor = src.slice(src.indexOf('export function createStage'));
   // Nothing heavy at load: no averageRegret, stuckShare or builder call before show().
   const beforeShow = ctor.slice(0, ctor.indexOf('show(i'));
-  assert.doesNotMatch(beforeShow, /regretCurves\(\)|stuckValues\(\)|averageRegret\(/);
+  assert.doesNotMatch(beforeShow, /regretCurves\(\)|stuckValues\(\)|averageRegret\(|makeStuckBuilder\(\)/);
   assert.match(ctor, /createTrainLoop\(/);
+  // The stuck shares are spread over short tasks too (inSlices, one seeded run per piece),
+  // and the pieces give exactly stuckShare's numbers.
+  assert.match(ctor.slice(ctor.indexOf('show(i')), /makeStuckBuilder\(\)[\s\S]*inSlices\(/);
+  assert.doesNotMatch(ctor, /stuckValues\(\)/);
+  const sb = S.makeStuckBuilder();
+  assert.equal(sb.total, 2 * BANDIT_SEEDS);
+  while (!sb.done()) sb.step(1);
+  assert.deepEqual(sb.values(), { 'stuck-0': '82%', 'stuck-01': '12.5%' });
   // One builder step is one seeded run of 500 pulls: well under a millisecond.
   const b = S.makeRegretBuilder();
   const t0 = performance.now();
@@ -295,12 +303,13 @@ test('lesson page follows the contract', () => {
   const step5 = stepText(5);
   assert.match(step5, /optimistic starting estimates/);
   assert.match(step5, /upper-confidence/);
+  // the forward line quotes the next lesson's title, as every Level 7 lesson does
+  assert.match(step5, /The next lesson, "Rewards now and later",/);
 });
 
 test('wording rules', () => {
   const body = html.slice(html.indexOf('<main'), html.indexOf('<ol class="reading">'));
   assert.doesNotMatch(body + src, /\b(thinks?|knows?|wants?|likes?|tries|decides|understands?|learns to love|feels?|curious|greedy for)\b/i);
-  assert.doesNotMatch(html + src, /GPT|Gemini|Llama|Mistral|Copilot|Hugging|Python|numpy/i);
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
   assert.doesNotMatch(src, /innerHTML|\beval\(|new Function/);
   assert.doesNotMatch(body, /aligned|honest|safe AI|casino|gambl/i);

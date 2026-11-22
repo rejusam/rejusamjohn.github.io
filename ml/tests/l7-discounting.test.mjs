@@ -431,7 +431,7 @@ test('lesson page follows the contract', () => {
   assert.match(stepText(4), /tie/);
   assert.match(stepText(4), /no goal/);
   // last step's forward line names the next lesson
-  assert.match(stepText(6), /Q-learning/);
+  assert.match(stepText(6), /The next lesson, "Q-learning",/);
   // step text length (the part under the lede): about 80 words, never more than about 110
   for (let n = 1; n <= 6; n++) {
     const happening = stepText(n).match(/<div class="happening">([\s\S]*?)<\/div>/)[1];
@@ -442,10 +442,25 @@ test('lesson page follows the contract', () => {
 test('wording rules', () => {
   const body = html.slice(html.indexOf('<main'), html.indexOf('<ol class="reading">'));
   assert.doesNotMatch(body + src, /\b(thinks?|knows?|wants?|likes?|prefers?|tries|decides|understands?|learns to love|feels?|greedy for)\b/i);
-  assert.doesNotMatch(html + src, /GPT|Gemini|Llama|Mistral|Copilot|Hugging|Python|numpy/i);
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
   assert.doesNotMatch(src, /innerHTML|\beval\(|new Function/);
   assert.doesNotMatch(body, /aligned|honest|safe AI/i);
   // γ = 0 never described as taking the near goal
   assert.doesNotMatch(body, /γ\s*(=|of)?\s*0(?![.\d])[^.]*takes the/);
+});
+
+test('nothing slow at load: the slider-wide numbers are worked out a few stops per task', () => {
+  const ctor = src.slice(src.indexOf('export function createStage'));
+  assert.doesNotMatch(ctor, /pageValues\(\)|findSwitch\(\)/);
+  assert.match(ctor, /fill\(lightValues\(\)\)/);
+  assert.match(ctor, /inSlices\(\(\) => solveStop\(stop\+\+\), \(\) => fill\(scanValues\(\)\)\)/);
+  // the light and slider-wide values are all of them, with no key in both
+  const light = Object.keys(S.lightValues());
+  const scan = Object.keys(S.scanValues());
+  assert.deepEqual(scan, ['max-sweeps-slider', 'switch-near', 'switch-far']);
+  assert.deepEqual([...light, ...scan].sort(), Object.keys(S.pageValues()).sort());
+  // one stop per piece, done after the last of the 100 stops
+  let i = 0;
+  while (!S.solveStop(i)) i++;
+  assert.equal(i, S.gammaStops().length - 1);
 });

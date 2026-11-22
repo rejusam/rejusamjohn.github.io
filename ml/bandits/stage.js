@@ -6,10 +6,10 @@
 
 import {
   BANDIT_MEANS, BANDIT_SD, BANDIT_STEPS, BANDIT_SEEDS,
-  makeBandit, epsGreedyRun, stuckShare,
+  makeBandit, epsGreedyRun, endsStuck,
 } from '../assets/rl.js';
 import { createTrainLoop } from '../assets/train-loop.js';
-import { scheduleRun } from '../assets/grid-view.js';
+import { scheduleRun, inSlices } from '../assets/grid-view.js';
 import { el, linearScale, axes, pathFrom } from '../assets/plot.js';
 
 export const NAMES = ['A', 'B', 'C', 'D'];
@@ -173,14 +173,41 @@ export function pageValues() {
   };
 }
 
-// Steps 2 and 3: the share of seeded runs that end on a machine other than the best
-// (about 23 ms in all, worked out when step 2 or later is first shown).
-export function stuckValues() {
-  const p = { means: BANDIT_MEANS, sd: BANDIT_SD, steps: BANDIT_STEPS, seeds: BANDIT_SEEDS };
+// Steps 2 and 3: the share of seeded runs that end on a machine other than the best, as
+// rl.js stuckShare counts it (seeds 1 to BANDIT_SEEDS with epsilon 0, then the same with
+// EPS_DEFAULT). One step is one seeded run, so the stage can spread the 400 runs over many
+// short tasks when step 2 or later is first shown.
+export const STUCK_EPS = [0, EPS_DEFAULT];
+export function makeStuckBuilder() {
+  const stuck = STUCK_EPS.map(() => 0);
+  const total = STUCK_EPS.length * BANDIT_SEEDS;
+  let n = 0;
   return {
-    'stuck-0': `${Math.round(100 * stuckShare({ ...p, eps: 0 }))}%`,
-    'stuck-01': `${(100 * stuckShare({ ...p, eps: EPS_DEFAULT })).toFixed(1)}%`,
+    total,
+    count: () => n,
+    done: () => n >= total,
+    step(m = 1) {
+      for (let j = 0; j < m && n < total; j++, n++) {
+        const c = Math.floor(n / BANDIT_SEEDS);
+        const seed = (n % BANDIT_SEEDS) + 1;
+        if (endsStuck({ means: BANDIT_MEANS, sd: BANDIT_SD, eps: STUCK_EPS[c], steps: BANDIT_STEPS, seed })) stuck[c] += 1;
+      }
+    },
+    values() {
+      const share = (c) => 100 * (stuck[c] / BANDIT_SEEDS);
+      return {
+        'stuck-0': `${Math.round(share(0))}%`,
+        'stuck-01': `${share(1).toFixed(1)}%`,
+      };
+    },
   };
+}
+
+// The same values in one go (for tests).
+export function stuckValues() {
+  const b = makeStuckBuilder();
+  b.step(b.total);
+  return b.values();
 }
 
 // Step 4's read-outs, from the curves.
@@ -235,7 +262,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   let step = 0;
   let runner = null;
   let timer = null;
-  let stuckDone = false;
+  let stuckJob = null;
   let builder = null;
   let loop = null;
   let curves = null;
@@ -523,9 +550,10 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       stopRun();
       if (loop) loop.pause();
       step = i;
-      if (i >= 1 && !stuckDone) {
-        stuckDone = true;
-        fill(stuckValues());
+      // The page already prints the shares; confirm them a few runs per task.
+      if (i >= 1 && !stuckJob) {
+        const b = makeStuckBuilder();
+        stuckJob = inSlices(() => { b.step(1); return b.done(); }, () => fill(b.values()));
       }
       // Steps 2 and 3 arrive with their run finished; Run replays it pull by pull.
       if (i === 1) greedy.finish();

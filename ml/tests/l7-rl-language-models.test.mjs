@@ -389,7 +389,9 @@ test('lesson page follows the contract', () => {
   assert.match(html, /data-tex="\\mathbb\{E\}_\{\\pi\}\[r\] - \\beta\\,\\mathrm\{KL\}\(\\pi \\,\\\|\\, \\pi_0\)/);
   assert.match(html, /data-tex="\\pi\(a\) = \\frac\{\\pi_0\(a\)\\, e\^\{r\(a\)\/\\beta\}\}/);
   assert.match(html, /σ here is the sigmoid, not a standard deviation/);
-  assert.match(html, /not the coefficients β of/);
+  // β's clash note names the lessons that really use β (linear regression writes a and b)
+  assert.match(html, /not the momentum β of <a href="\/ml\/optimisers\/">Optimisers: momentum and Adam<\/a> or the noise schedule <span class="tex" data-tex="\\beta_t">[\s\S]*? of <a href="\/ml\/diffusion\/">Diffusion: from noise to data<\/a>\./);
+  assert.doesNotMatch(html, /coefficients β/);
   assert.match(html, /class="katex"/);
   // links and key terms in step text
   assert.match(stepText(1), /href="\/ml\/llms\/"/);

@@ -8,7 +8,7 @@ import {
   qLearning, qGreedy, Q_DEFAULTS,
 } from '../assets/rl.js';
 import { mulberry32 } from '../assets/maths.js';
-import { createGridView, arrowFor } from '../assets/grid-view.js';
+import { createGridView, arrowFor, inSlices } from '../assets/grid-view.js';
 import { createTrainLoop } from '../assets/train-loop.js';
 import { el } from '../assets/plot.js';
 
@@ -32,6 +32,9 @@ export const SMOOTH = 100;
 export const PER_FRAME = 4;
 // Step 3 can step through the updates of the first STEP3_EPISODES episodes.
 export const STEP3_EPISODES = 10;
+// After load the page trains its story runs SLICE_EPISODES episodes per piece, a few pieces
+// per task, so no task runs long on a slow phone.
+export const SLICE_EPISODES = 10;
 
 // Value iteration's greedy arrows at the same discount: what Q-learning is compared with.
 export const VI = valueIteration(WORLD, Q_DEFAULTS.gamma);
@@ -81,7 +84,9 @@ const at = (kind) => [...WORLD.terminalReward.keys()].find((s) => kindOf(s) === 
 
 // The same updates as rl.js qLearning, episode by episode and without the per-update log,
 // so the page can train in slices. After each episode it also records the return of
-// following the arrows from the start (no random moves).
+// following the arrows from the start (no random moves), and the last episode so far after
+// which any arrow on the 19 squares changed (settleAt).
+const arrowSig = (g) => OPEN.map((s) => g[s]).join();
 export function createTrainer({ gamma, eta, eps, episodes, seed, maxSteps = MAX_STEPS }) {
   const rng = mulberry32(seed);
   const Q = zeros();
@@ -89,6 +94,8 @@ export function createTrainer({ gamma, eta, eps, episodes, seed, maxSteps = MAX_
   const arrowReturns = [];
   // How each training episode ended: 'near', 'far', 'hazard' or 'none' (hit the cap).
   const ends = [];
+  let sig = arrowSig(qGreedy(Q));
+  let settleAt = 0;
   const t = {
     Q,
     returns,
@@ -96,6 +103,7 @@ export function createTrainer({ gamma, eta, eps, episodes, seed, maxSteps = MAX_
     ends,
     settings: { gamma, eta, eps, episodes, seed },
     get episode() { return returns.length; },
+    get settleAt() { return settleAt; },
     done: () => returns.length >= episodes,
     run(n) {
       for (let k = 0; k < n && returns.length < episodes; k++) {
@@ -116,7 +124,11 @@ export function createTrainer({ gamma, eta, eps, episodes, seed, maxSteps = MAX_
         }
         returns.push(total);
         ends.push(end);
-        arrowReturns.push(arrowPath(Q).ret);
+        const g = qGreedy(Q);
+        arrowReturns.push(arrowPath(Q, g).ret);
+        const now = arrowSig(g);
+        if (now !== sig) settleAt = returns.length;
+        sig = now;
       }
     },
     finish() { t.run(episodes); },
@@ -126,8 +138,7 @@ export function createTrainer({ gamma, eta, eps, episodes, seed, maxSteps = MAX_
 
 // Follow the arrows (the biggest Q number, first of up, right, down, left on a tie) from the
 // start until an exit or MAX_STEPS moves.
-export function arrowPath(Q) {
-  const g = qGreedy(Q);
+export function arrowPath(Q, g = qGreedy(Q)) {
   const ep = runEpisode(WORLD, (s) => g[s], null, MAX_STEPS);
   const end = ep.done ? kindOf(ep.states.at(-1)) : 'none';
   return { states: ep.states, actions: ep.actions, ret: ep.rewards.reduce((a, b) => a + b, 0), end };
@@ -158,7 +169,8 @@ export function smoothed(returns, w = SMOOTH) {
   return out;
 }
 
-// The trained table at Q_DEFAULTS, worked out once (a few milliseconds).
+// The trained table at Q_DEFAULTS in one go, worked out once (for pageValues and the tests;
+// the stage trains its own copy in slices).
 let trainedCache = null;
 export function trainedDefault() {
   if (!trainedCache) {
@@ -230,60 +242,63 @@ export function settledFrom(list) {
   return i + 1;
 }
 
-// The last episode after which any arrow on the 19 squares changed.
+// The last episode after which any arrow on the 19 squares changed (the trainer tracks it).
 export function arrowsSettleAt(settings = Q_DEFAULTS) {
   const t = createTrainer(settings);
-  let last = 0;
-  let prev = OPEN.map((s) => qGreedy(t.Q)[s]).join();
-  while (!t.done()) {
-    t.run(1);
-    const g = qGreedy(t.Q);
-    const sig = OPEN.map((s) => g[s]).join();
-    if (sig !== prev) last = t.episode;
-    prev = sig;
-  }
-  return last;
+  t.finish();
+  return t.settleAt;
 }
 
+// What a run at a low exploration rate shows: arrows on a best move, the arrows' path, and
+// how many training episodes reached the far goal.
+export const lowSummary = (t) => ({ agree: agreement(t.Q).length, path: arrowPath(t.Q), far: t.ends.filter((e) => e === 'far').length });
 const lowCache = new Map();
 export function lowRun(eps) {
   if (!lowCache.has(eps)) {
     const t = createTrainer({ ...Q_DEFAULTS, eps });
     t.finish();
-    lowCache.set(eps, { agree: agreement(t.Q).length, path: arrowPath(t.Q), far: t.ends.filter((e) => e === 'far').length });
+    lowCache.set(eps, lowSummary(t));
   }
   return lowCache.get(eps);
 }
 
-// Story numbers that need extra training runs (about 10 ms each). The page already prints
-// them; the stage confirms them one per task after load, so no task runs long.
-export const HEAVY = {
-  'settle-at': () => String(arrowsSettleAt()),
-  'low-agree': () => String(lowRun(EPS_LOW).agree),
-  'low-far': () => String(lowRun(EPS_LOW).far),
-  'zero-agree': () => String(lowRun(0).agree),
-  'zero-far': () => String(lowRun(0).far),
-};
+// Step 5's story numbers from an extra training run at EPS_LOW. (The quiz says the ε 0 run
+// gives the same two counts; a test pins that.)
+export function lowValues(run = lowRun(EPS_LOW)) {
+  return { 'low-agree': String(run.agree), 'low-far': String(run.far) };
+}
 
+// Every number on the page. The stage fills lightValues at load; the trained and low-ε
+// values need full training runs, which it spreads over short tasks after load (the page
+// already prints them).
 export function pageValues() {
-  const out = lightValues();
-  for (const [k, f] of Object.entries(HEAVY)) out[k] = f();
-  return out;
+  return { ...lightValues(), ...trainedValues(), ...lowValues() };
+}
+
+// The near route: one move's cost, then the +3.
+const NEAR_RET = WORLD.stepReward + WORLD.terminalReward.get(at('near'));
+
+// The numbers from the table trained at Q_DEFAULTS.
+export function trainedValues(tr = trainedDefault()) {
+  const p3 = updateParts(STEP3_INDEX);
+  const arr = tr.arrowReturns;
+  const sm = smoothed(tr.returns);
+  return {
+    'ret-far': f1(arrowPath(tr.Q).ret),
+    'near-from': String(firstAt(arr, NEAR_RET)),
+    'far-from': String(settledFrom(arr)),
+    'settle-at': String(tr.settleAt),
+    'smooth-max': f1(Math.max(...sm)),
+    'u-final': f1(tr.Q[p3.s][ACTIONS.indexOf(p3.a)]),
+    'agree-default': String(agreement(tr.Q).length),
+  };
 }
 
 export function lightValues() {
   const d = Q_DEFAULTS;
-  const tr = trainedDefault();
   const p3 = updateParts(STEP3_INDEX);
   const first = FIRST;
   const firstRet = first.reduce((a, e) => a + e.r, 0);
-  const arr = tr.arrowReturns;
-  const far = arrowPath(tr.Q);
-  // the near route: one move's cost, then the +3
-  const nearRet = WORLD.stepReward + WORLD.terminalReward.get(at('near'));
-  const sm = smoothed(tr.returns);
-  const sq = p3.s;
-  const final = tr.Q[sq][ACTIONS.indexOf(p3.a)];
   // where the max on the landing square came from: an earlier move into the goal
   const src = LOG3.slice(0, STEP3_INDEX).findLast((e) => e.s === p3.s2 && e.after === p3.maxNext);
   return {
@@ -313,15 +328,9 @@ export function lightValues() {
     'u-before': f1(p3.before),
     'u-after': f1(p3.after),
     'u-source': `${f1(src.before)} + ${num(d.eta)} × (${f1(src.target)} − ${f1(src.before)}) = ${f1(src.after)}`,
-    'u-final': f1(final),
     'ret-none': f1(MAX_STEPS * WORLD.stepReward),
-    'ret-near': f1(nearRet),
-    'ret-far': f1(far.ret),
-    'near-from': String(firstAt(arr, nearRet)),
-    'far-from': String(settledFrom(arr)),
+    'ret-near': f1(NEAR_RET),
     'smooth': String(SMOOTH),
-    'smooth-max': f1(Math.max(...sm)),
-    'agree-default': String(agreement(tr.Q).length),
     'match-seeds': String(MATCH_SEEDS),
     'match-count': String(MATCH_COUNT),
     'vi-ties': String(VI_TIES.length),
@@ -371,15 +380,25 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     }
   };
   fill(lightValues());
-  // The heavier story numbers, one per task.
-  const heavy = Object.entries(HEAVY);
-  const next = () => {
-    const item = heavy.shift();
-    if (!item) return;
-    fill({ [item[0]]: item[1]() });
-    setTimeout(next, 0);
-  };
-  setTimeout(next, 0);
+  // The runs behind the other numbers, trained a slice at a time after load: first the table
+  // at Q_DEFAULTS (steps 5 and 6 open with it), then step 5's low-ε run.
+  let trained = null;
+  // True while step 5 or 6 waits for that table.
+  let waiting = false;
+  const jobs = [
+    { t: createTrainer(Q_DEFAULTS), then: (t) => {
+      trained = t;
+      fill(trainedValues(t));
+      if (waiting) { waiting = false; trainer = cloneTrainer(t); draw(); }
+    } },
+    { t: createTrainer({ ...Q_DEFAULTS, eps: EPS_LOW }), then: (t) => fill(lowValues(lowSummary(t))) },
+  ];
+  inSlices(() => {
+    const job = jobs[0];
+    job.t.run(SLICE_EPISODES);
+    if (job.t.done()) { jobs.shift(); job.then(job.t); }
+    return jobs.length === 0;
+  });
 
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.style.aspectRatio = `${W} / ${H}`;
@@ -571,10 +590,16 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
     return `The trained grid at the page's settings, ${OPEN.length * ACTIONS.length} Q numbers on ${OPEN.length} squares. With far more states, a neural network can stand in for the table.`;
   }
 
+  // Steps 5 and 6 before the trained table is ready (a moment after load on a slow phone).
+  function drawWaiting() {
+    label(svg, W / 2, 200, 'working out the trained table…', { anchor: 'middle' });
+    return `Working out the table trained at the page's settings (${trainer.settings.episodes} episodes).`;
+  }
+
   function draw() {
     svg.replaceChildren();
     svg.setAttribute('role', 'img');
-    const aria = [drawFirst, drawTable, drawUpdate, drawTrain, drawCompare, drawEnd][step]();
+    const aria = (waiting ? drawWaiting : [drawFirst, drawTable, drawUpdate, drawTrain, drawCompare, drawEnd][step])();
     svg.setAttribute('aria-label', aria);
     sync();
   }
@@ -591,12 +616,14 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
 
   function fresh() {
     stopRun();
+    waiting = false;
     trainer = createTrainer({ ...Q_DEFAULTS, eps, eta });
   }
 
   runBtn.addEventListener('click', () => {
     if (loop.running()) { stopRun(); draw(); announce(`Paused. ${runWords()}`); return; }
     if (trainer.done()) fresh();
+    waiting = false;
     if (reduced) {
       // Reduced motion: no animation, the end state at once (a few milliseconds of work).
       trainer.finish();
@@ -645,8 +672,9 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       epsS.input.value = String(eps);
       etaS.input.value = String(eta);
       // Steps 1 to 4 start from a table of zeros (step 4 trains it); steps 5 and 6 open
-      // with the table trained at Q_DEFAULTS, worked out on the spot in a few milliseconds.
-      trainer = i >= 4 ? cloneTrainer(trainedDefault()) : createTrainer(Q_DEFAULTS);
+      // with the table trained at Q_DEFAULTS, or wait for it if it is still being worked out.
+      waiting = i >= 4 && !trained;
+      trainer = i >= 4 && trained ? cloneTrainer(trained) : createTrainer(Q_DEFAULTS);
       draw();
     },
   };

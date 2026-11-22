@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ACTIONS, GRID, makeGrid, valueIteration, greedyPolicy} from '../assets/rl.js';
-import {cellRect, valueFill, arrowFor, scheduleRun, MAX_FILL} from '../assets/grid-view.js';
+import {cellRect, valueFill, arrowFor, scheduleRun, inSlices, MAX_FILL} from '../assets/grid-view.js';
 
 test('cellRect places row 0 at the top', () => {
   assert.deepEqual(cellRect(0, 0, 56), {x: 0, y: 0, w: 56, h: 56});
@@ -54,6 +54,26 @@ test('grid view drops a stale run', () => {
   const full = scheduleRun(3, 300, false);
   assert.deepEqual([full.next(), full.next(), full.next(), full.next()], [0, 1, 2, null]);
   assert.equal(scheduleRun(0, 300, false).next(), null);
+});
+
+test('inSlices runs the pieces in order, a time budget per task, and can be cancelled', () => {
+  // A fake clock: each piece takes 3 ms, so an 8 ms budget fits three pieces per task.
+  let t = 0;
+  const queue = [];
+  const opts = {budgetMs: 8, now: () => t, later: (f) => queue.push(f)};
+  const seen = [];
+  let finished = 0;
+  inSlices(() => { seen.push(seen.length); t += 3; return seen.length === 10; }, () => finished++, opts);
+  let tasks = 0;
+  while (queue.length) { queue.shift()(); tasks++; }
+  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(tasks, 4); // 3 + 3 + 3 + 1, and the first task is deferred: nothing runs at the call
+  assert.equal(finished, 1);
+  // cancelled before its first task: no piece runs, onDone never fires
+  const job = inSlices(() => { throw new Error('ran'); }, () => finished++, opts);
+  job.cancel();
+  while (queue.length) queue.shift()();
+  assert.equal(finished, 1);
 });
 
 test('reduced motion jumps to the end', () => {

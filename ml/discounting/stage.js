@@ -6,7 +6,7 @@
 import {
   GRID, ACTIONS, makeGrid, step as move, valueIteration, greedyPolicy, discountedReturn,
 } from '../assets/rl.js';
-import { createGridView, scheduleRun } from '../assets/grid-view.js';
+import { createGridView, scheduleRun, inSlices } from '../assets/grid-view.js';
 import { el } from '../assets/plot.js';
 
 export const WORLD = makeGrid(GRID);
@@ -211,7 +211,30 @@ const at = (kind) => [...WORLD.terminalReward.keys()].find((s) => kindOf(s) === 
 
 // ---- values written into the page -------------------------------------------------------
 
+// Every number on the page: the light ones below, and the slider-wide ones (every stop solved).
 export function pageValues() {
+  return { ...lightValues(), ...scanValues() };
+}
+
+// The numbers that need every slider stop solved. The stage solves a few stops per task after
+// load (solveStop, in stop order) and then fills these; the page already prints them.
+export function scanValues() {
+  const sw = findSwitch();
+  return {
+    'max-sweeps-slider': String(Math.max(...gammaStops().map((x) => solve(x).sweeps.length))),
+    'switch-near': gtxt(sw.nearMax),
+    'switch-far': gtxt(sw.farMin),
+  };
+}
+
+// Solve slider stop i into solve's cache; true after the last stop.
+export function solveStop(i) {
+  const stops = gammaStops();
+  solve(stops[i]);
+  return i >= stops.length - 1;
+}
+
+export function lightValues() {
   const g = GAMMA_DEFAULT;
   const vi = solve(g);
   const far = greedyPath(g);
@@ -221,7 +244,6 @@ export function pageValues() {
   const v1 = valuesAfter(g, 1);
   const pos1 = open.filter((s) => v1[s] > 0).length;
   const d = vi.sweeps.map((sw) => sw.delta);
-  const sw = findSwitch();
   const nextFar = open.find((s) => backups(g, s).some((b) => b.done && b.to === at('far')));
   const startB = backupLines(g, WORLD.start);
   const startEarly = startHistory(g).find((h) => h.v > 0);
@@ -251,7 +273,6 @@ export function pageValues() {
     'delta-first': f2(d[0]),
     'delta-second': f2(d[1]),
     'delta-third': f2(d[2]),
-    'max-sweeps-slider': String(Math.max(...gammaStops().map((x) => solve(x).sweeps.length))),
     'tol': '0.000001',
     'sweep-cap': String(SWEEP_CAP),
     'path-default': routeWords(far.actions),
@@ -265,8 +286,6 @@ export function pageValues() {
     'far-low': f2(routeWorth(FAR_ROUTE, GAMMA_LOW)),
     'near-high': f2(routeWorth(NEAR_ROUTE, g)),
     'far-high': f2(routeWorth(FAR_ROUTE, g)),
-    'switch-near': gtxt(sw.nearMax),
-    'switch-far': gtxt(sw.farMin),
     'bellman-best': startB.filter((b) => b.best).map((b) => b.action).join(' and ').replace(/^./, (c) => c.toUpperCase()),
     'bellman-start': `${bestB.text.slice(bestB.action.length + 1)} = ${bestB.result}`,
     'start-at': place(WORLD.start),
@@ -302,7 +321,10 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       if (val !== undefined) span.textContent = val;
     }
   };
-  fill(pageValues());
+  fill(lightValues());
+  // The slider-wide numbers: one stop per piece, a few pieces per task, then fill them.
+  let stop = 0;
+  inSlices(() => solveStop(stop++), () => fill(scanValues()));
 
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.style.aspectRatio = `${W} / ${H}`;

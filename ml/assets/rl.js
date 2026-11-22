@@ -194,21 +194,24 @@ export function averageRegret({means, sd, eps, steps, seeds}) {
   return out.map((x) => x / seeds);
 }
 
-export function stuckShare({means, sd, eps, steps, seeds}) {
+// One seeded run: true when the machine it pulled most in its last 100 pulls is not the best.
+export function endsStuck({means, sd, eps, steps, seed}) {
   const best = means.indexOf(Math.max(...means));
+  const {choices} = epsGreedyRun({means, sd, eps, steps, seed});
+  const tally = new Array(means.length).fill(0);
+  for (const a of choices.slice(-100)) tally[a] += 1;
+  return tally.indexOf(Math.max(...tally)) !== best;
+}
+
+export function stuckShare({means, sd, eps, steps, seeds}) {
   let stuck = 0;
-  for (let seed = 1; seed <= seeds; seed++) {
-    const {choices} = epsGreedyRun({means, sd, eps, steps, seed});
-    const tally = new Array(means.length).fill(0);
-    for (const a of choices.slice(-100)) tally[a] += 1;
-    if (tally.indexOf(Math.max(...tally)) !== best) stuck += 1;
-  }
+  for (let seed = 1; seed <= seeds; seed++) if (endsStuck({means, sd, eps, steps, seed})) stuck += 1;
   return stuck / seeds;
 }
 
 // ---- Q-learning ----------------------------------------------------------------------
 
-// The plan's eps 0.1 and 300 episodes settle on the near goal (the far goal is eight moves
+// With eps 0.1 and 300 episodes the table settles on the near goal (the far goal is eight moves
 // away and a mostly greedy walk almost never reaches it), so the page uses a high exploration
 // rate and more episodes. Over seeds 1-20 this reaches the value-iteration policy on every
 // state in Q_MATCH_SHARE of runs (pinned by a test).

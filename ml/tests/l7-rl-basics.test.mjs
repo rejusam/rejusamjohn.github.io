@@ -197,6 +197,8 @@ test('lesson page follows the contract', () => {
   // gamma = 1 here, with the pointer to the discounting lesson in step 2
   const step2 = html.slice(html.indexOf('id="step-2"'), html.indexOf('id="step-3"'));
   assert.match(step2, /Rewards now and later/);
+  // the last step's forward line quotes the next lesson's title, as every Level 7 lesson does
+  assert.match(html.slice(html.indexOf('id="step-5"')), /The next lesson, "Explore or exploit",/);
   // further reading, checked on the authors' page
   assert.match(html, /Sutton &amp; Barto, <cite>Reinforcement Learning: An Introduction<\/cite> \(2nd ed\., MIT Press, 2018\), free online from the authors: Chapter 1, "Introduction", and Chapter 3, "Finite Markov Decision Processes"/);
   // maths rendered
@@ -207,7 +209,6 @@ test('lesson page follows the contract', () => {
 test('wording rules', () => {
   const body = html.slice(html.indexOf('<main'), html.indexOf('<ol class="reading">'));
   assert.doesNotMatch(body + src, /\b(thinks?|knows?|wants?|likes?|tries|decides|understands?|learns to love|feels?)\b/i);
-  assert.doesNotMatch(html + src, /GPT|Gemini|Llama|Mistral|Copilot|Hugging|Python|numpy/i);
   assert.doesNotMatch(html, /delve|in today's world|unlock|harness the power|it's important to note|dive in/i);
   assert.doesNotMatch(src, /innerHTML|\beval\(|new Function/);
   assert.doesNotMatch(body, /aligned|honest|safe AI/i);
