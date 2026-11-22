@@ -3993,3 +3993,31 @@ html:not(.js) .hub-demo {
 .gw-cell[tabindex]:focus-visible .gw-bg { stroke: var(--ml-cyan); stroke-width: 3; }
 .gw-cell[tabindex]:hover .gw-bg { stroke: var(--ml-ink); }
 /* The grid is drawn in SVG units, so it scales with the viewBox at any width. */
+
+/* ---------- In practice (practice-view.js) ----------
+   Cyan is the first series or a rise, violet the second series or a fall. Meaning is also
+   carried by dashes, a pointed bar end, outlines and printed numbers, never colour alone.
+   The pictures are drawn in SVG units, so they scale with the viewBox at any width. */
+.pv text { font-family: var(--ml-mono); }
+.pv-label { fill: var(--ml-ink); font-size: 12px; }
+.pv-axis { fill: var(--ml-muted); font-size: 11px; }
+.pv-note { fill: var(--ml-muted); font-size: 11px; }
+.pv-count { fill: var(--ml-strong); font-size: 22px; font-weight: 600; }
+.pv-cell-name { fill: var(--ml-muted); font-size: 9px; }
+.pv-cell-bg { fill: var(--ml-surface); stroke: var(--ml-line); stroke-width: 1; }
+.pv-right .pv-cell-bg { stroke: var(--ml-cyan); stroke-width: 2.5; }
+.pv-wrong .pv-cell-bg { stroke: var(--ml-violet); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.pv-line { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.pv-s0 { stroke: var(--ml-cyan); }
+.pv-s1 { stroke: var(--ml-violet); }
+.pv-dashed { stroke-dasharray: 7 4; }
+.pv-diagonal { fill: none; stroke: var(--ml-muted); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.pv-cross { fill: none; stroke: var(--ml-ink); stroke-width: 1.5; }
+.pv-dot { fill: var(--ml-bg); stroke: var(--ml-strong); stroke-width: 2.5; }
+.pv-bin { fill: var(--ml-cyan); fill-opacity: 0.55; stroke: var(--ml-cyan); stroke-width: 1.5; }
+.pv-guide { stroke: var(--ml-line); stroke-width: 1; stroke-dasharray: 3 3; }
+.pv-total { fill: var(--ml-muted); fill-opacity: 0.55; stroke: var(--ml-muted); stroke-width: 1; }
+.pv-step { stroke-width: 1.5; stroke-linejoin: round; }
+.pv-up { fill: var(--ml-cyan); fill-opacity: 0.55; stroke: var(--ml-cyan); }
+.pv-down { fill: var(--ml-violet); fill-opacity: 0.45; stroke: var(--ml-violet); stroke-dasharray: 4 3; }
+.pv-value { fill: var(--ml-strong); font-size: 12px; font-weight: 600; }
