@@ -25,6 +25,11 @@ export const ETA_STEP = 0.1;
 // OTHER_SEEDS (31 to 60).
 export const SEEDS = PG_DEFAULTS.seeds;
 export const OTHER_SEEDS = Array.from({ length: 30 }, (_, i) => i + 31);
+// Step 4's Note: the spread is lower with the baseline in each of SPREAD_SETS sets of
+// SET_SIZE seeds (1 to 300). Too slow to work out in the page (about 0.2 s), so the page
+// quotes these constants; spreadSets() checks them in the tests.
+export const SPREAD_SETS = 10;
+export const SET_SIZE = 30;
 // Step 3: the probability a cell's bar must pass, and how many recent episodes count as late.
 export const PASS = 0.9;
 export const LATE = 100;
@@ -170,6 +175,14 @@ export function averageSpread({ baseline, seeds = SEEDS, init, eta = ETA }) {
   return mean(curveSpread(fn, seeds));
 }
 
+// The average spread without and with the baseline for each set of SET_SIZE seeds.
+export function spreadSets({ init, eta = ETA } = {}) {
+  return Array.from({ length: SPREAD_SETS }, (_, k) => {
+    const seeds = Array.from({ length: SET_SIZE }, (_, i) => i + 1 + k * SET_SIZE);
+    return { from: seeds[0], none: averageSpread({ baseline: false, seeds, init, eta }), base: averageSpread({ baseline: true, seeds, init, eta }) };
+  });
+}
+
 // ---- values written into the page ------------------------------------------------------
 
 export function lightValues() {
@@ -208,14 +221,11 @@ export function lightValues() {
     'after-3': f3(c('3').after),
     'after-4': f3(c('4').after),
     'pass': num(PASS),
-    'pass-at': String(passAt(run)),
     'end-1': f2(last[0][RIGHT]),
     'end-2': f2(last[1][RIGHT]),
     'end-3': f2(last[2][RIGHT]),
     'end-4': f2(last[3][RIGHT]),
     'steady-from': String(steadyFrom(run.returns)),
-    'late': String(LATE),
-    'late-visits-1': String(visits(run, '1', EPISODES - LATE)),
     'pass-at-fast': String(passAt(fast)),
     'seeds-n': String(SEEDS.length),
     'seed-first': String(SEEDS[0]),
@@ -223,6 +233,9 @@ export function lightValues() {
     'other-first': String(OTHER_SEEDS[0]),
     'other-last': String(OTHER_SEEDS.at(-1)),
     'theta-count': String(CELLS.length * PG_ACTIONS.length),
+    'cap-return': f1(CORRIDOR.maxSteps * CORRIDOR_SPEC.stepReward),
+    'sets': String(SPREAD_SETS),
+    'sets-last': String(SPREAD_SETS * SET_SIZE),
   };
 }
 
@@ -232,6 +245,11 @@ export const HEAVY = {
   'small-fast': () => String(smallSeeds({ eta: ETA_MAX }).length),
   'small-slow': () => String(smallSeeds().length),
   'small-base': () => String(smallSeeds({ baseline: true }).length),
+  'small-seed': () => smallSeeds().join(', '),
+  'spread-no-small': () => {
+    const small = smallSeeds();
+    return f2(averageSpread({ baseline: false, seeds: SEEDS.filter((x) => !small.includes(x)) }));
+  },
   'spread-none': () => f2(averageSpread({ baseline: false })),
   'spread-base': () => f2(averageSpread({ baseline: true })),
   'other-none': () => f2(averageSpread({ baseline: false, seeds: OTHER_SEEDS })),
@@ -349,8 +367,8 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
 
   // Sizes are in viewBox units. At phone width ml.css sets class stage-text to 15 units, so
   // every line here is laid out to fit at 15 units too.
-  const label = (x, y, text, { anchor = 'start', fill: colour = MUTED, size = 13, weight = 400, cls = '' } = {}) =>
-    el('text', { class: `stage-text${cls ? ` ${cls}` : ''}`, x, y, 'text-anchor': anchor, 'font-size': size, 'font-weight': weight, fill: colour, text, ...HALO }, svg);
+  const label = (x, y, text, { anchor = 'start', fill: colour = MUTED, size = 13, weight = 400, cls = '', plain = false } = {}) =>
+    el('text', { class: `${plain ? '' : 'stage-text'}${cls ? ` ${cls}` : ''}`.trim(), x, y, 'text-anchor': anchor, 'font-size': size, 'font-weight': weight, fill: colour, text, ...HALO }, svg);
 
   // The corridor: six cells, the ends with their rewards, the start marked.
   function corridor() {
@@ -364,7 +382,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
   }
 
   // Two bars under each cell where a choice is made: P(left) violet with a dashed edge,
-  // P(right) cyan, each with its value printed above and its arrow (← or →) below.
+  // P(right) cyan, each with its value printed above and an arrow (← or →) drawn below.
   function bars(probs, { before = null } = {}) {
     for (const [i, s] of CELLS.entries()) {
       const cx = cellMid(s);
@@ -379,8 +397,12 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
         }
         // the value sits above the bar, or above the dotted "before" line when that is higher
         const top = BAR_BOTTOM - (BAR_BOTTOM - BAR_TOP) * Math.max(p, was ?? 0);
-        label(bx, top - 6, f2(p), { anchor: 'middle', size: 12, fill: STRONG, cls: 'pg-p' });
-        label(bx, BAR_BOTTOM + 17, arrow, { anchor: 'middle', size: 14, fill: STRONG });
+        // fixed sizes (no stage-text), so neighbouring values keep a gap at phone width
+        label(bx, top - 6, f2(p), { anchor: 'middle', size: 14, fill: STRONG, cls: 'pg-p', plain: true });
+        // the move's direction as a drawn arrow (a glyph is too small on a phone), named for screen readers
+        const d = a === RIGHT ? 1 : -1;
+        const ay = BAR_BOTTOM + 14;
+        el('polygon', { class: 'pg-arrow', 'aria-label': arrow, points: `${bx - 9 * d},${ay - 2} ${bx + 2 * d},${ay - 2} ${bx + 2 * d},${ay - 6} ${bx + 10 * d},${ay} ${bx + 2 * d},${ay + 6} ${bx + 2 * d},${ay + 2} ${bx - 9 * d},${ay + 2}`, fill: STRONG }, svg);
       });
     }
     el('line', { x1: X0, x2: W - X0, y1: BAR_BOTTOM, y2: BAR_BOTTOM, stroke: LINE, 'stroke-width': 1 }, svg);

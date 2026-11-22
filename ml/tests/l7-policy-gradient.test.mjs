@@ -136,7 +136,6 @@ test('step 3 story: the run at η 0.1 and at η 0.5', () => {
   const v = S.pageValues();
   assert.equal(S.passAt(run), 32);
   assert.ok(run.probs[31][1][RIGHT] <= 0.9 && run.probs[32][1][RIGHT] > 0.9);
-  assert.equal(v['pass-at'], '32');
   // from episode 154 every return is 3.8, straight to the +4; episode 153 is not
   assert.equal(S.steadyFrom(run.returns), 154);
   assert.ok(Math.abs(run.returns[152] - 3.8) > 1e-9);
@@ -145,7 +144,6 @@ test('step 3 story: the run at η 0.1 and at η 0.5', () => {
   assert.equal(v['steady-from'], '154');
   // cell 1: 2 visits in the last 100 episodes
   assert.equal(S.visits(run, '1', 100), 2);
-  assert.equal(v['late-visits-1'], '2');
   assert.ok(S.visits(run, '1') < S.visits(run, '2'));
   // η 0.5: cell 2 passes 0.9 by episode 2, but 7 of 30 runs end up favouring the +1, against 1 at 0.1
   const fast = pageRun({ eta: 0.5 });
@@ -235,6 +233,61 @@ test('baseline claim matches PG_SPREAD', () => {
     assert.equal(S.f2(S.averageSpread({ baseline: true, seeds: S.OTHER_SEEDS, init, eta: 0.1 * k })), '0.47');
     assert.equal(S.f2(S.averageSpread({ baseline: false, init, eta: 0.1 * k })), '0.81');
     assert.equal(S.f2(S.averageSpread({ baseline: true, init, eta: 0.1 * k })), '0.45');
+  }
+});
+
+test('step-3 dots: 3.8 straight to the +4, 0.9 or less at the +1, −1.0 when stopped', () => {
+  for (const eta of [0.1, 0.5]) {
+    for (const seed of PG_DEFAULTS.seeds) {
+      for (const baseline of [false, true]) {
+        for (const e of S.cachedRun(eta, baseline, seed).runs) {
+          const g = e.rewards.reduce((a, b) => a + b, 0);
+          const end = e.states.at(-1);
+          if (!e.done) close(g, -1, 'stopped at 10 moves');
+          else if (end === '5') { assert.ok(g <= 3.8 + 1e-9); if (e.actions.length === 3) close(g, 3.8, 'straight'); }
+          else { assert.equal(end, '0'); assert.ok(g <= 0.9 + 1e-9, String(g)); }
+        }
+      }
+    }
+  }
+  assert.equal(S.pageValues()['cap-return'], '−1.0');
+});
+
+test('step-4 note: one run is most of the gap; the direction holds in 10 sets of 30 seeds', () => {
+  const v = S.pageValues();
+  const seeds = PG_DEFAULTS.seeds;
+  assert.deepEqual(S.smallSeeds(), [22]);
+  assert.equal(v['small-seed'], '22');
+  const rest = seeds.filter((x) => x !== 22);
+  const noneRest = S.averageSpread({ baseline: false, seeds: rest });
+  const baseRest = S.averageSpread({ baseline: true, seeds: rest });
+  assert.equal(v['spread-no-small'], '0.55');
+  assert.equal(S.f2(noneRest), '0.55');
+  // most of the gap: without seed 22 the gap is under half of the full one
+  const full = S.averageSpread({ baseline: false }) - S.averageSpread({ baseline: true });
+  assert.ok(noneRest - baseRest < full / 2);
+  // the same run pulls the dashed line down: over the last 50 episodes the gap between the
+  // averaged curves is more than halved without it
+  const tail = (baseline, list) => avg(meanCurve(pgRun({ baseline }), list).slice(-50));
+  const gapAll = tail(true, seeds) - tail(false, seeds);
+  const gapRest = tail(true, rest) - tail(false, rest);
+  assert.ok(gapAll > 0.1 && gapRest < gapAll / 2, `${gapAll} ${gapRest}`);
+  // 10 sets of 30 seeds: lower with the baseline in each, and by less than seeds 1-30 in the other 9
+  assert.equal(S.SPREAD_SETS, 10);
+  assert.equal(S.SET_SIZE, 30);
+  assert.equal(v.sets, '10');
+  assert.equal(v['sets-last'], '300');
+  const sets = S.spreadSets();
+  assert.equal(sets.length, 10);
+  assert.equal(sets.at(-1).from, 271);
+  for (const x of sets) assert.ok(x.base < x.none, `seeds from ${x.from}`);
+  for (const x of sets.slice(1)) assert.ok(x.none - x.base < sets[0].none - sets[0].base);
+  // browser-stable: the quoted numbers and the direction in every set
+  for (const { init, k } of hair) {
+    const eta = 0.1 * k;
+    assert.deepEqual(S.smallSeeds({ eta, init }), [22]);
+    assert.equal(S.f2(S.averageSpread({ baseline: false, seeds: rest, init, eta })), '0.55');
+    for (const x of S.spreadSets({ init, eta })) assert.ok(x.base < x.none, `seeds from ${x.from}`);
   }
 });
 
@@ -427,7 +480,7 @@ test('lesson page follows the contract', () => {
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>/);
   assert.doesNotMatch(html, /\son[a-z]+=/i);
   assert.equal((html.match(/<form class="q"/g) || []).length, 2);
-  assert.match(html, /What makes an action's probability go up\?/);
+  assert.match(html, /When is a move that was made pushed up\?/);
   assert.match(html, /What does the baseline change\?/);
   // further reading, checked against the DOI record and the authors' book contents
   assert.match(html, /Williams, "Simple statistical gradient-following algorithms for connectionist reinforcement learning", <cite>Machine Learning<\/cite> 8 \(3–4\), 229–256 \(1992\)\./);
@@ -443,7 +496,11 @@ test('lesson page follows the contract', () => {
   assert.match(stepText(1), /href="\/ml\/language-models\/"/);
   assert.match(stepText(1), /π\(a \| s\)/);
   assert.match(stepText(2), /η \(eta\)/);
-  assert.match(stepText(2), /G is the reward from that move to the episode's end/);
+  assert.match(stepText(2), /G is the rewards added up from that move to the episode's end/);
+  assert.match(stepText(1), /\(rewards added up\)/);
+  assert.match(stepText(3), /The dots are each episode's return/);
+  assert.match(stepText(4), /A move made is pushed up only if G beats b/);
+  assert.match(stepText(4), /mostly narrows/);
   assert.match(stepText(4), /standard deviation/);
   assert.match(stepText(4), /runs vary less from seed to seed with the baseline/);
   assert.match(stepText(5), /Q-learning/);
