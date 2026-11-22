@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A project, start to finish · ML Explorer</title>
+    <meta name="description" content="One small project on invented students, from the question to a plan for monitoring, with each decision linked to the lesson that taught it. Then take the project home: five files, the output to expect and a walkthrough to run it.">
+    <link rel="canonical" href="https://rejusamjohn.pages.dev/ml/ml-project/">
+    <meta property="og:title" content="A project, start to finish · ML Explorer">
+    <meta property="og:description" content="One small project on invented students, from the question to a plan for monitoring, with each decision linked to the lesson that taught it. Then take the project home: five files, the output to expect and a walkthrough to run it.">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://rejusamjohn.pages.dev/ml/ml-project/">
+    <meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ml/vendor/katex/katex.min.css">
+    <link rel="stylesheet" href="/ml/assets/ml.css">
+    <script src="/ml/assets/js-flag.js"></script>
+    <script type="module" src="/ml/assets/ml.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="ml-skip" href="#lesson">Skip to the lesson</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="Reju Sam John, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/" class="is-here" aria-current="true">ML Explorer</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<header class="ml-top">
+    <a class="ml-brand" href="/ml/">ML Explorer</a>
+</header>
+<div class="ml-shell">
+<nav class="ml-path" id="ml-path" aria-label="The path"><a href="/ml/">All lessons</a></nav>
+<main class="lesson" id="lesson" data-lesson="ml-project">
+
+    <header class="lesson-head">
+        <p class="crumbs"><a href="/ml/">ML Explorer</a> · Level 8 · In practice</p>
+        <h1>A project, start to finish</h1>
+        <p class="promise">One small project on invented students, from the question to a plan for watching the model once it is in use. Each decision comes from an earlier lesson. Then take the project home and run it yourself.</p>
+        <p class="meta">About 12 minutes · Every number is computed in your browser by the same steps as the take-home project</p>
+    </header>
+
+    <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The last lesson, <a href="/ml/drift/">When the world changes</a>, followed a model after it was put to use. This one puts Level 8 together: a real project is a sequence of decisions, each one taught earlier, made in an order that keeps the scores honest.</p>
+        <h2>You'll learn</h2>
+        <ul>
+            <li>the order of a project's decisions: the question, the split and a baseline, the model and its metric, calibration, an explanation, and a plan for monitoring</li>
+            <li>why the test rows are held back before any model is chosen</li>
+            <li>how to run the whole project on your own computer, with the output to expect</li>
+        </ul>
+    </section>
+
+    <div class="stage">
+        <svg id="stage-svg" viewBox="0 0 440 330"></svg>
+        <div class="controls"></div>
+    </div>
+
+    <ol class="steps">
+        <li class="step" id="step-1">
+            <h2>The question</h2>
+            <p class="lede">The project asks one question: which students are likely to fail, early enough to help them?</p>
+            <div class="happening">
+                <p>Look at the rows of students.csv: <span data-value="n-rows">1,000</span> invented students, each with hours studied, attendance and a practice-quiz score, all known during the term, and whether they failed.</p>
+                <p>With "fails" as the positive class, a flagged student is one the model predicts will fail. A miss, a student who fails without being flagged, loses the chance of help; a false alarm costs some of a tutor's time. Step 3 counts both.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-2">
+            <h2>Split and baseline</h2>
+            <p class="lede">First, before any model, hold back test rows and set a baseline.</p>
+            <div class="happening">
+                <p>Look at the bar: <span data-value="n-test">400</span> of the <span data-value="n-rows">1,000</span> rows, picked at random with a fixed seed, are held back and never used for fitting; the other <span data-value="n-train">600</span> train the model (<a href="/ml/train-test/">Train, validate, test</a>).</p>
+                <p>Everything fitted, even the averages used to scale the inputs, comes from the training rows only, so nothing from the test rows leaks in (<a href="/ml/data-leakage/">Leakage and honest scores</a>).</p>
+                <p>The baseline always says "pass", the more common outcome in the training rows. On the test rows it is right <span data-value="base-acc">0.698</span> of the time; a model has to beat that.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-3">
+            <h2>Model and metric</h2>
+            <p class="lede">The model is a logistic regression on the three inputs, as in <a href="/ml/logistic-regression/">Logistic regression</a>.</p>
+            <div class="happening">
+                <p>Look at the scores on the <span data-value="n-test">400</span> test rows: accuracy <span data-value="acc">0.787</span> against the baseline's <span data-value="base-acc">0.698</span>, and AUC <span data-value="auc">0.832</span>, the chance that a student who failed gets a higher predicted chance than one who passed (<a href="/ml/evaluation/">Choosing a metric</a>). Resampling the test rows <span data-value="boot-b">1,000</span> times gives a 95% interval of <span data-value="ci-lo">0.790</span> to <span data-value="ci-hi">0.872</span>.</p>
+                <p>Flagging at <span data-value="threshold">0.50</span>, the grid shows <span data-value="tp">60</span> of the <span data-value="test-fails">121</span> who fail caught and <span data-value="fn">61</span> missed. A lower threshold trades more false alarms for fewer misses.</p>
+            </div>
+            <details class="maths">
+                <summary>The maths</summary>
+                <p>The grid's plain names are the usual ones: caught is a true positive (TP), missed a false negative (FN), false alarm a false positive (FP) and cleared a true negative (TN). Here there are <span data-value="fp">24</span> false alarms. The kit's <code>THRESHOLD</code> setting in <code>project.py</code> is the flagging threshold; it changes the accuracy line, not the AUC, which looks at every threshold at once. The model is fitted by <span data-value="gd-steps">500</span> steps of gradient descent with step size <span data-value="eta">0.5</span>. The AUC's formula and the bootstrap are in <a href="/ml/evaluation/">Choosing a metric</a>.</p>
+            </details>
+        </li>
+
+        <li class="step" id="step-4">
+            <h2>Calibrate</h2>
+            <p class="lede">A predicted chance of 0.7 should come true for about 7 in 10 such students (<a href="/ml/calibration/">Do the probabilities mean what they say?</a>).</p>
+            <div class="happening">
+                <p>Look at the table, on the test rows: "predicted" is each bin's average of the model's predicted chances of failing, "observed" the share who failed. Weighted by rows, the two differ by <span data-value="cal-gap">0.040</span> on average.</p>
+                <p>The largest gap, <span data-value="cal-top-gap">0.107</span>, is in the <span data-value="cal-top-bin">0.6–0.7</span> bin, which holds only <span data-value="cal-top-n">20</span> students: one student moves its share by <span data-value="cal-one">0.05</span>.</p>
+                <p>The project leaves the chances as they are; large gaps would call for a temperature fitted on separate validation rows.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-5">
+            <h2>Explain</h2>
+            <p class="lede">Which inputs does the model rely on? Permutation importance shuffles one input's column in the test rows and scores the model again (<a href="/ml/interpretability/">Explaining a model</a>).</p>
+            <div class="happening">
+                <p>Look at the bars: the drop in AUC, averaged over <span data-value="repeats">10</span> shuffles, is <span data-value="imp-quiz">0.208</span> for the quiz score, <span data-value="imp-hours">0.081</span> for hours and <span data-value="imp-attendance">0.028</span> for attendance. The model relies most on the <span data-value="imp-top">quiz</span> score and least on <span data-value="imp-low">attendance</span>.</p>
+                <p>That describes the model, not the students: it does not say that a higher quiz score stops anyone failing.</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-6">
+            <h2>Plan monitoring</h2>
+            <p class="lede">later.csv holds <span data-value="n-later">400</span> new students who arrive once the model is in use, with inputs only: who fails is not known yet.</p>
+            <div class="happening">
+                <p>Look at the bars: each input's PSI against the training rows (<a href="/ml/drift/">When the world changes</a>). Hours <span data-value="psi-hours">0.403</span>, attendance <span data-value="psi-attendance">0.296</span>, quiz <span data-value="psi-quiz">0.262</span>: all three reach the alarm line at <span data-value="psi-alarm">0.2</span>, a rule of thumb.</p>
+                <p>The alarm says the inputs moved, not why. Step 3's scores, from students similar to the training ones, may not hold now. Next: look at what moved, check accuracy once these students' answers are in, and consider retraining on recent students.</p>
+                <p>Note: this move was built into later.csv (About the data).</p>
+            </div>
+        </li>
+
+        <li class="step" id="step-7">
+            <h2>Take it home</h2>
+            <p class="lede">The kit is this project as <span data-value="kit-files">5</span> files: the two CSV files, project.py, its checks and a README.</p>
+            <div class="happening">
+                <p>In the kit, pick a file by name and press "Copy". If copying is blocked, the file's text is selected for you to copy by hand.</p>
+                <p>Then follow the <span data-value="walk-steps">7</span>-step walkthrough. Running project.py should print exactly the expected output shown there, the same numbers as steps 2 to 6. It needs only Python 3.8 or later.</p>
+                <p>Note: running the checks makes a <code>__pycache__</code> folder in the kit's folder; it is harmless.</p>
+                <p>The Toolkit lessons show how to keep the project in version control.</p>
+            </div>
+        </li>
+    </ol>
+
+    <section class="quiz" aria-labelledby="quiz-title">
+        <h2 id="quiz-title">Quick check</h2>
+
+        <form class="q" id="q1" data-answer="split">
+            <fieldset>
+                <legend>Which step must come before choosing the model?</legend>
+                <label><input type="radio" name="q1" value="calibrate"> Checking calibration</label>
+                <label><input type="radio" name="q1" value="split"> Holding back the test rows</label>
+                <label><input type="radio" name="q1" value="importance"> Measuring permutation importance</label>
+            </fieldset>
+            <p class="why" data-for="split">Right. The test rows are held back before anything is fitted, so nothing from them reaches training and the test score stays honest (step 2).</p>
+            <p class="why" data-for="calibrate">No. Calibration compares the model's predicted chances with what happened, so it needs a model first (step 4).</p>
+            <p class="why" data-for="importance">No. It shuffles an input and scores the model again, so it needs a fitted model (step 5).</p>
+        </form>
+
+        <form class="q" id="q2" data-answer="check">
+            <fieldset>
+                <legend>The later batch raises the alarm. What next?</legend>
+                <label><input type="radio" name="q2" value="ignore"> Nothing: the test AUC was high, so the model is fine</label>
+                <label><input type="radio" name="q2" value="now"> Retrain on later.csv straight away</label>
+                <label><input type="radio" name="q2" value="check"> Look at what moved, check accuracy once the answers are in, and consider retraining on recent students</label>
+            </fieldset>
+            <p class="why" data-for="check">Right. The alarm says the inputs moved, not why; accuracy can be checked only once the later students' answers are in (step 6).</p>
+            <p class="why" data-for="ignore">No. The test AUC of <span data-value="auc">0.832</span> came from students similar to the training ones; the later students' inputs have moved, so it may not hold for them (step 6).</p>
+            <p class="why" data-for="now">No. later.csv has no outcomes yet: who fails is not known, and a model is fitted on answers. Retraining waits until recent students' answers are in.</p>
+        </form>
+    </section>
+
+    <section class="complete" aria-labelledby="complete-title">
+        <h2 id="complete-title">Lesson complete</h2>
+        <ul>
+            <li>The project made its decisions in order: the question, the split and a baseline, the model and its metric, calibration, an explanation and a plan for monitoring, each from an earlier lesson.</li>
+            <li>On <span data-value="n-test">400</span> held-back students the model scored accuracy <span data-value="acc">0.787</span> against the baseline's <span data-value="base-acc">0.698</span>, and AUC <span data-value="auc">0.832</span> (95% interval <span data-value="ci-lo">0.790</span> to <span data-value="ci-hi">0.872</span>), relying most on the quiz score.</li>
+            <li>The later students raised the drift alarm on all three inputs, so the next move is to check the model, not to trust its old score.</li>
+        </ul>
+
+        <h3>Common misconceptions</h3>
+        <ul class="misconceptions">
+            <li>"The model comes first." The test rows were held back and the baseline set before any model, so the score stayed honest and the model had a bar to beat (step 2).</li>
+            <li>"A good test score settles it." The later students' inputs moved (PSI up to <span data-value="psi-max">0.403</span>), so the test score may not hold for them (step 6).</li>
+            <li>"Importance says what makes students fail." It says what the model relies on (step 5).</li>
+        </ul>
+
+        <p>That is the end of the path. The <a href="/ml/git-save-points/">Toolkit</a> shows how to keep and share a project such as this one, and the <a href="/ml/notation/">notation page</a> collects every symbol the lessons use.</p>
+        <a class="next-lesson" href="/ml/">Back to the path →</a>
+
+        <h3>Further reading</h3>
+        <ol class="reading">
+            <li>James, Witten, Hastie &amp; Tibshirani, <cite>An Introduction to Statistical Learning</cite> (2nd ed.), the chapters on classification and on resampling methods: logistic regression, cross-validation and the bootstrap, with worked examples.</li>
+        </ol>
+
+        <p class="data-note"><strong>About the data.</strong> The students are invented and stand for no real people. The page works from exactly the text of the kit's CSV files, inputs rounded to two decimals. students.csv holds <span data-value="n-rows">1,000</span> students drawn with seed <span data-value="seed-data">12</span>, each failing with chance <span data-value="fail-chance">0.3</span>. later.csv holds <span data-value="n-later">400</span> more, drawn with seed <span data-value="seed-later">13</span>, with every input moved up by <span data-value="shift">0.5</span> of its spread (then kept within its range); who fails was drawn first, so the move does not change it, and the file has no outcome column. The test rows are picked with seed <span data-value="seed-split">14</span>, the bootstrap uses seed <span data-value="seed-boot">15</span> and the shuffles seed <span data-value="seed-perm">16</span>. PSI uses ten bins cut at the training rows' tenths.</p>
+
+        <p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee</button>.</p>
+    </section>
+
+</main>
+</div>
+</body>
+</html>

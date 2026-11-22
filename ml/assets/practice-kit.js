@@ -9,8 +9,8 @@
 // shuffles); its fit follows the same gradient descent update as logisticGD.
 
 import {
-  FEATURES, students, splitRows, fitLogistic, predict, auc, bootstrapCI, reliabilityBins,
-  permutationImportance, psi, PSI_ALARM,
+  FEATURES, students, splitRows, fitLogistic, fitLogisticSteps, predict, auc, bootstrapCI,
+  bootstrapCISteps, reliabilityBins, permutationImportance, psi, PSI_ALARM,
 } from './practice.js';
 
 export const PROJECT_SEED = 12;
@@ -69,14 +69,15 @@ export function projectData(settings = PROJECT_SETTINGS) {
 
 const share = (xs, keep) => xs.filter(keep).length / xs.length;
 
-// Everything the project prints, for a model already fitted on train.
-export function projectReport({train, test, later, model}, settings = PROJECT_SETTINGS) {
+// Everything the project prints, for a model already fitted on train. `given` is the bootstrap
+// result when it has already been worked out (projectRunSteps); it is the same as computing it.
+export function projectReport({train, test, later, model}, settings = PROJECT_SETTINGS, given = null) {
   const y = test.map(r => r.fail);
   const p = predict(model, test);
   const fails = train.filter(r => r.fail === 1).length;
   const baseline = 2 * fails > train.length ? 'fail' : 'pass';
   const baseY = baseline === 'fail' ? 1 : 0;
-  const ci = bootstrapCI(y, p, {B: settings.B, seed: PROJECT_SEEDS.boot});
+  const ci = given || bootstrapCI(y, p, {B: settings.B, seed: PROJECT_SEEDS.boot});
   const ps = {};
   for (const f of FEATURES) ps[f] = psi(train.map(r => r[f]), later.map(r => r[f]), PSI_BINS);
   return {
@@ -100,6 +101,19 @@ export function projectRun(settings = PROJECT_SETTINGS) {
   const {train, test} = splitRows(rows, settings.nTest / rows.length, PROJECT_SEEDS.split);
   const model = fitLogistic(train, {eta: settings.eta, steps: settings.steps});
   return projectReport({train, test, later, model}, settings);
+}
+
+// projectRun in pieces, for the lesson page: the same rows, fit and resamples, yielding after
+// the data, after every chunk of gradient steps and after every chunk of resamples. Returns the
+// run (equal to projectRun's) with the rows and the fitted model it scored.
+export function* projectRunSteps(settings = PROJECT_SETTINGS) {
+  const {rows, later} = projectData(settings);
+  const {train, test} = splitRows(rows, settings.nTest / rows.length, PROJECT_SEEDS.split);
+  yield;
+  const model = yield* fitLogisticSteps(train, {eta: settings.eta, steps: settings.steps});
+  const ci = yield* bootstrapCISteps(test.map(r => r.fail), predict(model, test), {B: settings.B, seed: PROJECT_SEEDS.boot});
+  yield;
+  return {run: projectReport({train, test, later, model}, settings, ci), train, test, later, model};
 }
 
 // ---- The printed text ----

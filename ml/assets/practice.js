@@ -190,14 +190,16 @@ function quantile(sorted, q) {
 
 // Bootstrap resamples: each draws n row indices with replacement (n draws of the rng, in
 // order). Resamples holding one class only are skipped and counted; score(yb, ...pb) is
-// called on the rest, with every score list resampled on the same rows.
-function resampled(y, ps, {B, seed}, score) {
+// called on the rest, with every score list resampled on the same rows. The generator yields
+// after every `chunk` resamples (not after the last), for pages that spread the work over frames.
+function* resampledSteps(y, ps, {B, seed, chunk = 50}, score) {
   const rng = mulberry32(seed);
   const n = y.length;
   const out = [];
   let skipped = 0;
   const yb = new Array(n), pb = ps.map(() => new Array(n));
   for (let b = 0; b < B; b++) {
+    if (b > 0 && b % chunk === 0) yield;
     let pos = 0;
     for (let i = 0; i < n; i++) {
       const j = Math.floor(rng() * n);
@@ -211,6 +213,8 @@ function resampled(y, ps, {B, seed}, score) {
   const sorted = [...out].sort((a, b) => a - b);
   return {values: out, lo: quantile(sorted, 0.025), hi: quantile(sorted, 0.975), skipped};
 }
+const finish = (g) => { let s; while (!(s = g.next()).done); return s.value; };
+const resampled = (y, ps, opts, score) => finish(resampledSteps(y, ps, opts, score));
 
 // Paired bootstrap of stat(B) − stat(A): both models are scored on the same resampled rows.
 // Percentile 2.5 / 97.5.
@@ -223,6 +227,12 @@ export function bootstrap(y, pA, pB, {B, seed, stat = auc}) {
 // the same draw order, as bootstrap. Percentile 2.5 / 97.5.
 export function bootstrapCI(y, p, {B, seed, stat = auc}) {
   const r = resampled(y, [p], {B, seed}, (yb, pb) => stat(yb, pb));
+  return {stats: r.values, lo: r.lo, hi: r.hi, skipped: r.skipped};
+}
+
+// bootstrapCI in pieces: the same resamples, yielding after every `chunk` of them.
+export function* bootstrapCISteps(y, p, {B, seed, stat = auc, chunk = 50}) {
+  const r = yield* resampledSteps(y, [p], {B, seed, chunk}, (yb, pb) => stat(yb, pb));
   return {stats: r.values, lo: r.lo, hi: r.hi, skipped: r.skipped};
 }
 
