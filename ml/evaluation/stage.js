@@ -28,6 +28,8 @@ export const T_MIN = 0.05;
 export const T_MAX = 0.95;
 export const T_STEP = 0.05;
 export const T_START = 0.5;
+// The chance each training student fails (students()' default, used by pageData).
+export const TRAIN_FAIL_CHANCE = 0.3;
 // Step 3's "slide t down" example.
 export const T_LOW = 0.3;
 // Step 6: model A uses fewer inputs than model B (all three).
@@ -213,6 +215,8 @@ export function pageValues(d = lessonData()) {
     'model-caught-2': String(model2.tp),
     'cross-share': share(cross),
     'n-train': String(N_TRAIN),
+    'train-chance': String(TRAIN_FAIL_CHANCE),
+    'train-fail': pct(d.train.reduce((u, r) => u + r.fail, 0) / d.train.length),
     'n-test': String(N_TEST),
     'data-seed': String(DATA_SEED),
     'test-seed': String(TEST_SEED),
@@ -468,7 +472,7 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
 
   // Step 6: histogram of AUC_B − AUC_A over the resamples, with the 95% interval.
   function drawBoot() {
-    label(0, 18, `AUC_B − AUC_A on ${big(BOOT_B)} resamples`, { fill: STRONG, weight: 700 });
+    label(0, 18, `AUC of B − AUC of A, ${big(BOOT_B)} resamples`, { fill: STRONG, weight: 700 });
     const xs = linearScale([HIST_LO, HIST_HI], [44, 424]);
     if (!boot) {
       const n = builder ? builder.count() : 0;
@@ -495,12 +499,12 @@ export function createStage(svg, { controls, reduced = false, announce = () => {
       label(0, 322, `resample ${k} of ${BOOT_B}`, { size: 12, fill: STRONG });
     }
     return k >= boot.diffs.length
-      ? `Histogram of AUC_B minus AUC_A over ${BOOT_B} resamples. The middle 95% runs from ${v['boot-lo']} to ${v['boot-hi']}, which includes 0. B was ahead in ${v['boot-ahead']} of resamples.`
-      : `Histogram of AUC_B minus AUC_A, ${k} of ${BOOT_B} resamples shown.`;
+      ? `Histogram of the AUC of B minus the AUC of A over ${BOOT_B} resamples. The middle 95% runs from ${v['boot-lo']} to ${v['boot-hi']}, which includes 0. B was ahead in ${v['boot-ahead']} of resamples.`
+      : `Histogram of the AUC of B minus the AUC of A, ${k} of ${BOOT_B} resamples shown.`;
   }
 
   function drawBars(counts, xs, ys) {
-    axes(svg, xs, ys, { xLabel: 'AUC_B − AUC_A', ticks: 5 });
+    axes(svg, xs, ys, { xLabel: 'AUC of B − AUC of A', ticks: 5 });
     counts.forEach((c, j) => {
       if (!c) return;
       const x0 = xs(HIST_LO + j * HIST_W);

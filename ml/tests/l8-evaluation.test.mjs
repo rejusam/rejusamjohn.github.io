@@ -55,6 +55,11 @@ test('always-passes accuracy equals 1 − failShare and recall 0', () => {
   assert.equal(v['model-caught-2'], '20');
   assert.equal(v['k-2'], '40');
   assert.equal(v['cross-share'], '10%');
+  // The note names the threshold its numbers hold at (the crossover moves with t).
+  assert.equal(S.T_START, 0.5);
+  const note = stepText(1).slice(stepText(1).indexOf('Note:'));
+  assert.match(note, /at least <span data-value="t-start">0\.5<\/span>, scores <span data-value="model-acc-2">/);
+  assert.match(note, /At that threshold, always "passes" has the higher accuracy from <span data-value="cross-share">/);
   for (const s of S.SHARES) {
     const b = S.balanceSet(s);
     const better = S.alwaysPasses(s).accuracy > S.ratesAt(b.y, b.p, S.T_START).accuracy;
@@ -100,7 +105,9 @@ test('auc quoted equals auc()', () => {
   assert.equal(v['pairs'], '34,671');
   assert.equal(v['wins'], '28,711');
   assert.ok(Math.abs(pc.wins - 28711) < 1e-6);
-  // "This test set has no ties."
+  // "Model B's scores here have none" (ties); model A's do have ties, so the text names B.
+  assert.match(stepText(4), /model B's scores here have none/);
+  assert.ok(new Set(D.pA).size < D.pA.length);
   assert.equal(new Set(D.pB).size, D.pB.length);
   // Brute force: the share of (fail, pass) pairs where the fail scores higher.
   let w = 0;
@@ -284,6 +291,14 @@ test('page values are computed and match the page', () => {
   assert.equal(v['boot-b'], '1,000');
   assert.equal(v['boot-seed'], '21');
   assert.equal(v['bal-seed'], '30');
+  // Training: each student fails with chance 0.3 (students()' default); the sample's share is quoted.
+  assert.deepEqual(D.train, students({ n: 600, seed: 8 }));
+  assert.deepEqual(students({ n: 600, seed: 8 }), students({ n: 600, seed: 8, failShare: S.TRAIN_FAIL_CHANCE }));
+  assert.equal(v['train-fail'], `${(100 * D.train.filter((r) => r.fail).length / 600).toFixed(1)}%`);
+  assert.equal(v['train-fail'], '27.3%');
+  // Step 5 says why its AUC differs from step 4's.
+  assert.match(stepText(5), /not step 4's <span data-value="n-test">400<\/span>, so the AUC differs a little/);
+  assert.notEqual(v['auc-bal-50'], v['auc-b']);
   const spans = spansIn(html);
   assert.ok(spans.length >= 60);
   for (const [, key, text] of spans) {
@@ -334,7 +349,11 @@ test('lesson page follows the contract', () => {
   assert.match(html, /class="katex"/);
   // The forward line names the next lesson, after the last Note.
   const s6 = stepText(6);
-  assert.ok(s6.indexOf('The next lesson, "Do the probabilities mean what they say?"') > s6.indexOf('Note:'));
+  assert.ok(s6.indexOf('The next lesson, "Do the probabilities mean what they say?"') > s6.indexOf('Press "Run" to watch it build up.'));
+  assert.doesNotMatch(s6.slice(0, s6.indexOf('<details')), /Note:/);
+  // The picture spells the difference out in words.
+  assert.match(src, /AUC of B − AUC of A/);
+  assert.doesNotMatch(src.slice(src.indexOf('export function createStage')), /`AUC_B|'AUC_B/);
 });
 
 test('wording rules', () => {
