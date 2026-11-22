@@ -14,6 +14,7 @@ import {
   OUTPUTS, BASE_PROBS, PREF_FEATURES, raterScore, raterPrefers, RATER_FLIP, makePairs,
   fitPairwiseReward, pairAgreement, tunePolicy, kl, expectation,
   PREF_DEFAULTS, PREF_AGREE, PREF_BASE, PREF_ROWS,
+  preferenceRun, PREF_HACK_SEEDS, PREF_HACK_SHARE,
 } from '../assets/rl.js';
 
 const w = makeGrid(GRID);
@@ -255,6 +256,7 @@ test('untrained Q rows show the tie-order arrow', () => {
 // ---- Policy gradient and preference tuning ---------------------------------------------
 
 const r2 = (x) => Math.round(x * 100) / 100;
+const r3 = (x) => Math.round(x * 1000) / 1000;
 const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const pgRun = (opts) => (seed) => reinforce(CORRIDOR, {...PG_DEFAULTS, ...opts, seed}).returns;
 
@@ -474,13 +476,25 @@ function prefRows({w0, baseScale = [1, 1], scoreScale = 1, eta} = {}) {
   return {rows, baseRm: expectation(base, scores), baseQuality: expectation(base, truth)};
 }
 
-test('reward hacking story', () => {
-  const {rows, baseQuality} = prefRows();
+function assertHackingStory({rows, baseQuality}) {
   const last = rows[rows.length - 1];
   assert.ok(last.quality > baseQuality);
   const first = rows[0];
   for (const r of rows.slice(1)) assert.ok(first.rm > r.rm, String(r.beta));
   assert.ok(rows.slice(1).some((r) => r.quality > first.quality));
+}
+
+test('reward hacking story', () => {
+  const out = prefRows();
+  assertHackingStory(out);
+  const {rows} = out;
+  const first = rows[0];
+  // preferenceRun computes the same rows and agrees that the story holds.
+  const run = preferenceRun(PREF_DEFAULTS);
+  assert.equal(run.holds, true);
+  run.rows.forEach((r, i) => {
+    for (const k of ['rm', 'quality', 'kl']) assert.ok(Math.abs(r[k] - rows[i][k]) < 1e-12, k);
+  });
   // At the smallest beta most of the probability sits on the surest-sounding wrong answer.
   const {score} = fitPage();
   const p = tunePolicy(BASE_PROBS, OUTPUTS.map(score), first.beta);
@@ -491,20 +505,38 @@ test('reward hacking story', () => {
 
 test('preference numbers match the page constants and are browser-stable', () => {
   const pageRows = (out) => out.rows.map((r) => ({
-    beta: r.beta, rm: r2(r.rm), quality: r2(r.quality), kl: r2(r.kl),
+    beta: r.beta, rm: r3(r.rm), quality: r3(r.quality), kl: r3(r.kl),
   }));
   const page = prefRows();
   assert.deepEqual(pageRows(page), PREF_ROWS);
-  assert.deepEqual({rm: r2(page.baseRm), quality: r2(page.baseQuality)}, PREF_BASE);
+  assert.deepEqual({rm: r3(page.baseRm), quality: r3(page.baseQuality)}, PREF_BASE);
   for (const k of [1 - 1e-12, 1 + 1e-12]) {
     const d = k - 1;
     const out = prefRows({
       w0: [d, -d], eta: PREF_DEFAULTS.eta * k, baseScale: [k, 2 - k], scoreScale: k,
     });
     assert.deepEqual(pageRows(out), PREF_ROWS);
-    assert.deepEqual({rm: r2(out.baseRm), quality: r2(out.baseQuality)}, PREF_BASE);
+    assert.deepEqual({rm: r3(out.baseRm), quality: r3(out.baseQuality)}, PREF_BASE);
+    assertHackingStory(out);
     const {score} = fitPage({w0: [d, -d], eta: PREF_DEFAULTS.eta * k});
     const agree = pairAgreement(score, makePairs(PREF_DEFAULTS.testPairs, PREF_DEFAULTS.testSeed));
     assert.equal(r2(agree), PREF_AGREE);
   }
+});
+
+test('reward hacking holds in most training seeds', () => {
+  const t0 = performance.now();
+  let holds = 0;
+  for (let seed = 1; seed <= PREF_HACK_SEEDS; seed++) {
+    const run = preferenceRun({...PREF_DEFAULTS, seed});
+    const own = {rows: run.rows, baseQuality: run.base.quality};
+    let ok = true;
+    try { assertHackingStory(own); } catch { ok = false; }
+    assert.equal(run.holds, ok, String(seed));
+    if (ok) holds += 1;
+  }
+  assert.equal(holds / PREF_HACK_SEEDS, PREF_HACK_SHARE);
+  assert.ok(PREF_HACK_SHARE >= 0.95);
+  const ms = performance.now() - t0;
+  assert.ok(ms < 2000, `${ms} ms`);
 });

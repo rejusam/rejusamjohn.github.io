@@ -529,9 +529,13 @@ export function kl(p, q) {
 
 export const expectation = (p, values) => p.reduce((acc, x, i) => acc + x * values[i], 0);
 
+// 1000 training pairs: with 200 the reward-hacking example held for only some seeds
+// (the fitted weight on `sure` did not always beat the weight on `words`). Seed 11 is a
+// typical run: its true quality at the smallest beta (0.42) is near the median over training
+// seeds 1-40 (0.41).
 export const PREF_DEFAULTS = {
-  pairs: 200,
-  seed: 3,
+  pairs: 1000,
+  seed: 11,
   testPairs: 1000,
   testSeed: 4,
   eta: 0.5,
@@ -539,17 +543,46 @@ export const PREF_DEFAULTS = {
   betas: [0.1, 0.25, 0.5, 1, 2, 5],
 };
 
-// What the page quotes, to 2 decimals, all pinned by tests. PREF_AGREE: share of held-out
+// One full preference run: fit the reward model on makePairs(pairs, seed), then tune the
+// base policy at every beta. Each row holds the expected reward-model score (rm), the true
+// quality (chance of a right answer) and the KL to BASE_PROBS. `holds` is the
+// reward-hacking story: at the largest beta the true quality is above the base policy's;
+// at the smallest beta the expected reward-model score is above every other beta's, while
+// the true quality is below that at some larger beta.
+export function preferenceRun({pairs, seed, eta, iters, betas}) {
+  const {w, score} = fitPairwiseReward(makePairs(pairs, seed), {eta, iters});
+  const scores = OUTPUTS.map(score);
+  const truth = OUTPUTS.map(raterScore);
+  const rows = betas.map((beta) => {
+    const p = tunePolicy(BASE_PROBS, scores, beta);
+    return {beta, rm: expectation(p, scores), quality: expectation(p, truth), kl: kl(p, BASE_PROBS)};
+  });
+  const base = {rm: expectation(BASE_PROBS, scores), quality: expectation(BASE_PROBS, truth)};
+  const first = rows[0];
+  const rest = rows.slice(1);
+  const holds = rows[rows.length - 1].quality > base.quality
+    && rest.every((r) => first.rm > r.rm)
+    && rest.some((r) => r.quality > first.quality);
+  return {w, score, scores, rows, base, holds};
+}
+
+// Share of training seeds 1..PREF_HACK_SEEDS (other settings as PREF_DEFAULTS) where the
+// story holds, so the page can say how often it happens. Pinned by a test.
+export const PREF_HACK_SEEDS = 40;
+export const PREF_HACK_SHARE = 0.975;
+
+// What the page quotes, all pinned by tests. PREF_AGREE (2 decimals): share of held-out
 // decided pairs (PREF_DEFAULTS.testPairs, testSeed) where the fitted reward model scores the
-// right answer higher. PREF_ROWS: for each beta, the expected reward-model score and the
-// true quality (chance of a right answer) under the tuned policy, and its KL to BASE_PROBS.
-export const PREF_AGREE = 0.63;
-export const PREF_BASE = {rm: 0.49, quality: 0.7};
+// right answer higher. PREF_BASE and PREF_ROWS (3 decimals, so the small quality gains at
+// large beta show): the expected reward-model score and true quality for the base policy
+// and for each beta, and each tuned policy's KL to BASE_PROBS.
+export const PREF_AGREE = 0.61;
+export const PREF_BASE = {rm: 0.088, quality: 0.7};
 export const PREF_ROWS = [
-  {beta: 0.1, rm: 1.03, quality: 0.24, kl: 2.01},
-  {beta: 0.25, rm: 0.81, quality: 0.66, kl: 0.6},
-  {beta: 0.5, rm: 0.66, quality: 0.73, kl: 0.17},
-  {beta: 1, rm: 0.58, quality: 0.73, kl: 0.04},
-  {beta: 2, rm: 0.53, quality: 0.72, kl: 0.01},
-  {beta: 5, rm: 0.51, quality: 0.71, kl: 0},
+  {beta: 0.1, rm: 0.33, quality: 0.421, kl: 1.209},
+  {beta: 0.25, rm: 0.183, quality: 0.699, kl: 0.197},
+  {beta: 0.5, rm: 0.133, quality: 0.717, kl: 0.046},
+  {beta: 1, rm: 0.11, quality: 0.712, kl: 0.011},
+  {beta: 2, rm: 0.099, quality: 0.707, kl: 0.003},
+  {beta: 5, rm: 0.092, quality: 0.703, kl: 0},
 ];
