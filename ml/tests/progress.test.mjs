@@ -146,7 +146,6 @@ test('a fragment that is missing, empty or broken brings nothing', () => {
   for (const bad of ['#progress=', '#progress=%E0%A4%A', '#progress=%7Boops', '#progress=null', '#progress=%5B%5D', fragment({ v: 2, lessons: { slopes: { done: true } } }), `#progress=${'a'.repeat(200001)}`]) {
     assert.equal(p.merge(readMoved(bad)), 0, bad.slice(0, 30));
   }
-  assert.equal(p.any(), false);
 });
 
 test('the hand-over page reads the same key and sends it to the new address only', () => {
@@ -163,4 +162,18 @@ test('the hand-over page reads the same key and sends it to the new address only
   // Everything else on the earlier address redirects, so the page may load nothing but move.js.
   assert.deepEqual([...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]), ['move.js', 'https://reju.nz/ml/']);
   assert.match(html, /<meta name="robots" content="noindex">/);
+});
+
+test('the offer to bring progress over lasts until it has been done once', () => {
+  const s = memoryStorage();
+  const p = createProgress(s);
+  assert.equal(p.moved(), false);
+  p.set('slopes', { step: 0 }); // opening a lesson here must not end the offer
+  assert.equal(p.moved(), false);
+  p.markMoved();
+  assert.equal(createProgress(s).moved(), true);
+  assert.equal(p.any, undefined);
+  const bad = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  assert.doesNotThrow(() => createProgress(bad).markMoved());
+  assert.equal(createProgress(bad).moved(), false);
 });

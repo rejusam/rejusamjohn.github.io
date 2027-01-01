@@ -5,6 +5,7 @@
 import { PATH, TOOLKIT } from './path.js';
 
 const KEY = 'rsj-ml:v1';
+const MOVED_KEY = 'rsj-ml:moved';
 
 // Only lessons on the current path count towards progress, so a renamed or
 // retired lesson left in storage never inflates the total.
@@ -97,9 +98,20 @@ export function createProgress(storage = defaultStorage()) {
         // Never throw from here.
       }
     },
-    // True when any lesson has been started in this browser.
-    any() {
-      return Object.keys(load().lessons).length > 0;
+    // Whether progress from the earlier address has been fetched in this browser.
+    moved() {
+      try {
+        return storage.getItem(MOVED_KEY) === '1';
+      } catch {
+        return false;
+      }
+    },
+    markMoved() {
+      try {
+        storage.setItem(MOVED_KEY, '1');
+      } catch {
+        // Storage is blocked; the offer simply shows again.
+      }
     },
     // Adds progress from elsewhere without undoing any made here. Returns how
     // many lessons it brought.

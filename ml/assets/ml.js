@@ -276,13 +276,17 @@ function initMove(sub) {
   if (window.location.hash.startsWith('#progress=')) {
     const count = progress.merge(readMoved(window.location.hash));
     window.history.replaceState(null, '', `${window.location.pathname}#path`);
+    progress.markMoved();
     line.setAttribute('role', 'status');
-    line.textContent = count
-      ? `Your progress is here: ${count} ${count === 1 ? 'lesson' : 'lessons'} brought over from the earlier address.`
-      : 'This browser has no saved progress at the earlier address.';
     sub.after(line);
     sub.closest('section').scrollIntoView();
-  } else if (!progress.any()) {
+    // Filled after it is on the page, so screen readers announce it.
+    setTimeout(() => {
+      line.textContent = count
+        ? `Your progress is here, with ${count} ${count === 1 ? 'lesson' : 'lessons'} you had opened or finished.`
+        : 'This browser has no saved progress at the earlier address.';
+    }, 100);
+  } else if (!progress.moved()) {
     const a = make('a', null, 'Bring your progress over');
     a.href = EARLIER;
     line.append('Started at the earlier address, rejusamjohn.pages.dev? ', a, '.');
