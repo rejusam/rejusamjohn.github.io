@@ -54,7 +54,8 @@ export const explain = (error) => MESSAGES[error?.code] ?? 'Something went wrong
 
 // Works out the next local state from what was sent and what the account returned.
 // A board the account used to have and no longer has was deleted on another device.
-export function afterSync(state, sent, returned) {
+// `removed` lists boards that were sent but had already been deleted on another device.
+export function afterSync(state, sent, returned, removed = []) {
   const theirs = new Map(returned.map((b) => [b.id, b]));
   const sentById = new Map(sent.map((b) => [b.id, b]));
   const known = new Set(state.synced);
@@ -62,9 +63,11 @@ export function afterSync(state, sent, returned) {
   const boards = [];
   const dirty = [];
   for (const mine of state.boards) {
+    if (removed.includes(mine.id)) continue;
     const account = theirs.get(mine.id);
     const changedSince = sentById.has(mine.id) ? sentById.get(mine.id) !== mine : state.dirty.includes(mine.id);
-    if (account) boards.push(merge(mine, account));
+    // Nothing new here: the account's copy stands, even if this device's clock runs ahead.
+    if (account) boards.push(changedSince ? merge(mine, account) : account);
     else if (!known.has(mine.id) || changedSince) boards.push(mine);
     else continue;
     if (changedSince || !account) dirty.push(mine.id);
@@ -77,13 +80,13 @@ export function afterSync(state, sent, returned) {
 }
 
 export async function exchange(getState) {
-  for (const id of getState().deleted) await call('DELETE', `/boards/${id}`);
-  const deleted = getState().deleted;
+  const deleted = [...getState().deleted];
+  for (const id of deleted) await call('DELETE', `/boards/${id}`);
   const before = getState();
   const sent = before.boards.filter((b) => !before.synced.includes(b.id) || before.dirty.includes(b.id));
-  const { boards } = await call('POST', '/sync', { boards: sent });
+  const { boards, removed } = await call('POST', '/sync', { boards: sent });
   const now = getState();
-  const next = afterSync(now, sent, boards.map(readBoard).filter(Boolean));
+  const next = afterSync(now, sent, boards.map(readBoard).filter(Boolean), removed);
   return { ...next, deleted: now.deleted.filter((id) => !deleted.includes(id)) };
 }
 

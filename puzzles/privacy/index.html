@@ -63,9 +63,10 @@
         <li>each board’s name, picture, goal cost, pay frequency, amount per pay, piece prices and start date</li>
         <li>which pieces are in, and when each was last moved</li>
         <li>what went into and out of the jar: the amount and the date</li>
+        <li>the random id of a board you delete, for a year, so an old device does not bring the board back</li>
     </ul>
     <p>Your pay, your costs and the other answers on the plan form are never sent, even when you are signed in.</p>
-    <p>Your email address is used once, to send the code. What is kept is a scrambled form of it, made with a secret key, which is enough to recognise the same address next time but does not show what the address is.</p>
+    <p>Your email address is used to send the code and is not saved in your account. What the account holds is a scrambled form of it, made with a secret key, which is enough to recognise the same address next time but does not show what the address is.</p>
 
     <h2>Cookies</h2>
     <p>None until you sign in. Then there is one to remember the sign-in, for 90 days, and one for 10 minutes while you enter the code. Neither is used for tracking.</p>
@@ -74,10 +75,12 @@
     <p>Reju Sam John, in Auckland, runs this site. Cloudflare hosts the site and the database and sends the email, and may do so on servers outside New Zealand. Cloudflare also checks that a sign-in comes from a person, and counts page visits without cookies. The page loads its font from Google. Nothing is sold or used for advertising.</p>
 
     <h2>How long</h2>
-    <p>Sign-in codes are deleted after about a day. An account that has not been used for two years is deleted, with its boards.</p>
+    <p>Records of sign-in codes, which hold the scrambled address, are deleted within two days. An account that has not been used for two years is deleted, with its boards.</p>
+    <p>Cloudflare keeps its own record of emails sent, for a limited time. It shows the address, and it can include the message for about a week. If an email cannot be delivered, or is marked as spam, Cloudflare can keep the address longer on a list of addresses not to write to.</p>
+    <p>Cloudflare also keeps backups of the database for up to 30 days. They are there to recover from a fault, and deleted boards and accounts drop out of them in that time.</p>
 
     <h2>Your rights</h2>
-    <p>You can see everything held about you by signing in, and “Delete my account” removes it all at once. Under the Privacy Act 2020 you can also ask to see or correct it: write to <a href="mailto:hello@reju.nz">hello@reju.nz</a>. If you are not happy with the answer, you can go to the <a href="https://www.privacy.org.nz/">Office of the Privacy Commissioner</a>.</p>
+    <p>Signing in shows you your boards, and “Delete my account” removes the account and every board in it. The short-lived records above then run out. Under the Privacy Act 2020 you can also ask to see or correct it: write to <a href="mailto:hello@reju.nz">hello@reju.nz</a>. If you are not happy with the answer, you can go to the <a href="https://www.privacy.org.nz/">Office of the Privacy Commissioner</a>.</p>
 </main>
 <footer class="foot">
     <p><a href="/puzzles/">Puzzles</a> · <a href="/puzzles/privacy/">Privacy</a> · <a href="/">Reju Sam John</a></p>

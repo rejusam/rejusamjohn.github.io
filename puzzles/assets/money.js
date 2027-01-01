@@ -88,9 +88,17 @@ export function makePlan(input) {
   const wanted = goalCost ? gap + goalCost : Infinity;
   const total = Math.max(PIECES, Math.min(wanted, capacity));
   let edge = Math.min(gap, Math.max(Math.round(total / 2), goalCost ? total - goalCost : 0));
-  if (edge > 0) edge = Math.max(30, edge);
-  const middle = total - edge;
-  return { ...plan, status: 'ready', total, edge, middle, payCount: Math.ceil(total / perPay) };
+  let middle = total - edge;
+  if (edge > 0 && middle > 0) {
+    // Every piece costs at least $1: 30 pieces in the edge, 40 in the middle.
+    edge = Math.max(30, edge);
+    middle = Math.max(40, middle);
+    const over = Math.max(0, edge + middle - capacity);
+    const trim = Math.min(over, middle - 40);
+    middle -= trim;
+    edge -= over - trim;
+  }
+  return { ...plan, status: 'ready', total: edge + middle, edge, middle, payCount: Math.ceil((edge + middle) / perPay) };
 }
 
 // Calendar dates as YYYY-MM-DD, handled in UTC so daylight saving cannot shift a day.

@@ -12,8 +12,11 @@ export const MAX_ENTRIES = 400;
 export const MAX_AMOUNT = 1_000_000;
 const TRAY = 6;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const FREQUENCIES = ['weekly', 'fortnightly', 'fourweekly', 'monthly'];
+
+// One line of plain text: no tabs or line breaks, and no half of an emoji at the cut.
+export const cleanTitle = (text) => text.replace(/\p{Cc}+/gu, ' ').trim().slice(0, 40).replace(/[\uD800-\uDBFF]$/, '').trim();
 
 export function createBoard({ id, seed, title, picture, payFrequency, perPay, edge, middle, goalCost, startDate, now }) {
   return {
@@ -149,7 +152,7 @@ export function readBoard(raw) {
   }
   const { id, title, picture, seed, payFrequency, perPay, goalCost, startDate, createdAt, edgeFirst } = raw;
   return {
-    id, title, picture, seed, payFrequency, perPay, goalCost, startDate, createdAt, edgeFirst,
+    id, title: cleanTitle(title), picture, seed, payFrequency, perPay, goalCost, startDate, createdAt, edgeFirst,
     prices: [...raw.prices],
     pieces: raw.pieces.map(({ placed, at }) => ({ placed, at })),
     entries,

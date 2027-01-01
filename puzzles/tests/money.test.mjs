@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PAYS, POSTER_TOTAL, addPays, incomeTax, makePlan, nextPay, takeHome, taxYear } from '../assets/money.js';
+import { createBoard, readBoard } from '../assets/board.js';
 
 const DATE = '2027-01-01';
 
@@ -99,4 +100,23 @@ test('pay dates', () => {
   assert.equal(addPays('2027-12-30', 'weekly', 1), '2028-01-06');
   assert.equal(nextPay('2027-01-06', 'weekly', '2027-01-14'), '2027-01-20');
   assert.equal(nextPay('2027-01-06', 'weekly', '2027-01-13'), '2027-01-13');
+});
+
+test('every plan makes a board that survives being stored', () => {
+  const sizes = [0, 1, 29, 39, 40, 41, 250, 1000, 20000];
+  for (const income of [20100, 20200, 20260, 21000, 30000, 75000, 400000]) {
+    for (const emergencyTarget of sizes) for (const goalCost of sizes) {
+      const plan = makePlan({
+        income, incomePeriod: 'year', beforeTax: false, kiwisaver: 0.035, studentLoan: false, payFrequency: 'weekly', otherIncome: 0,
+        costs: { housing: 20000 / 12 }, emergencyNow: 0, emergencyTarget, surpriseOften: 'never', surpriseSize: 0, goalCost, pace: 'steady', date: '2027-01-01',
+      });
+      if (plan.status !== 'ready') continue;
+      const board = createBoard({
+        id: '00000000-0000-4000-8000-000000000001', seed: 7, title: 'x', picture: 'lake', payFrequency: 'weekly', perPay: plan.perPay,
+        edge: plan.edge, middle: plan.middle, goalCost, startDate: '2027-01-01', now: 1,
+      });
+      assert.ok(readBoard(board), JSON.stringify({ income, emergencyTarget, goalCost, edge: plan.edge, middle: plan.middle }));
+      assert.ok(plan.total <= Math.max(70, plan.perPay * plan.pays));
+    }
+  }
 });

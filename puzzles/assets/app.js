@@ -248,7 +248,7 @@ form.addEventListener('submit', (e) => {
   const board = B.createBoard({
     id: crypto.randomUUID(),
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
-    title: value('goalName').trim().slice(0, 40) || 'Savings',
+    title: B.cleanTitle(value('goalName')) || 'Savings',
     picture: value('picture'),
     payFrequency: value('payFrequency'),
     perPay: plan.perPay,
@@ -458,7 +458,7 @@ function renderNumbers(board) {
         : `Edge first: ${board.pieces.filter((p, s) => p.placed && isEdge(s)).length} of 30 pieces in`;
   $('saved').textContent = money(saved);
   $('total').textContent = money(total);
-  $('jar').textContent = money(Math.max(0, inJar));
+  $('jar').textContent = money(inJar);
   const bar = $('progress');
   bar.max = total;
   bar.value = Math.max(0, Math.min(total, saved));
@@ -574,6 +574,10 @@ $('pay-form').addEventListener('submit', (e) => {
 const lifted = (list) => (list.length ? ` ${plural(list.length, 'piece')} came off the board and can go back in later.` : '');
 
 function removeEntry(entry) {
+  if (B.saved(B.removeEntry(current(), entry.id, Date.now())) < 0) {
+    note('That money has gone on a bill. Remove the bill first.');
+    return;
+  }
   const r = B.settle(B.removeEntry(current(), entry.id, Date.now()), Date.now());
   held = null;
   change(r.board);
@@ -681,8 +685,7 @@ $('confirm-yes').addEventListener('click', async () => {
   const button = $('confirm-yes');
   button.disabled = true;
   try {
-    await onYes?.();
-    $('confirm-dialog').close();
+    if (await onYes?.() !== false) $('confirm-dialog').close();
   } catch (error) {
     $('confirm-error').textContent = Sync.explain(error);
   } finally {
@@ -722,16 +725,38 @@ $('clear-device').addEventListener('click', () => {
     yes: state.signedIn ? 'Sign out and clear' : 'Clear this device',
     async then() {
       if (state.signedIn) {
-        await syncNow();
-        await Sync.signOut();
+        try {
+          await syncNow();
+        } catch (error) {
+          if (state.signedIn) {
+            clearAnyway(error);
+            return false;
+          }
+        }
+        if (state.signedIn) await Sync.signOut();
       }
       wipe();
       say('This device is clear.');
+      return true;
     },
   });
 });
 
+// On a shared computer, clearing must work even when the account cannot be reached.
+function clearAnyway(error) {
+  $('confirm-title').textContent = 'The last save did not go through';
+  $('confirm-text').textContent = `${Sync.explain(error)} You can clear this device anyway, but changes since the last save will be lost.`;
+  $('confirm-yes').textContent = 'Clear anyway';
+  onYes = async () => {
+    const out = await Sync.signOut().then(() => true, () => false);
+    wipe();
+    syncNote = '';
+    say(out ? 'This device is clear.' : 'This device is clear, but the sign-in could not be ended. Clear this site’s cookies too if others use this computer.');
+  };
+}
+
 function wipe() {
+  epoch += 1;
   clearTimeout(timer);
   state = Store.clear();
   held = null;
@@ -744,6 +769,7 @@ function wipe() {
 
 let timer;
 let running = null;
+let epoch = 0; // goes up when this device is cleared or changes account, so a late answer is thrown away
 let syncNote = '';
 
 function queueSync() {
@@ -755,12 +781,16 @@ function queueSync() {
 // One exchange at a time; a change made meanwhile stays marked and goes next.
 async function syncNow() {
   clearTimeout(timer);
-  if (running) await running.catch(() => {});
+  while (running) await running.catch(() => {});
+  if (!state.signedIn) return undefined;
+  const started = epoch;
   running = (async () => {
     syncNote = 'Saving…';
     renderAccount();
     try {
-      state = await Sync.exchange(() => state);
+      const next = await Sync.exchange(() => state);
+      if (started !== epoch || !state.signedIn) return;
+      state = next;
       for (const board of state.boards) {
         const r = B.settle(board, Date.now());
         if (r.lifted.length) change(r.board);
@@ -770,6 +800,7 @@ async function syncNow() {
       if (state.dirty.length || state.deleted.length) queueSync();
       render();
     } catch (error) {
+      if (started !== epoch) return;
       syncNote = Sync.explain(error);
       if (error.status === 401) {
         state = { ...state, signedIn: false };
@@ -852,6 +883,7 @@ $('code-form').addEventListener('submit', (e) => {
   e.preventDefault();
   busy($('use-code'), 'Checking…', async () => {
     await Sync.enterCode($('code').value);
+    epoch += 1;
     state = { ...state, signedIn: true, synced: [], dirty: [] };
     keep();
     $('email').value = '';
@@ -870,10 +902,11 @@ $('other-email').addEventListener('click', () => {
 $('delete-account').addEventListener('click', () => {
   confirmFirst({
     title: 'Delete your account?',
-    text: 'Everything saved to your account goes now and cannot be brought back. The copy on this device stays.',
+    text: 'Your account and the boards saved in it are deleted. You cannot get them back. The copy on this device stays.',
     yes: 'Delete account',
     async then() {
       await Sync.deleteAccount();
+      epoch += 1;
       state = { ...state, signedIn: false, synced: [], dirty: [], deleted: [] };
       syncNote = 'Account deleted.';
       keep();
@@ -882,12 +915,22 @@ $('delete-account').addEventListener('click', () => {
   });
 });
 
-addEventListener('storage', (e) => {
-  if (!Store.isOurs(e)) return;
+function reload(cleared) {
+  const was = state.signedIn;
   state = Store.load();
   held = null;
+  if (cleared || was !== state.signedIn) epoch += 1;
+  if (cleared) fillForm();
   render();
+  renderAccount();
+}
+
+addEventListener('storage', (e) => {
+  if (!Store.isOurs(e)) return;
+  reload(e.newValue === null);
 });
+// A page brought back by the Back button can be older than what another page has saved since.
+addEventListener('pageshow', (e) => { if (e.persisted) reload(false); });
 document.addEventListener('visibilitychange', () => {
   if (!state.signedIn) return;
   if (document.visibilityState === 'visible' || state.dirty.length) syncNow().catch(() => {});
