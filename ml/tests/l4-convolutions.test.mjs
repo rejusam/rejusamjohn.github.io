@@ -276,7 +276,7 @@ test('page', () => {
   assert.match(html, /<title>Convolutions · ML Explorer<\/title>/);
   assert.match(html, /<h1>Convolutions<\/h1>/);
   assert.match(html, /Level 4 · Deep learning/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/convolutions\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/convolutions\/">/);
   assert.match(html, /seed 191\b/);
   assert.match(html, /cross-correlation/);
   assert.match(html, /no flip/);

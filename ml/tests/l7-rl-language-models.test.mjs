@@ -370,8 +370,8 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<h1>Reward and language models<\/h1>/);
   assert.match(html, /<main class="lesson" id="lesson" data-lesson="rl-language-models">/);
   assert.match(html, /Level 7 · Reinforcement learning/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/rl-language-models\/">/);
-  assert.match(html, /<meta property="og:url" content="https:\/\/rejusamjohn\.pages\.dev\/ml\/rl-language-models\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/rl-language-models\/">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/reju\.nz\/ml\/rl-language-models\/">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/evaluation\/">Next lesson: Choosing a metric →<\/a>/);
   assert.equal((html.match(/Level 8, <a href="\/ml\/evaluation\/">In practice<\/a>, is next\./g) || []).length, 2);
   assert.doesNotMatch(html, /is coming next/);

@@ -112,7 +112,7 @@ test('landing JSON-LD describes the course and every live lesson', () => {
   }
   assert.deepEqual(
     ld.hasPart.slice(0, LIVE.length).map((p) => [p['@type'], p.name, p.url]),
-    LIVE.map((l) => ['LearningResource', l.title, `https://rejusamjohn.pages.dev/ml/${l.slug}/`]),
+    LIVE.map((l) => ['LearningResource', l.title, `https://reju.nz/ml/${l.slug}/`]),
   );
 });
 
@@ -166,7 +166,7 @@ test('JSON-LD lists the seven Toolkit lessons', () => {
   const tk = ld.hasPart.slice(LIVE.length);
   assert.deepEqual(
     tk.map((p) => [p['@type'], p.name, p.url]),
-    TK.map((l) => ['LearningResource', l.navTitle, `https://rejusamjohn.pages.dev/ml/${l.slug}/`]),
+    TK.map((l) => ['LearningResource', l.navTitle, `https://reju.nz/ml/${l.slug}/`]),
   );
   for (const t of [ld.name, ld.description, ...ld.hasPart.map((p) => p.name)]) assert.doesNotMatch(t, BRAND, 'JSON-LD is brand-free');
 });
@@ -191,13 +191,13 @@ test('every Toolkit page h1 equals its title', () => {
 
 test('sitemap has seven Toolkit URLs', () => {
   const xml = readFileSync(`${fileURLToPath(new URL('../../', import.meta.url))}sitemap.xml`, 'utf8');
-  const found = [...xml.matchAll(/<url><loc>https:\/\/rejusamjohn\.pages\.dev\/ml\/(git-[a-z-]+)\/<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><\/url>/g)].map((m) => m[1]);
+  const found = [...xml.matchAll(/<url><loc>https:\/\/reju\.nz\/ml\/(git-[a-z-]+)\/<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><\/url>/g)].map((m) => m[1]);
   assert.deepEqual(found, TK.map((l) => l.slug));
 });
 
 for (const [name, get, canon] of [
-  ['landing', landing, 'https://rejusamjohn.pages.dev/ml/'],
-  ['notation', notation, 'https://rejusamjohn.pages.dev/ml/notation/'],
+  ['landing', landing, 'https://reju.nz/ml/'],
+  ['notation', notation, 'https://reju.nz/ml/notation/'],
 ]) {
   test(`${name} page has the shell: meta, scripts, beacon, no coffee line`, () => {
     const html = get();
@@ -206,7 +206,7 @@ for (const [name, get, canon] of [
     assert.match(html, /<meta name="description" content="[^"]{50,}">/);
     assert.ok(html.includes(`<link rel="canonical" href="${canon}">`));
     assert.ok(html.includes(`<meta property="og:url" content="${canon}">`));
-    assert.ok(html.includes('<meta property="og:image" content="https://rejusamjohn.pages.dev/ml/og.png">'));
+    assert.ok(html.includes('<meta property="og:image" content="https://reju.nz/ml/og.png">'));
     assert.ok(html.includes(`<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>`));
     const flag = html.indexOf('<script src="/ml/assets/js-flag.js"></script>');
     const ml = html.indexOf('<script type="module" src="/ml/assets/ml.js"></script>');
@@ -505,7 +505,7 @@ test('sitemap lists every lesson URL in PATH', () => {
   const xml = readFileSync(`${ROOT}sitemap.xml`, 'utf8');
   for (const l of LIVE) {
     assert.ok(
-      new RegExp(`<url><loc>https://rejusamjohn\\.pages\\.dev/ml/${l.slug}/</loc><lastmod>\\d{4}-\\d{2}-\\d{2}</lastmod></url>`).test(xml),
+      new RegExp(`<url><loc>https://reju\\.nz/ml/${l.slug}/</loc><lastmod>\\d{4}-\\d{2}-\\d{2}</lastmod></url>`).test(xml),
       `sitemap has ${l.slug}`,
     );
   }
@@ -521,7 +521,7 @@ test('home page card names levels 0 to 8', () => {
 test('sitemap has the seven Level 8 URLs dated 2026-11-23', () => {
   const xml = readFileSync(`${ROOT}sitemap.xml`, 'utf8');
   for (const l of PATH.find((x) => x.level === 'L8').lessons) {
-    assert.ok(xml.includes(`<url><loc>https://rejusamjohn.pages.dev/ml/${l.slug}/</loc><lastmod>2026-11-23</lastmod></url>`), l.slug);
+    assert.ok(xml.includes(`<url><loc>https://reju.nz/ml/${l.slug}/</loc><lastmod>2026-11-23</lastmod></url>`), l.slug);
   }
 });
 
@@ -537,7 +537,7 @@ test('rl-language-models links to /ml/evaluation/ and points to Level 8 as a lin
 test('sitemap has the six Level 7 URLs dated 2026-11-22', () => {
   const xml = readFileSync(`${ROOT}sitemap.xml`, 'utf8');
   for (const l of PATH.find((x) => x.level === 'L7').lessons) {
-    assert.ok(xml.includes(`<url><loc>https://rejusamjohn.pages.dev/ml/${l.slug}/</loc><lastmod>2026-11-22</lastmod></url>`), l.slug);
+    assert.ok(xml.includes(`<url><loc>https://reju.nz/ml/${l.slug}/</loc><lastmod>2026-11-22</lastmod></url>`), l.slug);
   }
 });
 
@@ -957,4 +957,32 @@ test('notation Level 8 worked examples match the computed values', () => {
   assert.ok(Math.abs(0.12 + 0.05 + 0.03 - (0.5 - 0.3)) < 1e-12);
   const tex = [...notation().matchAll(/data-tex="([^"]*)"/g)].map((m) => decode(m[1]));
   for (const t of expected) assert.ok(tex.includes(t), `notation page shows ${t}`);
+});
+
+test('the served site names reju.nz as its only address', () => {
+  const served = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith('.') || ['node_modules', 'vendor', 'tests'].includes(entry.name)) continue;
+      const p = `${dir}${entry.name}`;
+      if (entry.isDirectory()) walk(`${p}/`);
+      else if (/\.(html|js|mjs|css|xml|txt)$/.test(entry.name)) served.push(p);
+    }
+  };
+  walk(ROOT);
+  assert.ok(served.length > 70, `only ${served.length} files found`);
+  // ml.js names the earlier address once: it links to the page that hands saved progress over.
+  const old = served.filter((p) => readFileSync(p, 'utf8').includes('rejusamjohn.pages.dev') && !p.endsWith('/ml/assets/ml.js'));
+  assert.deepEqual(old, []);
+
+  const robots = readFileSync(`${ROOT}robots.txt`, 'utf8');
+  assert.ok(robots.includes('Sitemap: https://reju.nz/sitemap.xml'));
+  const locs = [...readFileSync(`${ROOT}sitemap.xml`, 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.ok(locs.length > 60, `only ${locs.length} sitemap entries`);
+  for (const loc of locs) {
+    const path = loc.replace('https://reju.nz/', '');
+    assert.ok(loc.startsWith('https://reju.nz/'), loc);
+    const html = readFileSync(`${ROOT}${path}index.html`, 'utf8');
+    assert.ok(html.includes(`<link rel="canonical" href="${loc}">`), `${loc} is its own canonical`);
+  }
 });

@@ -333,8 +333,8 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<h1>Leakage and honest scores<\/h1>/);
   assert.match(html, /<main class="lesson" id="lesson" data-lesson="data-leakage">/);
   assert.match(html, /Level 8 · In practice/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/data-leakage\/">/);
-  assert.match(html, /<meta property="og:url" content="https:\/\/rejusamjohn\.pages\.dev\/ml\/data-leakage\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/data-leakage\/">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/reju\.nz\/ml\/data-leakage\/">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/interpretability\/">Next lesson: Explaining a model →<\/a>/);
   assert.match(beforeFold(stepText(1)), /href="\/ml\/train-test\/"/);
   assert.match(beforeFold(stepText(1)), /href="\/ml\/evaluation\/"/);

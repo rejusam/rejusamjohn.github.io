@@ -418,8 +418,8 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<h1>A project, start to finish<\/h1>/);
   assert.match(html, /<main class="lesson" id="lesson" data-lesson="ml-project">/);
   assert.match(html, /Level 8 · In practice/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/ml-project\/">/);
-  assert.match(html, /<meta property="og:url" content="https:\/\/rejusamjohn\.pages\.dev\/ml\/ml-project\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/ml-project\/">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/reju\.nz\/ml\/ml-project\/">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/">Back to the path →<\/a>/);
   assert.match(html, /That is the end of the path\./);
   assert.match(html, /<a href="\/ml\/git-save-points\/">Toolkit<\/a>/);

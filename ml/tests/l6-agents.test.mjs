@@ -141,8 +141,8 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<title>What is an agent\? · ML Explorer<\/title>/);
   assert.match(html, /<h1>What is an agent\?<\/h1>/);
   assert.match(html, /Level 6 · Agents/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/agents\/">/);
-  assert.match(html, /<meta property="og:image" content="https:\/\/rejusamjohn\.pages\.dev\/ml\/og\.png">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/agents\/">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/reju\.nz\/ml\/og\.png">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/agent-tools\/">Next lesson: Tools →<\/a>/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);
   assert.match(html, /<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='\{"token": "e46c62f910fe4def882feaed064efced"\}'><\/script>/);

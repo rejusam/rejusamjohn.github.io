@@ -539,7 +539,7 @@ test('page', () => {
   assert.match(html, /<title>Recurrent networks · ML Explorer<\/title>/);
   assert.match(html, /<h1>Recurrent networks<\/h1>/);
   assert.match(html, /Level 4 · Deep learning/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/rnns\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/rnns\/">/);
   for (const s of [211, 212, 213, 214]) assert.match(html, new RegExp(`seed ${s}\\b`));
   assert.match(html, /σ here is the sigmoid, not a standard deviation/);
   assert.match(html, /binary cross-entropy/);

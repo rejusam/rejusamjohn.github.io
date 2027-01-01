@@ -321,7 +321,7 @@ test('page', () => {
   assert.match(html, /<title>Diffusion: from noise to data · ML Explorer<\/title>/);
   assert.match(html, /<h1>Diffusion: from noise to data<\/h1>/);
   assert.match(html, /Level 5 · Modern AI/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/diffusion\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/diffusion\/">/);
   for (const s of [300, 304, 305, 307, 310, 311, 312, 313]) assert.match(html, new RegExp(`seed ${s}\\b`));
   for (const href of ['/ml/generative-models/', '/ml/measuring-error/', '/ml/optimisers/']) assert.match(html, new RegExp(`href="${href}"`));
   assert.match(html, /<a class="next-lesson" href="\/ml\/agents\/">Next lesson: What is an agent\? →<\/a>/);

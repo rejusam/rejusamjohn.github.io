@@ -282,8 +282,8 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<h1>Explore or exploit<\/h1>/);
   assert.match(html, /<main class="lesson" id="lesson" data-lesson="bandits">/);
   assert.match(html, /Level 7 · Reinforcement learning/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/bandits\/">/);
-  assert.match(html, /<meta property="og:url" content="https:\/\/rejusamjohn\.pages\.dev\/ml\/bandits\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/bandits\/">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/reju\.nz\/ml\/bandits\/">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/discounting\/">Next lesson: Rewards now and later →<\/a>/);
   assert.match(html, /href="\/ml\/rl-basics\/"/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);

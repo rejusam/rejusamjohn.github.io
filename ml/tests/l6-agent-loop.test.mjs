@@ -271,8 +271,8 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<h1>The loop and when to stop<\/h1>/);
   assert.match(html, /Level 6 · Agents/);
   assert.match(html, /data-lesson="agent-loop"/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/agent-loop\/">/);
-  assert.match(html, /<meta property="og:image" content="https:\/\/rejusamjohn\.pages\.dev\/ml\/og\.png">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/agent-loop\/">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/reju\.nz\/ml\/og\.png">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/agent-memory\/">Next lesson: Memory →<\/a>/);
   assert.match(html, /href="\/ml\/agent-tools\/"/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);

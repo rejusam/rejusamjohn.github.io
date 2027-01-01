@@ -272,7 +272,7 @@ test('page', () => {
   assert.match(html, /<h1>Transformers<\/h1>/);
   assert.match(html, /Level 5 · Modern AI/);
   assert.match(html, /data-lesson="transformers"/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/transformers\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/transformers\/">/);
   for (const s of [281, 282, 283, 284, 285]) assert.match(html, new RegExp(`seed ${s}\\b`));
   assert.match(html, /far larger scale/);
   assert.match(html, /href="\/ml\/attention\/"/);

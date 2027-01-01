@@ -320,8 +320,8 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<h1>Choosing a metric<\/h1>/);
   assert.match(html, /<main class="lesson" id="lesson" data-lesson="evaluation">/);
   assert.match(html, /Level 8 · In practice/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/evaluation\/">/);
-  assert.match(html, /<meta property="og:url" content="https:\/\/rejusamjohn\.pages\.dev\/ml\/evaluation\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/evaluation\/">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/reju\.nz\/ml\/evaluation\/">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/calibration\/">Next lesson: Do the probabilities mean what they say\? →<\/a>/);
   assert.match(stepText(2), /href="\/ml\/logistic-regression\/"/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);

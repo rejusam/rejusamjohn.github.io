@@ -291,7 +291,7 @@ test('page', () => {
   assert.match(html, /<title>Predicting the next token · ML Explorer<\/title>/);
   assert.match(html, /<h1>Predicting the next token<\/h1>/);
   assert.match(html, /Level 5 · Modern AI/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/language-models\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/language-models\/">/);
   for (const seed of [261, 262, 263, 264]) assert.match(html, new RegExp(`seed ${seed}\\b`));
   assert.match(html, /invented/);
   assert.match(html, /rules of (this|the) page/);
