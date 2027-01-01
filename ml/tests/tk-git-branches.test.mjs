@@ -293,7 +293,7 @@ test('lesson page follows the contract', () => {
   assert.equal((html.match(/class="crumbs"/g) || []).length, 1);
   assert.match(html, /<p class="crumbs"><a href="\/ml\/">ML Explorer<\/a> · Toolkit · Git<\/p>/);
   assert.match(html, /data-lesson="git-branches"/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/git-branches\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/git-branches\/">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/git-conflicts\/">Next lesson: Merge conflicts →<\/a>/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);
   assert.match(html, /<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='\{"token": "e46c62f910fe4def882feaed064efced"\}'><\/script>/);

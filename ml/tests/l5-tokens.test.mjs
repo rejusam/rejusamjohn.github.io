@@ -224,7 +224,7 @@ test('page', () => {
   assert.match(html, /<title>Tokens: text as numbers · ML Explorer<\/title>/);
   assert.match(html, /<h1>Tokens: text as numbers<\/h1>/);
   assert.match(html, /Level 5 · Modern AI/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/tokens\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/tokens\/">/);
   assert.match(html, /seed 241\b/);
   assert.match(html, /invented/);
   assert.match(html, /rules of (this|the) page/);

@@ -353,7 +353,7 @@ test('lesson page follows the contract', () => {
   assert.equal((html.match(/<h1>/g) || []).length, 1);
   assert.match(html, /<p class="crumbs"><a href="\/ml\/">ML Explorer<\/a> · Toolkit · Git<\/p>/);
   assert.match(html, /data-lesson="git-deploy"/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/git-deploy\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/git-deploy\/">/);
   // The last Toolkit lesson: back to the path, and what comes next.
   assert.match(html, /<a class="next-lesson" href="\/ml\/">Back to the path →<\/a>/);
   // git-deploy points to Level 8, In practice, in both places.

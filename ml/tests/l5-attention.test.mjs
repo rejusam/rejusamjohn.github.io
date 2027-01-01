@@ -435,7 +435,7 @@ test('page', () => {
   assert.match(html, /<title>Attention · ML Explorer<\/title>/);
   assert.match(html, /<h1>Attention<\/h1>/);
   assert.match(html, /Level 5 · Modern AI/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/attention\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/attention\/">/);
   for (const s of [211, 212, 271, 272]) assert.match(html, new RegExp(`seed ${s}\\b`));
   assert.match(html, /σ here is the sigmoid, not a standard deviation/);
   assert.match(html, /binary cross-entropy/);

@@ -435,7 +435,7 @@ test('page', () => {
   assert.match(html, /<title>Large language models, in miniature · ML Explorer<\/title>/);
   assert.match(html, /<h1>Large language models, in miniature<\/h1>/);
   assert.match(html, /Level 5 · Modern AI/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/llms\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/llms\/">/);
   for (const s of [261, 262, 291, 292, 293, 294, 295]) assert.match(html, new RegExp(`seed ${s}\\b`));
   assert.match(html, /invented/);
   assert.match(html, /not claims about anyone/);

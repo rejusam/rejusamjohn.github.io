@@ -200,7 +200,7 @@ test('lesson page follows the contract', () => {
   assert.match(html, /<h1>Save points: commits<\/h1>/);
   assert.match(html, /<p class="crumbs"><a href="\/ml\/">ML Explorer<\/a> · Toolkit · Git<\/p>/);
   assert.match(html, /data-lesson="git-save-points"/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/git-save-points\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/git-save-points\/">/);
   assert.match(html, /<a class="next-lesson" href="\/ml\/git-undo\/">Next lesson: See changes and undo them →<\/a>/);
   assert.match(html, /<p class="coffee-line">If this helped, you can <button type="button" data-coffee>buy me a coffee<\/button>\.<\/p>/);
   assert.match(html, /<script type="module" src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='\{"token": "e46c62f910fe4def882feaed064efced"\}'><\/script>/);

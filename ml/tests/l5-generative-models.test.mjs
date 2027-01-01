@@ -373,7 +373,7 @@ test('page', () => {
   assert.match(html, /<title>Generative models · ML Explorer<\/title>/);
   assert.match(html, /<h1>Generative models<\/h1>/);
   assert.match(html, /Level 5 · Modern AI/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/rejusamjohn\.pages\.dev\/ml\/generative-models\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/reju\.nz\/ml\/generative-models\/">/);
   for (const seed of [301, 302, 303, 304, 305, 306, 307, 308, 309, 310]) assert.match(html, new RegExp(`\\b${seed}\\b`), String(seed));
   assert.match(html, /not 3\.14/);
   assert.match(html, /population variance/);
