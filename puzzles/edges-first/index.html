@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edges First: a savings jigsaw · Reju Sam John</title>
+    <meta name="description" content="Type your pay and bills, and get a jigsaw priced to fit. The edge is your emergency cash, the middle is what you are saving for. New Zealand tax and KiwiSaver built in.">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="canonical" href="https://reju.nz/puzzles/edges-first/">
+    <meta property="og:title" content="Edges First: a savings jigsaw">
+    <meta property="og:description" content="Type your pay and bills, and get a jigsaw priced to fit. The edge is your emergency cash, the middle is what you are saving for. New Zealand tax and KiwiSaver built in.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://reju.nz/puzzles/edges-first/">
+    <meta property="og:image" content="https://reju.nz/puzzles/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A jigsaw of a beach house by the sea, with the edge pieces in and the middle half done">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/puzzles/assets/puzzles.css">
+    <script src="/puzzles/assets/js-flag.js"></script>
+    <script type="module" src="/puzzles/assets/app.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="RSJ, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/">ML Explorer</a></li>
+            <li><a href="/puzzles/" class="is-here" aria-current="true">Puzzles</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<main id="main" class="wrap game">
+    <noscript><p class="banner">Edges First needs JavaScript to work out your plan and draw the board.</p></noscript>
+    <p class="banner" id="storage-warning" hidden>This browser is not letting the page save anything, so your board will be lost when you close the tab.</p>
+    <p class="sr" id="status" role="status"></p>
+
+    <section id="plan" aria-labelledby="plan-title">
+        <header class="page-head">
+            <h1 id="plan-title" tabindex="-1">Edges First</h1>
+            <p class="lede">Fill in your pay and costs, and you get a jigsaw you can afford to finish.</p>
+        </header>
+        <div class="plan-layout">
+        <form id="plan-form" class="plan-form" novalidate autocomplete="off">
+            <section aria-labelledby="s-pay">
+                <h2 id="s-pay">Your pay</h2>
+                <div class="grid">
+                    <div class="field">
+                        <label for="income">Pay</label>
+                        <span class="money"><input id="income" name="income" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="income-error"></span>
+                        <p class="error" id="income-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="incomePeriod">Per</label>
+                        <select id="incomePeriod" name="incomePeriod">
+                            <option value="year" selected>year</option>
+                            <option value="month">month</option>
+                            <option value="fourweeks">four weeks</option>
+                            <option value="fortnight">fortnight</option>
+                            <option value="week">week</option>
+                        </select>
+                    </div>
+                    <fieldset class="choices ">
+                        <legend>That amount is</legend>
+                        <label><input type="radio" name="basis" value="before" checked><span>Before tax</span></label>
+                        <label><input type="radio" name="basis" value="after"><span>After tax</span></label>
+                    </fieldset>
+                    <div class="field">
+                        <label for="payFrequency">You are paid every</label>
+                        <select id="payFrequency" name="payFrequency">
+                            <option value="weekly">week</option>
+                            <option value="fortnightly" selected>fortnight</option>
+                            <option value="fourweekly">four weeks</option>
+                            <option value="monthly">month</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="before-tax" class="grid">
+                    <div class="field">
+                        <label for="kiwisaver">KiwiSaver</label>
+                        <select id="kiwisaver" name="kiwisaver">
+                            <option value="0">Not contributing</option>
+                            <option value="3">3% (temporary lower rate)</option>
+                            <option value="3.5" selected>3.5%</option>
+                            <option value="4">4%</option>
+                            <option value="6">6%</option>
+                            <option value="8">8%</option>
+                            <option value="10">10%</option>
+                        </select>
+                    </div>
+                    <label class="tick"><input type="checkbox" name="studentLoan"><span>I am paying off a student loan</span></label>
+                </div>
+                <p id="after-tax-note" class="hint" hidden>Use the amount that reaches your bank. Tax, KiwiSaver and any student loan are already out of it.</p>
+                <div class="grid">
+                    <div class="field">
+                        <label for="otherIncome">Other money coming in, a month</label>
+                        <span class="money"><input id="otherIncome" name="otherIncome" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="otherIncome-hint otherIncome-error"></span>
+                        <p class="hint" id="otherIncome-hint">After tax: a partner’s share, a benefit, board.</p>
+                        <p class="error" id="otherIncome-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="startDate">Next payday</label>
+                        <input id="startDate" name="startDate" type="date">
+                    </div>
+                </div>
+            </section>
+
+            <section aria-labelledby="s-costs">
+                <h2 id="s-costs">Monthly costs</h2>
+                <p class="hint">Rough is fine. Anything left blank counts as $0.</p>
+                <div class="grid">
+                    <div class="field">
+                        <label for="housing">Housing</label>
+                        <span class="money"><input id="housing" name="housing" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="housing-error"></span>
+                        <p class="error" id="housing-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="food">Food</label>
+                        <span class="money"><input id="food" name="food" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="food-error"></span>
+                        <p class="error" id="food-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="utilities">Power, phone and insurance</label>
+                        <span class="money"><input id="utilities" name="utilities" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="utilities-error"></span>
+                        <p class="error" id="utilities-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="transport">Transport</label>
+                        <span class="money"><input id="transport" name="transport" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="transport-error"></span>
+                        <p class="error" id="transport-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="family">Children and debts</label>
+                        <span class="money"><input id="family" name="family" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="family-error"></span>
+                        <p class="error" id="family-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="fun">Fun and everything else</label>
+                        <span class="money"><input id="fun" name="fun" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="fun-error"></span>
+                        <p class="error" id="fun-error" hidden></p>
+                    </div>
+                </div>
+                <p class="sum">Together <strong id="cost-total">$0</strong> a month</p>
+            </section>
+
+            <section aria-labelledby="s-safe">
+                <h2 id="s-safe">The edge: emergency cash</h2>
+                <div class="grid">
+                    <div class="field">
+                        <label for="emergencyNow">You have now</label>
+                        <span class="money"><input id="emergencyNow" name="emergencyNow" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="emergencyNow-error"></span>
+                        <p class="error" id="emergencyNow-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="emergencyTarget">You would like to have</label>
+                        <span class="money"><input id="emergencyTarget" name="emergencyTarget" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="emergencyTarget-error"></span>
+                        <p class="error" id="emergencyTarget-error" hidden></p>
+                    </div>
+                </div>
+                <p class="suggest"><span>Use</span> <button type="button" class="chip" data-target="starter">$1,000 to start</button> <button type="button" class="chip" id="three-months" data-target="months" hidden>3 months of costs</button></p>
+                <p class="hint"><a href="https://www.sorted.org.nz/guides/saving-and-investing/how-to-build-up-your-emergency-savings/">Sorted</a> suggests $1,000 first, then three to six months of costs.</p>
+                <div class="grid">
+                    <div class="field">
+                        <label for="surpriseOften">Surprise bills come</label>
+                        <select id="surpriseOften" name="surpriseOften">
+                            <option value="never">hardly ever</option>
+                            <option value="yearly">about once a year</option>
+                            <option value="halfyearly" selected>about twice a year</option>
+                            <option value="quarterly">every three months</option>
+                            <option value="monthly">every month</option>
+                        </select>
+                    </div>
+                    <div id="surprise-size"><div class="field">
+                        <label for="surpriseSize">A usual one costs</label>
+                        <span class="money"><input id="surpriseSize" name="surpriseSize" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="surpriseSize-error"></span>
+                        <p class="error" id="surpriseSize-error" hidden></p>
+                    </div></div>
+                </div>
+                <p class="hint">The plan leaves this much in your account for them, outside the puzzle.</p>
+            </section>
+
+            <section aria-labelledby="s-goal">
+                <h2 id="s-goal">The middle: what you want</h2>
+                <div class="grid">
+                    <div class="field">
+                        <label for="goalName">Saving for</label>
+                        <input id="goalName" name="goalName" type="text" maxlength="40" placeholder="A trip home…">
+                    </div>
+                    <div class="field">
+                        <label for="goalCost">It costs</label>
+                        <span class="money"><input id="goalCost" name="goalCost" type="text" inputmode="decimal" autocomplete="off" maxlength="16" aria-describedby="goalCost-hint goalCost-error"></span>
+                        <p class="hint" id="goalCost-hint">Blank means: save what fits for a year.</p>
+                        <p class="error" id="goalCost-error" hidden></p>
+                    </div>
+                </div>
+                <fieldset class="choices ">
+                        <legend>Put in this much of what is left over</legend>
+                        <label><input type="radio" name="pace" value="gentle"><span>Gentle, 40%</span></label>
+                        <label><input type="radio" name="pace" value="steady" checked><span>Steady, 60%</span></label>
+                        <label><input type="radio" name="pace" value="stretch"><span>Stretch, 80%</span></label>
+                    </fieldset>
+                <fieldset class="pictures">
+                    <legend>Picture</legend>
+                    <label><input type="radio" name="picture" value="bach" checked><img src="/puzzles/pictures/bach.webp" width="1500" height="1050" alt=""><span>Bach by the sea</span></label>
+                    <label><input type="radio" name="picture" value="lake"><img src="/puzzles/pictures/lake.webp" width="1500" height="1050" alt=""><span>Lake at dusk</span></label>
+                    <label><input type="radio" name="picture" value="market"><img src="/puzzles/pictures/market.webp" width="1500" height="1050" alt=""><span>Night market</span></label>
+                </fieldset>
+            </section>
+
+            <p class="submit"><button type="submit" class="button">Cut my puzzle</button> <button type="button" class="text-button" id="back-to-board" hidden>Back to my board</button></p>
+            <p class="error" id="plan-error"></p>
+        </form>
+        <aside class="result" id="result" tabindex="-1" aria-label="What fits"></aside>
+        </div>
+    </section>
+
+    <section id="play" aria-labelledby="board-title" hidden>
+        <header class="play-head">
+            <div>
+                <h1 id="board-title" tabindex="-1">Board</h1>
+                <p id="board-stage" class="stage"></p>
+            </div>
+            <p class="score"><strong id="saved">$0</strong> of <span id="total">$0</span></p>
+            <progress id="progress" max="1" value="0" aria-label="Saved so far"></progress>
+        </header>
+
+        <div class="play-layout">
+            <div class="board-side">
+                <div class="board" id="board">
+                    <div class="slots" id="slots" role="grid" aria-label="The board, 7 rows of 10"></div>
+                </div>
+                <div class="note-row">
+                    <p class="note" id="hint" role="status"></p>
+                    <button type="button" class="text-button" id="place-it" hidden>Place it for me</button>
+                </div>
+                <div class="finished" id="finished" hidden>
+                    <h2>The puzzle is done</h2>
+                    <p id="finished-text"></p>
+                    <p><button type="button" class="button" id="next-board">Plan the next board</button></p>
+                </div>
+            </div>
+
+            <div class="side">
+            <div class="jar-side">
+                <h2>The jar</h2>
+                <p class="jar-amount" id="jar">$0</p>
+                <form id="pay-form" class="pay-form" novalidate autocomplete="off">
+                    <label for="pay-amount">Set aside from this pay</label>
+                    <div class="pay-row">
+                        <span class="money"><input id="pay-amount" type="text" inputmode="decimal" maxlength="12" aria-describedby="pay-error"></span>
+                        <button type="submit" class="button">Put in the jar</button>
+                    </div>
+                    <p class="error" id="pay-error" hidden></p>
+                </form>
+                <p class="pace" id="pace"></p>
+            </div>
+            <div class="more-side">
+                <p class="actions">
+                    <button type="button" class="text-button" id="open-bill" hidden>A surprise bill came</button>
+                    <button type="button" class="text-button" id="calendar">Add paydays to my calendar</button>
+                    <button type="button" class="text-button" id="print">Print it to colour in</button>
+                </p>
+                <details id="history" hidden>
+                    <summary>Jar history</summary>
+                    <ul id="history-list" class="history-list"></ul>
+                </details>
+            </div>
+            </div>
+
+            <div class="table" id="table">
+                <div class="table-head">
+                    <h2>Loose pieces</h2>
+                    <button type="button" class="text-button" id="more-pieces">Show others</button>
+                </div>
+                <p class="hint" id="tray-help"></p>
+                <ul class="tray" id="tray"></ul>
+            </div>
+        </div>
+
+        <p class="board-actions">
+            <button type="button" class="text-button" id="new-board">Start another board</button>
+            <button type="button" class="text-button is-danger" id="delete-board">Delete this board</button>
+        </p>
+    </section>
+
+    <section id="shelf" class="shelf" aria-labelledby="shelf-title" hidden>
+        <h2 id="shelf-title">Your other boards</h2>
+        <ul id="shelf-list"></ul>
+    </section>
+
+    <section class="account" aria-labelledby="account-title">
+        <h2 id="account-title">Where this is kept</h2>
+        <div id="signed-out">
+            <p>In this browser, on this device. Sign in with your email if you want the same board on your phone and your laptop. Your pay and costs are never sent, signed in or not.</p>
+            <p><button type="button" class="button is-plain" id="open-sign-in">Sign in to sync</button></p>
+        </div>
+        <div id="signed-in" hidden>
+            <p>Your boards are in this browser and in your account. Your pay and costs are only in this browser.</p>
+        </div>
+        <p class="hint" id="sync-note" role="status"></p>
+        <p class="actions">
+            <button type="button" class="text-button" id="clear-device">Clear this device</button>
+            <button type="button" class="text-button is-danger" id="delete-account">Delete my account</button>
+        </p>
+    </section>
+
+    <section class="fine" aria-labelledby="fine-title">
+        <h2 id="fine-title">What the sums use</h2>
+        <p>Income tax, ACC levy and student loan figures are from Inland Revenue: <a href="https://www.ird.govt.nz/income-tax/income-tax-for-individuals/tax-codes-and-tax-rates-for-individuals/tax-rates-for-individuals">tax rates</a>, <a href="https://www.ird.govt.nz/income-tax/income-tax-for-individuals/acc-clients-and-carers/acc-earners-levy-rates">levy rates</a> and <a href="https://www.ird.govt.nz/kiwisaver-changes">KiwiSaver rates</a>. Your payslip may differ by a few cents because employers round each pay.</p>
+        <p>This is a calculator and a game, not financial advice. It does not hold, move or see any money.</p>
+    </section>
+
+    <dialog id="bill-dialog" aria-labelledby="bill-title">
+        <form id="bill-form" novalidate autocomplete="off">
+            <h2 id="bill-title">A surprise bill came</h2>
+            <div class="field">
+                <label for="bill-amount">How much did you take from your savings?</label>
+                <span class="money"><input id="bill-amount" type="text" inputmode="decimal" maxlength="12" aria-describedby="bill-preview bill-error"></span>
+                <p class="error" id="bill-error" hidden></p>
+            </div>
+            <p id="bill-preview" aria-live="polite"></p>
+            <p class="dialog-actions"><button type="submit" class="button">Pay the bill</button> <button type="button" class="text-button" data-close>Cancel</button></p>
+        </form>
+    </dialog>
+
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <h2 id="confirm-title">Are you sure?</h2>
+        <p id="confirm-text"></p>
+        <p class="error" id="confirm-error" role="alert"></p>
+        <p class="dialog-actions"><button type="button" class="button is-danger" id="confirm-yes">Yes</button> <button type="button" class="text-button" data-close>Cancel</button></p>
+    </dialog>
+
+    <dialog id="sign-in-dialog" aria-labelledby="sign-in-title">
+        <h2 id="sign-in-title">Sign in to sync</h2>
+        <form id="email-form" novalidate>
+            <p>You get a code by email. There is no password, and a first sign-in makes your account.</p>
+            <div class="field">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" autocomplete="email" spellcheck="false" maxlength="254">
+            </div>
+            <div id="person-check" class="person-check"></div>
+            <p class="hint">Your boards are saved to the account. Your email address is used to send the code and is not kept. See <a href="/puzzles/privacy/">privacy</a>.</p>
+            <p class="dialog-actions"><button type="submit" class="button" id="send-code">Email me a code</button> <button type="button" class="text-button" data-close>Cancel</button></p>
+        </form>
+        <form id="code-form" novalidate hidden>
+            <p id="code-sent"></p>
+            <div class="field">
+                <label for="code">8-digit code</label>
+                <input id="code" name="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="12">
+            </div>
+            <p class="dialog-actions"><button type="submit" class="button" id="use-code">Sign in</button> <button type="button" class="text-button" id="other-email">Use another address</button> <button type="button" class="text-button" data-close>Cancel</button></p>
+        </form>
+        <p class="error" id="sign-in-error" role="alert"></p>
+    </dialog>
+</main>
+<div class="sheet" id="sheet"></div>
+<footer class="foot">
+    <p><a href="/puzzles/">Puzzles</a> · <a href="/puzzles/privacy/">Privacy</a> · <a href="/">Reju Sam John</a></p>
+</footer>
+</body>
+</html>

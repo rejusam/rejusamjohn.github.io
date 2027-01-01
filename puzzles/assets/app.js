@@ -1,0 +1,900 @@
+// The Edges First page: the plan form, the board, and everything around it.
+
+import * as B from './board.js';
+import { paydayCalendar } from './calendar.js';
+import { COLS, COUNT, ROWS, colOf, flatSides, isEdge, piecePaths, rowOf } from './jigsaw.js';
+import { COSTS, PAY_WORD, addPays, dayAfter, makePlan, nextPay } from './money.js';
+import { initNav } from './nav.js';
+import * as Store from './store.js';
+import * as Sync from './sync.js';
+import { PICTURE_NAMES, drawBoard, drawPiece, drawSheet, el } from './view.js';
+
+initNav();
+
+const $ = (id) => document.getElementById(id);
+const dollars = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD', maximumFractionDigits: 0 });
+const money = (v) => dollars.format(Math.round(v) || 0);
+const longDay = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const monthYear = new Intl.DateTimeFormat('en-NZ', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const showDay = (iso) => longDay.format(new Date(`${iso}T00:00:00Z`));
+const showMonth = (iso) => monthYear.format(new Date(`${iso}T00:00:00Z`));
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+let state = Store.load();
+const current = () => state.boards.find((b) => b.id === state.active) ?? null;
+
+function say(text) {
+  $('status').textContent = '';
+  requestAnimationFrame(() => { $('status').textContent = text; });
+}
+
+function keep() {
+  $('storage-warning').hidden = Store.save(state);
+}
+
+function change(board) {
+  state = {
+    ...state,
+    boards: state.boards.map((b) => (b.id === board.id ? board : b)),
+    dirty: [...new Set([...state.dirty, board.id])],
+  };
+  keep();
+  queueSync();
+}
+
+/* ---------- The plan ---------- */
+
+const form = $('plan-form');
+
+// Accepts 75000, 75,000, $75,000 and 75k. Null for anything else.
+function readMoney(text) {
+  const m = /^\$?\s*(\d[\d,\s]*(?:\.\d{1,2})?|\.\d{1,2})\s*(k)?$/i.exec(text.trim());
+  if (!m) return null;
+  const value = Number(m[1].replace(/[,\s]/g, '')) * (m[2] ? 1000 : 1);
+  return Number.isFinite(value) && value <= 10_000_000 ? value : null;
+}
+
+const value = (name) => form.elements[name].value;
+const amount = (name) => readMoney(value(name)) ?? 0;
+
+function readPlan() {
+  return makePlan({
+    income: amount('income'),
+    incomePeriod: value('incomePeriod'),
+    beforeTax: value('basis') === 'before',
+    kiwisaver: Number(value('kiwisaver')),
+    studentLoan: form.elements.studentLoan.checked,
+    otherIncome: amount('otherIncome'),
+    payFrequency: value('payFrequency'),
+    date: today(),
+    costs: Object.fromEntries(COSTS.map((key) => [key, amount(key)])),
+    emergencyNow: amount('emergencyNow'),
+    emergencyTarget: amount('emergencyTarget'),
+    surpriseOften: value('surpriseOften'),
+    surpriseSize: amount('surpriseSize'),
+    goalCost: amount('goalCost'),
+    pace: value('pace'),
+  });
+}
+
+function row(label, figure, cls) {
+  return el('div', { class: `split-row ${cls}` }, el('dt', {}, label), el('dd', {}, figure));
+}
+
+function showResult() {
+  const before = value('basis') === 'before';
+  $('before-tax').hidden = !before;
+  $('after-tax-note').hidden = before;
+  $('surprise-size').hidden = value('surpriseOften') === 'never';
+
+  const costs = COSTS.reduce((sum, key) => sum + amount(key), 0);
+  $('cost-total').textContent = money(costs);
+  $('three-months').hidden = costs === 0;
+  $('three-months').textContent = `3 months of costs, ${money(costs * 3)}`;
+
+  const box = $('result');
+  if (!amount('income')) {
+    box.replaceChildren(el('p', { class: 'quiet' }, 'Fill in your pay to see what fits. Nothing you type here leaves this browser.'));
+    return null;
+  }
+  const plan = readPlan();
+  const word = PAY_WORD[value('payFrequency')];
+  const out = [el('h3', {}, `Each ${word}`)];
+
+  const puzzle = plan.status === 'ready' ? plan.perPay : 0;
+  const parts = [
+    ['Costs', plan.each.costs, 'is-costs'],
+    ['Set aside for surprise bills', plan.each.surprises, 'is-surprise'],
+    ['Into the puzzle', puzzle, 'is-puzzle'],
+    ['Left over', Math.max(0, plan.each.room - puzzle), 'is-left'],
+  ];
+  const bar = el('div', { class: 'split-bar', 'aria-hidden': 'true' });
+  for (const [, v, cls] of parts) {
+    if (v <= 0) continue;
+    const part = el('span', { class: cls });
+    part.style.flexGrow = String(v);
+    bar.append(part);
+  }
+  out.push(bar, el('dl', { class: 'split' },
+    row('Take-home pay', money(plan.each.net), 'is-net'),
+    ...parts.filter(([, v]) => v > 0).map(([label, v, cls]) => row(label, money(v), cls))));
+
+  if (plan.status === 'short') {
+    out.push(
+      el('p', { class: 'verdict' }, plan.room === 0
+        ? 'Costs and surprise bills use all of this pay, so there is no room for a puzzle right now.'
+        : `Costs and surprise bills come to ${money(-plan.each.room)} more than this pay. There is no board for that, and a savings game is not the fix.`),
+      el('p', {}, 'MoneyTalks is a free New Zealand helpline that connects people with financial mentors. Call ', el('a', { href: 'tel:0800345123' }, '0800 345 123'), ' or see ', el('a', { href: 'https://www.moneytalks.co.nz/' }, 'moneytalks.co.nz'), '.'),
+    );
+  } else if (plan.status === 'tight') {
+    out.push(el('p', { class: 'verdict' }, 'There is almost nothing spare at this pace, so a board would only squeeze you. Try another pace, or look again at the costs.'));
+  } else {
+    const title = value('goalName').trim() || 'your goal';
+    const last = addPays(startDate(), value('payFrequency'), plan.payCount - 1);
+    const text = [`A board of ${money(plan.total)}, finished around ${showMonth(last)}.`];
+    if (plan.edge && plan.middle) text.push(`Edge: ${money(plan.edge)} of emergency cash. Middle: ${money(plan.middle)} for ${title}.`);
+    else if (plan.edge) text.push('All of it is emergency cash.');
+    else text.push(`All of it is for ${title}.`);
+    const rest = plan.goalCost ? plan.gap + plan.goalCost - plan.total : plan.gap - plan.edge;
+    if (rest > 0) text.push(`A board covers a year at most, so ${money(rest)} is left for the next one.`);
+    out.push(el('p', { class: 'verdict' }, text[0]), el('p', {}, text.slice(1).join(' ')));
+  }
+  if (plan.posterShare > 0.5) {
+    out.push(el('p', { class: 'quiet' }, `The printed 365-day challenge asks for $66,795 in a year. That is ${Math.round(plan.posterShare * 100)}% of this take-home pay.`));
+  }
+  if (plan.pay.gross != null) {
+    out.push(el('details', { class: 'working' }, el('summary', {}, 'How take-home pay is worked out'),
+      el('dl', { class: 'split' },
+        row('Pay before tax, a year', money(plan.pay.gross), ''),
+        row('Income tax', `−${money(plan.pay.tax)}`, ''),
+        row('ACC earners’ levy', `−${money(plan.pay.levy)}`, ''),
+        ...(plan.pay.kiwisaver ? [row('KiwiSaver', `−${money(plan.pay.kiwisaver)}`, '')] : []),
+        ...(plan.pay.studentLoan ? [row('Student loan', `−${money(plan.pay.studentLoan)}`, '')] : []),
+        row('In your bank, a year', money(plan.pay.net), 'is-net')),
+      el('p', { class: 'quiet' }, `Inland Revenue rates for ${plan.pay.year}, one job on tax code M. Tax credits are not counted.`)));
+  }
+  const open = box.querySelector('.working')?.open;
+  box.replaceChildren(...out);
+  if (open) box.querySelector('.working').open = true;
+  return plan;
+}
+
+const startDate = () => (/^\d{4}-\d{2}-\d{2}$/.test(value('startDate')) ? value('startDate') : today());
+
+const MONEY_FIELDS = ['income', 'otherIncome', ...COSTS, 'emergencyNow', 'emergencyTarget', 'surpriseSize', 'goalCost'];
+
+function fieldError(name, message) {
+  const input = form.elements[name];
+  const note = $(`${name}-error`);
+  input.toggleAttribute('aria-invalid', Boolean(message));
+  if (message) input.setAttribute('aria-invalid', 'true');
+  note.textContent = message;
+  note.hidden = !message;
+}
+
+function checkField(name) {
+  const text = value(name).trim();
+  const bad = text !== '' && readMoney(text) === null;
+  fieldError(name, bad ? 'Use a plain amount, such as 450 or 1,200.' : '');
+  return !bad;
+}
+
+function rememberForm() {
+  const saved = {};
+  for (const field of form.elements) {
+    if (!field.name || (field.type === 'radio' && !field.checked)) continue;
+    saved[field.name] = field.type === 'checkbox' ? String(field.checked) : field.value;
+  }
+  state = { ...state, form: saved };
+  keep();
+}
+
+function fillForm() {
+  form.reset();
+  for (const [name, saved] of Object.entries(state.form)) {
+    const field = form.elements[name];
+    if (!field) continue;
+    if (field.type === 'checkbox') field.checked = saved === 'true';
+    else if (field instanceof RadioNodeList) { if ([...field].some((r) => r.value === saved)) field.value = saved; }
+    else if (field.tagName !== 'SELECT' || [...field.options].some((o) => o.value === saved)) field.value = saved;
+  }
+  if (!value('startDate') || value('startDate') < today()) form.elements.startDate.value = today();
+  for (const name of MONEY_FIELDS) fieldError(name, '');
+}
+
+form.addEventListener('input', () => {
+  rememberForm();
+  showResult();
+});
+form.addEventListener('focusout', (e) => {
+  if (MONEY_FIELDS.includes(e.target.name)) checkField(e.target.name);
+});
+for (const button of form.querySelectorAll('[data-target]')) {
+  button.addEventListener('click', () => {
+    const costs = COSTS.reduce((sum, key) => sum + amount(key), 0);
+    form.elements.emergencyTarget.value = String(button.dataset.target === 'months' ? Math.round(costs * 3) : 1000);
+    checkField('emergencyTarget');
+    rememberForm();
+    showResult();
+  });
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const bad = MONEY_FIELDS.filter((name) => !checkField(name));
+  if (!bad.includes('income') && !amount('income')) {
+    fieldError('income', 'Fill in your pay first.');
+    bad.unshift('income');
+  }
+  if (bad.length) {
+    form.elements[bad[0]].focus();
+    return;
+  }
+  const plan = showResult();
+  if (plan.status !== 'ready') {
+    $('result').focus();
+    return;
+  }
+  if (state.boards.length >= 12) {
+    say('You have 12 boards. Delete an old one first.');
+    $('plan-error').textContent = 'You have 12 boards. Delete an old one first.';
+    return;
+  }
+  const board = B.createBoard({
+    id: crypto.randomUUID(),
+    seed: crypto.getRandomValues(new Uint32Array(1))[0],
+    title: value('goalName').trim().slice(0, 40) || 'Savings',
+    picture: value('picture'),
+    payFrequency: value('payFrequency'),
+    perPay: plan.perPay,
+    edge: plan.edge,
+    middle: plan.middle,
+    goalCost: plan.goalCost,
+    startDate: startDate(),
+    now: Date.now(),
+  });
+  state = { ...state, boards: [...state.boards, board], active: board.id };
+  keep();
+  queueSync();
+  planning = false;
+  render();
+  $('board-title').focus();
+});
+
+/* ---------- The board ---------- */
+
+let planning = false;
+let held = null; // the loose piece in hand
+let turn = 0; // which set of loose pieces is on the table
+let art = null;
+let artFor = null;
+let paths = [];
+const slots = [];
+
+function buildSlots() {
+  const grid = $('slots');
+  for (let r = 0; r < ROWS; r++) {
+    const line = el('div', { role: 'row' });
+    for (let c = 0; c < COLS; c++) {
+      const slot = r * COLS + c;
+      const button = el('button', { type: 'button', class: 'slot', tabindex: slot === 0 ? '0' : '-1', 'data-slot': String(slot) });
+      button.addEventListener('click', () => tryHere(slot));
+      slots.push(button);
+      line.append(el('div', { role: 'gridcell' }, button));
+    }
+    grid.append(line);
+  }
+  grid.addEventListener('keydown', (e) => {
+    const from = slots.indexOf(document.activeElement);
+    if (from < 0) return;
+    const step = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
+    if (e.key === 'Escape' && held !== null) return hold(null, { focus: true });
+    if (!step) return;
+    e.preventDefault();
+    const r = Math.min(ROWS - 1, Math.max(0, rowOf(from) + step[0]));
+    const c = Math.min(COLS - 1, Math.max(0, colOf(from) + step[1]));
+    focusSlot(r * COLS + c);
+  });
+}
+
+function focusSlot(slot) {
+  for (const s of slots) s.tabIndex = -1;
+  slots[slot].tabIndex = 0;
+  slots[slot].focus();
+}
+
+const where = (slot) => `row ${rowOf(slot) + 1}, column ${colOf(slot) + 1}`;
+
+function note(text) {
+  $('hint').textContent = text;
+}
+
+function hold(slot, { focus = false } = {}) {
+  const was = held;
+  held = slot;
+  renderTray();
+  renderSlots();
+  if (slot !== null) note('Now find where it goes on the board.');
+  else if (focus && was !== null) $('tray').querySelector(`[data-piece="${was}"]`)?.focus();
+}
+
+function tryHere(slot) {
+  const board = current();
+  if (!board) return;
+  if (held === null) {
+    note(board.pieces[slot].placed ? 'That piece is in. Pick a loose piece to add another.' : 'Pick a loose piece first.');
+    return;
+  }
+  if (slot === held) return putIn(held);
+  if (board.pieces[slot].placed) {
+    note('There is a piece there already.');
+    return;
+  }
+  const flat = flatSides(held);
+  note(flat.length && flat.join() !== flatSides(slot).join()
+    ? `Not there. This piece is flat on the ${flat.join(' and ')}.`
+    : 'Not there. Look at the colours around the gap.');
+  slots[slot].classList.remove('is-wrong');
+  void slots[slot].offsetWidth;
+  slots[slot].classList.add('is-wrong');
+}
+
+function putIn(slot) {
+  const before = current();
+  const after = B.place(before, slot, Date.now());
+  if (after === before) return;
+  const hadFocus = document.activeElement;
+  held = null;
+  change(after);
+  render({ animate: true });
+  const left = B.jar(after);
+  let message;
+  if (B.isDone(after)) message = `That was the last piece. ${money(B.total(after))} saved for ${after.title}.`;
+  else if (after.edgeFirst && !B.edgesDone(before) && B.edgesDone(after)) message = 'The edge is done: your emergency cash is in place. The middle is open.';
+  else if (left === 0) message = 'Exact fit: the jar is empty.';
+  else message = `In. ${money(left)} left in the jar.`;
+  note(message);
+  if (hadFocus && !hadFocus.isConnected) ($('tray').querySelector('button:not([disabled])') ?? $('pay-amount')).focus();
+}
+
+function renderSlots() {
+  const board = current();
+  $('board').classList.toggle('is-holding', held !== null);
+  slots.forEach((button, slot) => {
+    const isIn = board.pieces[slot].placed;
+    button.setAttribute('aria-label', `${where(slot)}, ${isIn ? 'piece in' : 'empty'}`);
+    button.classList.toggle('is-open', !isIn);
+  });
+}
+
+function renderTray() {
+  const board = current();
+  const inJar = B.jar(board);
+  const pieces = B.tray(board, turn);
+  if (held !== null && !pieces.includes(held)) held = null;
+  const list = $('tray');
+  list.replaceChildren(...pieces.map((slot) => {
+    const short = board.prices[slot] - inJar;
+    const button = el('button', {
+      type: 'button', class: 'loose', 'data-piece': String(slot), 'aria-pressed': String(held === slot), disabled: short > 0,
+      'aria-label': `${isEdge(slot) ? 'Edge' : 'Middle'} piece, ${money(board.prices[slot])}${short > 0 ? `, needs ${money(short)} more` : ''}`,
+    }, drawPiece({ path: paths[slot], slot, name: board.picture }), el('span', { class: 'price' }, money(board.prices[slot])));
+    button.addEventListener('click', () => {
+      hold(held === slot ? null : slot);
+      list.querySelector(`[data-piece="${slot}"]`)?.focus();
+    });
+    button.addEventListener('pointerdown', (e) => startDrag(e, slot, button));
+    return el('li', {}, button);
+  }));
+  $('place-it').hidden = held === null;
+  $('more-pieces').hidden = B.loose(board).length <= 6;
+  const affordable = pieces.some((slot) => board.prices[slot] <= inJar);
+  $('tray-help').textContent = B.isDone(board) ? '' : affordable
+    ? 'Pick a piece the jar can pay for, then find its place.'
+    : inJar > 0 ? 'The jar cannot pay for a piece yet. It keeps until next payday.' : 'The jar is empty. Put some of your pay in to buy a piece.';
+}
+
+// With a mouse a piece can also be dragged. Touch and keyboard pick, then place.
+function startDrag(e, slot, button) {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  const from = [e.clientX, e.clientY];
+  let ghost = null;
+  const size = slots[0].getBoundingClientRect().width * 1.52;
+  const moveTo = (x, y) => { ghost.style.transform = `translate(${x - size / 2}px, ${y - size / 2}px)`; };
+  const onMove = (m) => {
+    if (!ghost) {
+      if (Math.hypot(m.clientX - from[0], m.clientY - from[1]) < 6) return;
+      ghost = button.querySelector('svg').cloneNode(true);
+      ghost.classList.add('drag-ghost');
+      ghost.style.width = `${size}px`;
+      document.body.append(ghost);
+      document.documentElement.classList.add('is-dragging');
+      held = slot;
+      $('board').classList.add('is-holding');
+    }
+    moveTo(m.clientX, m.clientY);
+  };
+  const stop = () => {
+    removeEventListener('pointermove', onMove);
+    removeEventListener('pointerup', onUp);
+    removeEventListener('pointercancel', stop);
+    ghost?.remove();
+    document.documentElement.classList.remove('is-dragging');
+  };
+  const onUp = (u) => {
+    const moved = ghost !== null;
+    stop();
+    if (!moved) return;
+    const target = document.elementsFromPoint(u.clientX, u.clientY).find((n) => n.dataset?.slot);
+    if (target) tryHere(Number(target.dataset.slot));
+    if (held === slot) hold(slot);
+  };
+  addEventListener('pointermove', onMove);
+  addEventListener('pointerup', onUp);
+  addEventListener('pointercancel', stop);
+}
+
+// Today's payday counts as done once something has gone in the jar today.
+function nextPayday(board) {
+  const day = today();
+  const paid = B.history(board).some((e) => e.kind === 'in' && e.on === day);
+  return nextPay(board.startDate, board.payFrequency, paid ? dayAfter(day) : day);
+}
+
+function renderNumbers(board) {
+  const total = B.total(board);
+  const saved = B.saved(board);
+  const inJar = B.jar(board);
+  const done = B.isDone(board);
+  $('board-title').textContent = board.title;
+  $('board-stage').textContent = done ? 'Finished'
+    : !board.edgeFirst ? `${B.placedCount(board)} of ${COUNT} pieces in`
+      : B.edgesDone(board) ? `Edge done. Middle: ${board.pieces.filter((p, s) => p.placed && !isEdge(s)).length} of 40 pieces in`
+        : `Edge first: ${board.pieces.filter((p, s) => p.placed && isEdge(s)).length} of 30 pieces in`;
+  $('saved').textContent = money(saved);
+  $('total').textContent = money(total);
+  $('jar').textContent = money(Math.max(0, inJar));
+  const bar = $('progress');
+  bar.max = total;
+  bar.value = Math.max(0, Math.min(total, saved));
+
+  const left = total - saved;
+  const next = nextPayday(board);
+  const pays = Math.max(0, Math.ceil(left / board.perPay));
+  $('pace').textContent = done ? '' : left <= 0
+    ? 'The jar holds enough for every piece that is left.'
+    : `Next payday: ${showDay(next)}. At ${money(board.perPay)} a ${PAY_WORD[board.payFrequency] === 'four weeks' ? 'pay' : PAY_WORD[board.payFrequency]}, the last piece goes in around ${showMonth(addPays(next, board.payFrequency, pays - 1))}.`;
+  $('pay-form').hidden = done;
+  $('calendar').hidden = done || left <= 0;
+  $('open-bill').hidden = saved <= 0;
+  $('finished').hidden = !done;
+  $('table').hidden = done;
+  if (done) $('finished-text').textContent = `${money(saved)} saved. The picture is “${PICTURE_NAMES[board.picture]}”.`;
+
+  const list = B.history(board);
+  $('history').hidden = list.length === 0;
+  $('history-list').replaceChildren(...list.map((entry) => {
+    const undo = el('button', { type: 'button', class: 'text-button', 'aria-label': `Remove ${entry.kind === 'in' ? 'payment' : 'bill'} of ${money(entry.amount)}, ${showDay(entry.on)}` }, 'Remove');
+    undo.addEventListener('click', () => removeEntry(entry));
+    return el('li', {}, el('span', {}, showDay(entry.on)), el('span', {}, entry.kind === 'in' ? 'In the jar' : 'Bill'),
+      el('span', { class: 'figure' }, `${entry.kind === 'in' ? '+' : '−'}${money(entry.amount)}`), undo);
+  }));
+}
+
+function renderShelf() {
+  const others = state.boards.filter((b) => planning || b.id !== state.active);
+  $('shelf').hidden = others.length === 0;
+  $('shelf-list').replaceChildren(...others.map((b) => {
+    const open = el('button', { type: 'button', class: 'shelf-open' }, el('span', { class: 'shelf-title' }, b.title),
+      el('span', { class: 'quiet' }, B.isDone(b) ? `Finished, ${money(B.total(b))}` : `${money(B.saved(b))} of ${money(B.total(b))}`));
+    open.addEventListener('click', () => {
+      state = { ...state, active: b.id };
+      planning = false;
+      turn = 0;
+      held = null;
+      keep();
+      render();
+      $('board-title').focus();
+    });
+    return el('li', {}, open);
+  }));
+}
+
+function render({ animate = false } = {}) {
+  const board = current();
+  const playing = Boolean(board) && !planning;
+  $('plan').hidden = playing;
+  $('play').hidden = !playing;
+  $('back-to-board').hidden = !board;
+  renderShelf();
+  renderAccount();
+  if (!playing) {
+    showResult();
+    return;
+  }
+  if (artFor !== board.id) {
+    paths = piecePaths(board.seed);
+    art = drawBoard({ seed: board.seed, name: board.picture });
+    artFor = board.id;
+    $('board').querySelector('.board-art')?.remove();
+    $('board').prepend(art.svg);
+    $('pay-amount').value = String(board.perPay);
+    note('');
+    animate = false;
+  }
+  art.update((slot) => board.pieces[slot].placed, { animate });
+  renderTray();
+  renderSlots();
+  renderNumbers(board);
+}
+
+$('more-pieces').addEventListener('click', () => {
+  turn += 1;
+  held = null;
+  renderTray();
+  renderSlots();
+  note('New pieces on the table.');
+});
+$('place-it').addEventListener('click', () => { if (held !== null) putIn(held); });
+
+/* ---------- Money in and out ---------- */
+
+function readWhole(input, error) {
+  const v = readMoney(input.value);
+  const ok = v !== null && Math.round(v) >= 1 && v <= B.MAX_AMOUNT;
+  error.hidden = ok;
+  error.textContent = ok ? '' : 'Use an amount of $1 or more.';
+  input.setAttribute('aria-invalid', String(!ok));
+  if (!ok) input.focus();
+  return ok ? Math.round(v) : null;
+}
+
+$('pay-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const put = readWhole($('pay-amount'), $('pay-error'));
+  if (put === null) return;
+  const before = current();
+  const board = B.addEntry(before, { id: crypto.randomUUID(), kind: 'in', amount: put, on: today(), now: Date.now() });
+  if (board === before) {
+    note('This board has reached its limit of 400 jar entries.');
+    return;
+  }
+  const r = B.settle(board, Date.now());
+  change(r.board);
+  render();
+  const canBuy = B.tray(r.board, turn).some((slot) => r.board.prices[slot] <= B.jar(r.board));
+  note(canBuy ? `${money(put)} in the jar. Pick a piece.` : `${money(put)} in the jar.`);
+});
+
+const lifted = (list) => (list.length ? ` ${plural(list.length, 'piece')} came off the board and can go back in later.` : '');
+
+function removeEntry(entry) {
+  const r = B.settle(B.removeEntry(current(), entry.id, Date.now()), Date.now());
+  held = null;
+  change(r.board);
+  render();
+  note(`Removed.${lifted(r.lifted)}`);
+  $('history').querySelector('summary').focus();
+}
+
+const billPlan = () => {
+  const board = current();
+  const v = readMoney($('bill-amount').value);
+  if (v === null || Math.round(v) < 1) return null;
+  const used = Math.min(Math.round(v), B.saved(board));
+  const next = B.addEntry(board, { id: crypto.randomUUID(), kind: 'bill', amount: used, on: today(), now: Date.now() });
+  return { used, bill: Math.round(v), ...B.settle(next, Date.now()) };
+};
+
+function previewBill() {
+  const p = billPlan();
+  if (!p) {
+    $('bill-preview').textContent = '';
+    return;
+  }
+  const parts = [];
+  if (p.used < p.bill) parts.push(`Your savings cover ${money(p.used)} of it.`);
+  if (!p.lifted.length) parts.push('The jar covers it. No pieces come off.');
+  else {
+    const edges = p.lifted.every(isEdge) && current().edgeFirst;
+    parts.push(`${plural(p.lifted.length, edges ? 'edge piece' : 'piece')} will come off${edges ? '. That is what the edge is for' : ''}.`);
+  }
+  $('bill-preview').textContent = parts.join(' ');
+}
+
+$('open-bill').addEventListener('click', () => {
+  $('bill-amount').value = '';
+  $('bill-error').hidden = true;
+  previewBill();
+  $('bill-dialog').showModal();
+});
+$('bill-amount').addEventListener('input', previewBill);
+$('bill-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (readWhole($('bill-amount'), $('bill-error')) === null) return;
+  const p = billPlan();
+  held = null;
+  change(p.board);
+  $('bill-dialog').close();
+  render();
+  note(`Bill paid.${lifted(p.lifted)}`);
+});
+
+/* ---------- Calendar, print, boards ---------- */
+
+$('calendar').addEventListener('click', () => {
+  const board = current();
+  const first = nextPayday(board);
+  const count = Math.max(1, Math.ceil((B.total(board) - B.saved(board)) / board.perPay));
+  const text = paydayCalendar({ id: board.id, frequency: board.payFrequency, startDate: board.startDate, first, count, now: Date.now() });
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
+  const link = el('a', { href: url, download: 'edges-first-paydays.ics' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+addEventListener('beforeprint', () => {
+  const board = current();
+  if (!board || planning) return;
+  const edge = board.prices.filter((_, slot) => isEdge(slot)).reduce((a, b) => a + b, 0);
+  $('sheet').replaceChildren(
+    el('h1', {}, board.title),
+    el('p', {}, `${money(B.total(board))} in ${COUNT} pieces. Save what a piece says, then colour it in.`
+      + (board.edgeFirst ? ` Edge first: those pieces are ${money(edge)} of emergency cash.` : '')),
+    drawSheet({ seed: board.seed, prices: board.prices, money }),
+    el('p', {}, 'reju.nz/puzzles'),
+  );
+});
+$('print').addEventListener('click', () => window.print());
+
+const startPlan = () => {
+  planning = true;
+  fillForm();
+  render();
+  $('plan-title').focus();
+};
+$('new-board').addEventListener('click', startPlan);
+$('next-board').addEventListener('click', startPlan);
+$('back-to-board').addEventListener('click', () => {
+  planning = false;
+  render();
+  $('board-title').focus();
+});
+
+let onYes = null;
+function confirmFirst({ title, text, yes, then }) {
+  $('confirm-title').textContent = title;
+  $('confirm-text').textContent = text;
+  $('confirm-yes').textContent = yes;
+  $('confirm-error').textContent = '';
+  onYes = then;
+  $('confirm-dialog').showModal();
+}
+$('confirm-yes').addEventListener('click', async () => {
+  const button = $('confirm-yes');
+  button.disabled = true;
+  try {
+    await onYes?.();
+    $('confirm-dialog').close();
+  } catch (error) {
+    $('confirm-error').textContent = Sync.explain(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+for (const button of document.querySelectorAll('[data-close]')) {
+  button.addEventListener('click', () => button.closest('dialog').close());
+}
+
+$('delete-board').addEventListener('click', () => {
+  const board = current();
+  confirmFirst({
+    title: `Delete “${board.title}”?`,
+    text: state.signedIn ? 'It goes from this device and from your account. This cannot be undone.' : 'It goes from this device. This cannot be undone.',
+    yes: 'Delete board',
+    then() {
+      const boards = state.boards.filter((b) => b.id !== board.id);
+      const deleted = state.signedIn || state.synced.includes(board.id) ? [...state.deleted, board.id] : state.deleted;
+      state = { ...state, boards, deleted, active: boards.at(-1)?.id ?? null, dirty: state.dirty.filter((id) => id !== board.id), synced: state.synced.filter((id) => id !== board.id) };
+      held = null;
+      keep();
+      queueSync();
+      if (!boards.length) fillForm();
+      render();
+      say('Board deleted.');
+    },
+  });
+});
+
+$('clear-device').addEventListener('click', () => {
+  confirmFirst({
+    title: state.signedIn ? 'Sign out?' : 'Clear this device?',
+    text: state.signedIn
+      ? 'You will be signed out, and your pay, costs and boards go from this browser. Boards saved to your account stay there.'
+      : 'Your pay, costs and boards go from this browser. They are not saved anywhere else.',
+    yes: state.signedIn ? 'Sign out and clear' : 'Clear this device',
+    async then() {
+      if (state.signedIn) {
+        await syncNow();
+        await Sync.signOut();
+      }
+      wipe();
+      say('This device is clear.');
+    },
+  });
+});
+
+function wipe() {
+  clearTimeout(timer);
+  state = Store.clear();
+  held = null;
+  planning = false;
+  fillForm();
+  render();
+}
+
+/* ---------- Account ---------- */
+
+let timer;
+let running = null;
+let syncNote = '';
+
+function queueSync() {
+  if (!state.signedIn) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => { syncNow().catch(() => {}); }, 1200);
+}
+
+// One exchange at a time; a change made meanwhile stays marked and goes next.
+async function syncNow() {
+  clearTimeout(timer);
+  if (running) await running.catch(() => {});
+  running = (async () => {
+    syncNote = 'Saving…';
+    renderAccount();
+    try {
+      state = await Sync.exchange(() => state);
+      for (const board of state.boards) {
+        const r = B.settle(board, Date.now());
+        if (r.lifted.length) change(r.board);
+      }
+      syncNote = 'Saved to your account.';
+      keep();
+      if (state.dirty.length || state.deleted.length) queueSync();
+      render();
+    } catch (error) {
+      syncNote = Sync.explain(error);
+      if (error.status === 401) {
+        state = { ...state, signedIn: false };
+        syncNote = 'You have been signed out. Sign in again to keep saving to your account.';
+        keep();
+      }
+      renderAccount();
+      throw error;
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+function renderAccount() {
+  $('signed-out').hidden = state.signedIn;
+  $('signed-in').hidden = !state.signedIn;
+  $('clear-device').textContent = state.signedIn ? 'Sign out and clear this device' : 'Clear this device';
+  $('delete-account').hidden = !state.signedIn;
+  $('sync-note').textContent = syncNote;
+}
+
+let check = null;
+const show = (step) => {
+  $('email-form').hidden = step !== 'email';
+  $('code-form').hidden = step !== 'code';
+};
+const signInError = (text) => { $('sign-in-error').textContent = text; };
+
+$('open-sign-in').addEventListener('click', async () => {
+  show('email');
+  signInError('');
+  $('sign-in-dialog').showModal();
+  if (check) {
+    check.reset();
+    return;
+  }
+  try {
+    check = await Sync.personCheck($('person-check'));
+  } catch (error) {
+    signInError(Sync.explain(error));
+  }
+});
+
+async function busy(button, label, work) {
+  const text = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  signInError('');
+  try {
+    await work();
+  } catch (error) {
+    signInError(Sync.explain(error));
+  } finally {
+    button.disabled = false;
+    button.textContent = text;
+  }
+}
+
+$('email-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  busy($('send-code'), 'Sending…', async () => {
+    const token = check?.token();
+    if (!token) throw new Sync.ApiError('check_failed', 400);
+    try {
+      await Sync.askForCode($('email').value, token);
+    } catch (error) {
+      check.reset();
+      throw error;
+    }
+    $('code-sent').textContent = `A code is on its way to ${$('email').value.trim()}. It works for 10 minutes.`;
+    $('code').value = '';
+    show('code');
+    $('code').focus();
+  });
+});
+
+$('code-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  busy($('use-code'), 'Checking…', async () => {
+    await Sync.enterCode($('code').value);
+    state = { ...state, signedIn: true, synced: [], dirty: [] };
+    keep();
+    $('email').value = '';
+    $('sign-in-dialog').close();
+    await syncNow().catch(() => {});
+    say('Signed in.');
+  });
+});
+$('other-email').addEventListener('click', () => {
+  show('email');
+  signInError('');
+  check?.reset();
+  $('email').focus();
+});
+
+$('delete-account').addEventListener('click', () => {
+  confirmFirst({
+    title: 'Delete your account?',
+    text: 'Everything saved to your account goes now and cannot be brought back. The copy on this device stays.',
+    yes: 'Delete account',
+    async then() {
+      await Sync.deleteAccount();
+      state = { ...state, signedIn: false, synced: [], dirty: [], deleted: [] };
+      syncNote = 'Account deleted.';
+      keep();
+      render();
+    },
+  });
+});
+
+addEventListener('storage', (e) => {
+  if (!Store.isOurs(e)) return;
+  state = Store.load();
+  held = null;
+  render();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!state.signedIn) return;
+  if (document.visibilityState === 'visible' || state.dirty.length) syncNow().catch(() => {});
+});
+
+buildSlots();
+fillForm();
+render();
+document.documentElement.classList.add('is-ready');
+if (state.signedIn) syncNow().catch(() => {});
