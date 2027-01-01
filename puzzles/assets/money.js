@@ -114,7 +114,8 @@ export function addPays(isoDate, frequency, count) {
   return new Date(Date.UTC(y, m - 1, d + days * count)).toISOString().slice(0, 10);
 }
 
-export const dayAfter = (isoDate) => new Date(Date.parse(`${isoDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+export const addDays = (isoDate, days) => new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+export const dayAfter = (isoDate) => addDays(isoDate, 1);
 
 export function nextPay(startDate, frequency, today) {
   for (let i = 0; i < 1000; i++) {

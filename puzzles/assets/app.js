@@ -1,13 +1,14 @@
 // The Edges First page: the plan form, the board, and everything around it.
 
 import * as B from './board.js';
-import { paydayCalendar } from './calendar.js';
-import { COLS, COUNT, ROWS, colOf, flatSides, isEdge, piecePaths, rowOf } from './jigsaw.js';
-import { COSTS, PAY_WORD, addPays, dayAfter, makePlan, nextPay } from './money.js';
+import { dailyCalendar, paydayCalendar } from './calendar.js';
+import { BOARD, COUNT, flatSides, isEdge, piecePaths } from './jigsaw.js';
+import { COSTS, PAY_WORD, addDays, addPays, dayAfter, makePlan, nextPay } from './money.js';
 import { initNav } from './nav.js';
 import * as Store from './store.js';
 import * as Sync from './sync.js';
-import { PICTURE_NAMES, drawBoard, drawPiece, drawSheet, el } from './view.js';
+import { PICTURE_NAMES, drawBoard, drawPiece, drawSheet, drawYearSheet, el, smallUrl } from './view.js';
+import { DAYS, WEEKS, layout, pictureOf, pictures, yearPlan } from './year.js';
 
 initNav();
 
@@ -18,6 +19,10 @@ const longDay = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numer
 const monthYear = new Intl.DateTimeFormat('en-NZ', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const showDay = (iso) => longDay.format(new Date(`${iso}T00:00:00Z`));
 const showMonth = (iso) => monthYear.format(new Date(`${iso}T00:00:00Z`));
+const shortDay = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+const monthName = new Intl.DateTimeFormat('en-NZ', { month: 'long', timeZone: 'UTC' });
+const dayMonth = new Intl.DateTimeFormat('en-NZ', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const at = (iso) => new Date(`${iso}T00:00:00Z`);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function today() {
@@ -62,8 +67,10 @@ function readMoney(text) {
 const value = (name) => form.elements[name].value;
 const amount = (name) => readMoney(value(name)) ?? 0;
 
+const isYear = () => value('mode') === 'year';
+
 function readPlan() {
-  return makePlan({
+  const plan = makePlan({
     income: amount('income'),
     incomePeriod: value('incomePeriod'),
     beforeTax: value('basis') === 'before',
@@ -80,6 +87,7 @@ function readPlan() {
     goalCost: amount('goalCost'),
     pace: value('pace'),
   });
+  return isYear() ? yearPlan(plan, { startDate: startDate(), payFrequency: value('payFrequency') }) : plan;
 }
 
 function row(label, figure, cls) {
@@ -91,6 +99,10 @@ function showResult() {
   $('before-tax').hidden = !before;
   $('after-tax-note').hidden = before;
   $('surprise-size').hidden = value('surpriseOften') === 'never';
+  $('picture-choice').hidden = isYear();
+  $('s-safe').textContent = isYear() ? 'Emergency cash' : 'The edge: emergency cash';
+  $('s-goal').textContent = isYear() ? 'What you want' : 'The middle: what you want';
+  $('cut').textContent = isYear() ? 'Start my year' : 'Cut my puzzle';
 
   const costs = COSTS.reduce((sum, key) => sum + amount(key), 0);
   $('cost-total').textContent = money(costs);
@@ -133,6 +145,8 @@ function showResult() {
     );
   } else if (plan.status === 'tight') {
     out.push(el('p', { class: 'verdict' }, 'There is almost nothing spare at this pace, so a board would only squeeze you. Try another pace, or look again at the costs.'));
+  } else if (isYear()) {
+    out.push(...yearResult(plan));
   } else {
     const title = value('goalName').trim() || 'your goal';
     const last = addPays(startDate(), value('payFrequency'), plan.payCount - 1);
@@ -162,6 +176,19 @@ function showResult() {
   box.replaceChildren(...out);
   if (open) box.querySelector('.working').open = true;
   return plan;
+}
+
+function yearResult(plan) {
+  const from = startDate();
+  const title = value('goalName').trim() || 'your goal';
+  const wanted = plan.goalCost ? plan.gap + plan.goalCost : 0;
+  const text = [`Each pay covers the days until the next one. The first piece is on ${showDay(from)} and the last on ${showDay(addDays(from, DAYS - 1))} ${addDays(from, DAYS - 1).slice(0, 4)}.`];
+  if (plan.gap > 0 && plan.gap < plan.total) text.push(`The first ${money(plan.gap)} is your emergency cash. The rest is for ${title}.`);
+  else if (plan.gap > 0) text.push('All of it is emergency cash.');
+  else text.push(`All of it is for ${title}.`);
+  const rest = (wanted || plan.gap) - plan.total;
+  if (rest > 0) text.push(`That leaves ${money(rest)} for another year.`);
+  return [el('p', { class: 'verdict' }, `${money(plan.total)} in a year, about ${money(plan.total / DAYS)} a day.`), el('p', {}, text.join(' '))];
 }
 
 const startDate = () => (/^\d{4}-\d{2}-\d{2}$/.test(value('startDate')) ? value('startDate') : today());
@@ -246,6 +273,7 @@ form.addEventListener('submit', (e) => {
     return;
   }
   const board = B.createBoard({
+    kind: isYear() ? 'year' : 'payday',
     id: crypto.randomUUID(),
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
     title: B.cleanTitle(value('goalName')) || 'Savings',
@@ -262,6 +290,7 @@ form.addEventListener('submit', (e) => {
   keep();
   queueSync();
   planning = false;
+  view = null;
   render();
   $('board-title').focus();
 });
@@ -270,14 +299,53 @@ form.addEventListener('submit', (e) => {
 
 let planning = false;
 let held = null; // the loose piece in hand
+let view = null; // which picture of a year is shown; null picks the one that needs you
+let scene = null; // what is on screen: a shape, a picture, and which piece goes in which place
 let turn = 0; // which set of loose pieces is on the table
 let art = null;
 let artFor = null;
 let paths = [];
-const slots = [];
+let slots = [];
+let shapeFor = null;
+
+function setScene(board) {
+  if (board.kind !== 'year') {
+    scene = { key: board.id, shape: BOARD, seed: board.seed, name: board.picture, pieceAt: (place) => place, placeOf: (piece) => piece };
+    return;
+  }
+  const list = pictures(board.startDate);
+  view ??= pictureOf(list, B.waiting(board, today())[0] ?? Math.max(0, B.daysCome(board, today()) - 1)).k;
+  const picture = list[view];
+  const days = layout(board.seed, picture);
+  scene = { key: `${board.id}:${view}`, shape: WEEKS, seed: board.seed + view, name: picture.name, list, picture, pieceAt: (place) => days[place], placeOf: (day) => days.indexOf(day) };
+}
+
+const isIn = (board, place) => scene.pieceAt(place) === null || board.pieces[scene.pieceAt(place)].placed;
+const rowOf = (place) => Math.floor(place / scene.shape.cols);
+const colOf = (place) => place % scene.shape.cols;
+const inPicture = (day, p) => day >= p.first && day < p.first + p.count;
+const waitingHere = (board) => B.waiting(board, today()).filter((day) => inPicture(day, scene.picture));
+const dateOf = (board, day) => addDays(board.startDate, day);
+const dayLabel = (board, day) => (dateOf(board, day) === today() ? 'Today' : shortDay.format(at(dateOf(board, day))));
+
+// The pieces to choose from, six at a time.
+function onTable(board) {
+  if (board.kind !== 'year') return B.tray(board, turn);
+  const list = waitingHere(board);
+  const page = turn % Math.max(1, Math.ceil(list.length / 6));
+  return list.slice(page * 6, page * 6 + 6);
+}
 
 function buildSlots() {
+  if (shapeFor === scene.shape) return;
+  shapeFor = scene.shape;
+  const { cols: COLS, rows: ROWS } = scene.shape;
+  slots = [];
   const grid = $('slots');
+  grid.replaceChildren();
+  grid.setAttribute('aria-label', `The board, ${ROWS} rows of ${COLS}`);
+  $('board').style.setProperty('--cols', COLS);
+  $('board').style.setProperty('--rows', ROWS);
   for (let r = 0; r < ROWS; r++) {
     const line = el('div', { role: 'row' });
     for (let c = 0; c < COLS; c++) {
@@ -289,18 +357,20 @@ function buildSlots() {
     }
     grid.append(line);
   }
-  grid.addEventListener('keydown', (e) => {
+}
+
+$('slots').addEventListener('keydown', (e) => {
     const from = slots.indexOf(document.activeElement);
     if (from < 0) return;
     const step = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];
     if (e.key === 'Escape' && held !== null) return hold(null, { focus: true });
     if (!step) return;
     e.preventDefault();
-    const r = Math.min(ROWS - 1, Math.max(0, rowOf(from) + step[0]));
-    const c = Math.min(COLS - 1, Math.max(0, colOf(from) + step[1]));
-    focusSlot(r * COLS + c);
-  });
-}
+    const { cols, rows } = scene.shape;
+    const r = Math.min(rows - 1, Math.max(0, rowOf(from) + step[0]));
+    const c = Math.min(cols - 1, Math.max(0, colOf(from) + step[1]));
+    focusSlot(r * cols + c);
+});
 
 function focusSlot(slot) {
   for (const s of slots) s.tabIndex = -1;
@@ -320,7 +390,7 @@ const shortOf = (board, slot) => Math.max(0, board.prices[slot] - B.jar(board));
 
 function tooDear(slot) {
   const board = current();
-  note(`This piece costs ${money(board.prices[slot])} and the jar has ${money(B.jar(board))}. Put in ${money(shortOf(board, slot))} more, or pick a cheaper piece.`, { toJar: true });
+  note(`This piece costs ${money(board.prices[slot])} and the jar has ${money(B.jar(board))}. Put in ${money(shortOf(board, slot))} more${onTable(board).some((s) => shortOf(board, s) === 0) ? ', or pick a cheaper piece' : ''}.`, { toJar: true });
 }
 
 function hold(slot, { focus = false } = {}) {
@@ -339,16 +409,16 @@ function tryHere(slot) {
   const board = current();
   if (!board) return;
   if (held === null) {
-    note(board.pieces[slot].placed ? 'That piece is in. Pick a loose piece to add another.' : 'Pick a loose piece first.');
+    note(isIn(board, slot) ? 'That piece is in. Pick a loose piece to add another.' : 'Pick a loose piece first.');
     return;
   }
-  if (slot === held) return putIn(held);
-  if (board.pieces[slot].placed) {
+  if (scene.pieceAt(slot) === held) return putIn(held);
+  if (isIn(board, slot)) {
     note('There is a piece there already.');
     return;
   }
-  const flat = flatSides(held);
-  note(flat.length && flat.join() !== flatSides(slot).join()
+  const flat = flatSides(scene.placeOf(held), scene.shape);
+  note(flat.length && flat.join() !== flatSides(slot, scene.shape).join()
     ? `Not there. This piece is flat on the ${flat.join(' and ')}.`
     : 'Not there. Look at the colours around the gap.');
   slots[slot].classList.remove('is-wrong');
@@ -365,7 +435,7 @@ function putIn(slot) {
     tooDear(slot);
     return;
   }
-  const after = B.place(before, slot, Date.now());
+  const after = B.place(before, slot, Date.now(), today());
   if (after === before) return;
   const hadFocus = document.activeElement;
   held = null;
@@ -375,6 +445,7 @@ function putIn(slot) {
   let message;
   if (B.isDone(after)) message = `That was the last piece. ${money(B.total(after))} saved for ${after.title}.`;
   else if (after.edgeFirst && !B.edgesDone(before) && B.edgesDone(after)) message = 'The edge is done: your emergency cash is in place. The middle is open.';
+  else if (after.kind === 'year' && pictureDone(after, scene.picture)) message = `${titleOf(scene.picture)} is finished.`;
   else if (left === 0) message = 'Exact fit: the jar is empty.';
   else message = `In. ${money(left)} left in the jar.`;
   note(message);
@@ -385,9 +456,9 @@ function renderSlots() {
   const board = current();
   $('board').classList.toggle('is-holding', held !== null);
   slots.forEach((button, slot) => {
-    const isIn = board.pieces[slot].placed;
-    button.setAttribute('aria-label', `${where(slot)}, ${isIn ? 'piece in' : 'empty'}`);
-    button.classList.toggle('is-open', !isIn);
+    const filled = isIn(board, slot);
+    button.setAttribute('aria-label', `${where(slot)}, ${filled ? 'piece in' : 'empty'}`);
+    button.classList.toggle('is-open', !filled);
   });
 }
 
@@ -395,15 +466,16 @@ function renderTray() {
   const board = current();
   const inJar = B.jar(board);
   if (held !== null && shortOf(board, held) > 0) held = null;
-  const pieces = B.tray(board, turn);
+  const pieces = onTable(board);
   if (held !== null && !pieces.includes(held)) held = null;
   const list = $('tray');
   list.replaceChildren(...pieces.map((slot) => {
     const short = shortOf(board, slot);
     const button = el('button', {
       type: 'button', class: 'loose', 'data-piece': String(slot), 'aria-pressed': String(held === slot), 'aria-disabled': short > 0 ? 'true' : null,
-      'aria-label': `${isEdge(slot) ? 'Edge' : 'Middle'} piece, ${money(board.prices[slot])}${short > 0 ? `, needs ${money(short)} more` : ''}`,
-    }, drawPiece({ path: paths[slot], slot, name: board.picture }), el('span', { class: 'price' }, money(board.prices[slot])));
+      'aria-label': `${board.kind === 'year' ? `${dayLabel(board, slot)},` : isEdge(slot) ? 'Edge piece,' : 'Middle piece,'} ${money(board.prices[slot])}${short > 0 ? `, needs ${money(short)} more` : ''}`,
+    }, ...(board.kind === 'year' ? [el('span', { class: 'day' }, dayLabel(board, slot))] : []),
+    drawPiece({ path: paths[scene.placeOf(slot)], slot: scene.placeOf(slot), name: scene.name, shape: scene.shape }), el('span', { class: 'price' }, money(board.prices[slot])));
     button.addEventListener('click', () => {
       if (short > 0) {
         if (held !== null) hold(null);
@@ -420,11 +492,72 @@ function renderTray() {
     return el('li', {}, button);
   }));
   $('place-it').hidden = held === null;
-  $('more-pieces').hidden = B.loose(board).length <= 6;
+  $('more-pieces').hidden = (board.kind === 'year' ? waitingHere(board) : B.loose(board)).length <= 6;
+  $('next-picture').hidden = true;
+  if (board.kind === 'year') {
+    yearTable(board, pieces);
+    return;
+  }
+  $('table-title').textContent = 'Loose pieces';
   const affordable = pieces.some((slot) => board.prices[slot] <= inJar);
   $('tray-help').textContent = B.isDone(board) ? '' : affordable
     ? 'Pick a piece the jar can pay for, then find its place.'
     : inJar > 0 ? 'The jar cannot pay for a piece yet. It keeps until next payday.' : 'The jar is empty. Put some of your pay in to buy a piece.';
+}
+
+const titleOf = (picture) => monthName.format(at(picture.from));
+const pictureDone = (board, p) => board.pieces.slice(p.first, p.first + p.count).every((x) => x.placed);
+
+function yearTable(board, pieces) {
+  const all = B.waiting(board, today());
+  const elsewhere = all.filter((day) => !inPicture(day, scene.picture));
+  const only = pieces.length === 1 && dateOf(board, pieces[0]) === today();
+  $('table-title').textContent = only ? 'Today’s piece' : 'Pieces to put in';
+  let help;
+  if (B.daysCome(board, today()) === 0) help = `The first piece comes on ${showDay(board.startDate)}.`;
+  else if (pieces.length) {
+    help = pieces.some((day) => shortOf(board, day) === 0) ? (only ? 'Find its place in the picture.' : 'You can put these in now, in any order.')
+      : B.jar(board) > 0 ? 'The jar cannot pay for a piece yet.' : 'The jar is empty. Put some of your pay in first.';
+  } else if (elsewhere.length) {
+    const next = pictureOf(scene.list, elsewhere[0]);
+    help = `Nothing is waiting in this picture. ${titleOf(next)} has ${plural(elsewhere.filter((day) => inPicture(day, next)).length, 'piece')} to put in.`;
+    $('next-picture').hidden = false;
+    $('next-picture').textContent = `Go to ${titleOf(next)}`;
+    $('next-picture').dataset.to = String(next.k);
+  } else help = B.daysCome(board, today()) === DAYS ? '' : 'You are up to date. The next piece comes tomorrow.';
+  $('tray-help').textContent = help;
+}
+
+function showPicture(k) {
+  view = k;
+  turn = 0;
+  held = null;
+  render();
+  note('');
+  $('picture-title').focus({ preventScroll: true });
+  $('board').scrollIntoView({ block: 'nearest' });
+}
+
+// Twelve pictures: finished ones in colour, started ones in grey, later ones still a surprise.
+function renderWall(board) {
+  const year = board.kind === 'year';
+  $('wall').hidden = !year;
+  $('picture-title').hidden = !year;
+  if (!year) return;
+  const p = scene.picture;
+  $('picture-title').textContent = `${titleOf(p)}: ${PICTURE_NAMES[p.name]}`;
+  $('wall-list').replaceChildren(...scene.list.map((q) => {
+    const open = q.first < B.daysCome(board, today()) || q.k === 0;
+    const count = board.pieces.slice(q.first, q.first + q.count).filter((x) => x.placed).length;
+    const done = count === q.count;
+    const late = B.waiting(board, today()).filter((day) => inPicture(day, q)).length;
+    const text = done ? 'Finished' : open ? `${count} of ${q.count}${late ? `, ${late} waiting` : ''}` : `From ${dayMonth.format(at(q.from))}`;
+    const button = el('button', { type: 'button', class: `tile${done ? ' is-done' : ''}`, disabled: !open, 'aria-current': q.k === p.k ? 'true' : null },
+      el('span', { class: 'tile-art' }, ...(open ? [el('img', { src: smallUrl(q.name), width: 360, height: 252, alt: '', loading: 'lazy' })] : [])),
+      el('span', { class: 'tile-name' }, titleOf(q)), el('span', { class: 'quiet' }, text));
+    button.addEventListener('click', () => showPicture(q.k));
+    return el('li', {}, button);
+  }));
 }
 
 // A piece can be dragged with a mouse or a finger, as well as picked and then placed.
@@ -435,10 +568,11 @@ function startDrag(e, slot, button) {
   let ghost = null;
   const size = slots[0].getBoundingClientRect().width * 1.52;
   const moveTo = (x, y) => { ghost.style.transform = `translate(${x - size / 2}px, ${y - lift - size / 2}px)`; };
+  const home = scene.placeOf(slot);
   const under = (x, y) => {
     // Near enough to the right gap counts, because gaps are small on a phone.
-    const box = slots[slot].getBoundingClientRect();
-    if (Math.hypot(x - box.left - box.width / 2, y - lift - box.top - box.height / 2) < box.width * 0.75) return slot;
+    const box = slots[home].getBoundingClientRect();
+    if (Math.hypot(x - box.left - box.width / 2, y - lift - box.top - box.height / 2) < box.width * 0.75) return home;
     const target = document.elementsFromPoint(x, y - lift).find((n) => n.dataset?.slot);
     return target ? Number(target.dataset.slot) : null;
   };
@@ -493,13 +627,19 @@ function nextPayday(board) {
   return nextPay(board.startDate, board.payFrequency, paid ? dayAfter(day) : day);
 }
 
+function yearStage(board) {
+  const come = B.daysCome(board, today());
+  const late = B.waiting(board, today()).filter((day) => dateOf(board, day) < today()).length;
+  return `${come ? `Day ${come} of ${DAYS}` : `Starts ${showDay(board.startDate)}`}, ${plural(B.placedCount(board), 'piece')} in${late ? `, ${late} to catch up` : ''}`;
+}
+
 function renderNumbers(board) {
   const total = B.total(board);
   const saved = B.saved(board);
   const inJar = B.jar(board);
   const done = B.isDone(board);
   $('board-title').textContent = board.title;
-  $('board-stage').textContent = done ? 'Finished'
+  $('board-stage').textContent = done ? 'Finished' : board.kind === 'year' ? yearStage(board)
     : !board.edgeFirst ? `${B.placedCount(board)} of ${COUNT} pieces in`
       : B.edgesDone(board) ? `Edge done. Middle: ${board.pieces.filter((p, s) => p.placed && !isEdge(s)).length} of 40 pieces in`
         : `Edge first: ${board.pieces.filter((p, s) => p.placed && isEdge(s)).length} of 30 pieces in`;
@@ -515,13 +655,15 @@ function renderNumbers(board) {
   const pays = Math.max(0, Math.ceil(left / board.perPay));
   $('pace').textContent = done ? '' : left <= 0
     ? 'The jar holds enough for every piece that is left.'
+    : board.kind === 'year' ? `Next payday: ${showDay(next)}. ${money(board.perPay)} covers each day until the payday after.`
     : `Next payday: ${showDay(next)}. At ${money(board.perPay)} a ${PAY_WORD[board.payFrequency] === 'four weeks' ? 'pay' : PAY_WORD[board.payFrequency]}, the last piece goes in around ${showMonth(addPays(next, board.payFrequency, pays - 1))}.`;
   $('pay-form').hidden = done;
   $('calendar').hidden = done || left <= 0;
   $('open-bill').hidden = saved <= 0;
   $('finished').hidden = !done;
   $('table').hidden = done;
-  if (done) $('finished-text').textContent = `${money(saved)} saved. The picture is “${PICTURE_NAMES[board.picture]}”.`;
+  $('daily').hidden = board.kind !== 'year' || done || B.daysCome(board, today()) >= DAYS;
+  if (done) $('finished-text').textContent = board.kind === 'year' ? `${money(saved)} saved, and all twelve pictures are finished.` : `${money(saved)} saved. The picture is “${PICTURE_NAMES[board.picture]}”.`;
 
   const list = B.history(board);
   $('history').hidden = list.length === 0;
@@ -544,6 +686,7 @@ function renderShelf() {
       planning = false;
       turn = 0;
       held = null;
+      view = null;
       keep();
       render();
       $('board-title').focus();
@@ -564,18 +707,22 @@ function render({ animate = false } = {}) {
     showResult();
     return;
   }
-  if (artFor !== board.id) {
-    paths = piecePaths(board.seed);
-    art = drawBoard({ seed: board.seed, name: board.picture });
-    artFor = board.id;
+  setScene(board);
+  buildSlots();
+  if (artFor !== scene.key) {
+    const sameBoard = artFor?.startsWith(board.id);
+    paths = piecePaths(scene.seed, scene.shape);
+    art = drawBoard({ seed: scene.seed, name: scene.name, shape: scene.shape });
+    artFor = scene.key;
     $('board').querySelector('.board-art')?.remove();
     $('board').prepend(art.svg);
-    $('pay-amount').value = String(board.perPay);
-    note(B.saved(board) === 0 ? 'Start with the jar: put in what you have set aside from this pay. Then you can buy a piece.' : '', { toJar: B.saved(board) === 0 });
+    if (!sameBoard) $('pay-amount').value = String(board.perPay);
+    if (!sameBoard) note(B.saved(board) === 0 ? 'Start with the jar: put in what you have set aside from this pay. Then you can buy a piece.' : '', { toJar: B.saved(board) === 0 });
     animate = false;
   }
-  art.update((slot) => board.pieces[slot].placed, { animate });
+  art.update((slot) => isIn(board, slot), { animate });
   renderTray();
+  renderWall(board);
   renderSlots();
   renderNumbers(board);
 }
@@ -591,6 +738,7 @@ $('to-jar').addEventListener('click', () => {
   $('pay-amount').focus();
   $('pay-amount').select();
 });
+$('next-picture').addEventListener('click', () => showPicture(Number($('next-picture').dataset.to)));
 $('place-it').addEventListener('click', () => { if (held !== null) putIn(held); });
 
 /* ---------- Money in and out ---------- */
@@ -618,7 +766,7 @@ $('pay-form').addEventListener('submit', (e) => {
   const r = B.settle(board, Date.now());
   change(r.board);
   render();
-  const canBuy = B.tray(r.board, turn).some((slot) => r.board.prices[slot] <= B.jar(r.board));
+  const canBuy = onTable(r.board).some((slot) => r.board.prices[slot] <= B.jar(r.board));
   note(canBuy ? `${money(put)} in the jar. Pick a piece.` : `${money(put)} in the jar.`);
 });
 
@@ -631,6 +779,7 @@ function removeEntry(entry) {
   }
   const r = B.settle(B.removeEntry(current(), entry.id, Date.now()), Date.now());
   held = null;
+  view = null;
   change(r.board);
   render();
   note(`Removed.${lifted(r.lifted)}`);
@@ -674,6 +823,7 @@ $('bill-form').addEventListener('submit', (e) => {
   if (readWhole($('bill-amount'), $('bill-error')) === null) return;
   const p = billPlan();
   held = null;
+  view = null;
   change(p.board);
   $('bill-dialog').close();
   render();
@@ -687,17 +837,36 @@ $('calendar').addEventListener('click', () => {
   const first = nextPayday(board);
   const count = Math.max(1, Math.ceil((B.total(board) - B.saved(board)) / board.perPay));
   const text = paydayCalendar({ id: board.id, frequency: board.payFrequency, startDate: board.startDate, first, count, now: Date.now() });
+  saveCalendar(text, 'edges-first-paydays.ics');
+});
+
+$('daily').addEventListener('click', () => {
+  const board = current();
+  const come = B.daysCome(board, today());
+  const first = come ? dayAfter(today()) : board.startDate;
+  saveCalendar(dailyCalendar({ id: board.id, first, count: DAYS - come, now: Date.now() }), 'edges-first-daily.ics');
+});
+
+function saveCalendar(text, name) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
-  const link = el('a', { href: url, download: 'edges-first-paydays.ics' });
+  const link = el('a', { href: url, download: name });
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-});
+}
 
 addEventListener('beforeprint', () => {
   const board = current();
   if (!board || planning) return;
+  if (board.kind === 'year') {
+    $('sheet').replaceChildren(
+      el('h1', {}, board.title),
+      el('p', {}, `${money(B.total(board))} in 365 pieces, one a day from ${showDay(board.startDate)} ${board.startDate.slice(0, 4)}. Find the day, save what it says, then colour it in. Grey pieces are free. reju.nz/puzzles`),
+      drawYearSheet({ seed: board.seed, prices: board.prices, startDate: board.startDate, money, title: titleOf, dayOf: (day) => Number(dateOf(board, day).slice(8)) }),
+    );
+    return;
+  }
   const edge = board.prices.filter((_, slot) => isEdge(slot)).reduce((a, b) => a + b, 0);
   $('sheet').replaceChildren(
     el('h1', {}, board.title),
@@ -758,6 +927,7 @@ $('delete-board').addEventListener('click', () => {
       const deleted = state.signedIn || state.synced.includes(board.id) ? [...state.deleted, board.id] : state.deleted;
       state = { ...state, boards, deleted, active: boards.at(-1)?.id ?? null, dirty: state.dirty.filter((id) => id !== board.id), synced: state.synced.filter((id) => id !== board.id) };
       held = null;
+      view = null;
       keep();
       queueSync();
       if (!boards.length) fillForm();
@@ -970,6 +1140,7 @@ function reload(cleared) {
   const was = state.signedIn;
   state = Store.load();
   held = null;
+  view = null;
   if (cleared || was !== state.signedIn) epoch += 1;
   if (cleared) fillForm();
   render();
@@ -982,13 +1153,26 @@ addEventListener('storage', (e) => {
 });
 // A page brought back by the Back button can be older than what another page has saved since.
 addEventListener('pageshow', (e) => { if (e.persisted) reload(false); });
+let lastDay = today();
 document.addEventListener('visibilitychange', () => {
+  // A page left open overnight has a new piece in the morning.
+  if (document.visibilityState === 'visible' && lastDay !== today()) {
+    lastDay = today();
+    view = null;
+    render();
+  }
   if (!state.signedIn) return;
   if (document.visibilityState === 'visible' || state.dirty.length) syncNow().catch(() => {});
 });
 
-buildSlots();
 fillForm();
+// The Puzzles page links here with a mode already chosen.
+const asked = new URLSearchParams(location.search).get('mode');
+if (['payday', 'year'].includes(asked)) {
+  planning = true;
+  form.elements.mode.value = asked;
+  history.replaceState(null, '', location.pathname);
+}
 render();
 document.documentElement.classList.add('is-ready');
 if (state.signedIn) syncNow().catch(() => {});

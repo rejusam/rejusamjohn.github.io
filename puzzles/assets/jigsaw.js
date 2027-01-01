@@ -1,4 +1,5 @@
-// The shape of the puzzle: a 10 by 7 grid of interlocking pieces, and how the total is shared between them.
+// The shape of a jigsaw: a grid of interlocking pieces, and how the total is shared between them.
+// The payday board is 10 by 7. Other shapes are passed in as { cols, rows }.
 
 export const COLS = 10;
 export const ROWS = 7;
@@ -6,6 +7,7 @@ export const CELL = 100;
 export const WIDTH = COLS * CELL;
 export const HEIGHT = ROWS * CELL;
 export const COUNT = COLS * ROWS;
+export const BOARD = { cols: COLS, rows: ROWS };
 
 export const rowOf = (slot) => Math.floor(slot / COLS);
 export const colOf = (slot) => slot % COLS;
@@ -64,12 +66,12 @@ export function priceList({ edge, middle, seed }) {
 }
 
 // Tab direction for every inner seam: 1 points right or down, -1 points left or up.
-function seams(seed) {
+function seams(seed, count) {
   const random = rng(seed ^ 0x5bd1e995);
   const seam = () => ({ dir: random() < 0.5 ? -1 : 1, at: 0.44 + random() * 0.12, size: 0.9 + random() * 0.2 });
   return {
-    down: Array.from({ length: COUNT }, seam), // between a piece and the one to its right
-    across: Array.from({ length: COUNT }, seam), // between a piece and the one below it
+    down: Array.from({ length: count }, seam), // between a piece and the one to its right
+    across: Array.from({ length: count }, seam), // between a piece and the one below it
   };
 }
 
@@ -91,26 +93,28 @@ function side(a, b, nx, ny, seam, flip) {
   ].join('');
 }
 
-export function piecePaths(seed) {
-  const { down, across } = seams(seed);
-  return Array.from({ length: COUNT }, (_, slot) => {
-    const row = rowOf(slot);
-    const col = colOf(slot);
+export function piecePaths(seed, { cols, rows } = BOARD) {
+  const { down, across } = seams(seed, cols * rows);
+  return Array.from({ length: cols * rows }, (_, slot) => {
+    const row = Math.floor(slot / cols);
+    const col = slot % cols;
     const [x0, y0, x1, y1] = [col * CELL, row * CELL, (col + 1) * CELL, (row + 1) * CELL];
-    const top = row === 0 ? `L${x1} ${y0}` : side([x0, y0], [x1, y0], 0, 1, across[slot - COLS], false);
-    const right = col === COLS - 1 ? `L${x1} ${y1}` : side([x1, y0], [x1, y1], 1, 0, down[slot], false);
-    const bottom = row === ROWS - 1 ? `L${x0} ${y1}` : side([x1, y1], [x0, y1], 0, 1, across[slot], true);
+    const top = row === 0 ? `L${x1} ${y0}` : side([x0, y0], [x1, y0], 0, 1, across[slot - cols], false);
+    const right = col === cols - 1 ? `L${x1} ${y1}` : side([x1, y0], [x1, y1], 1, 0, down[slot], false);
+    const bottom = row === rows - 1 ? `L${x0} ${y1}` : side([x1, y1], [x0, y1], 0, 1, across[slot], true);
     const left = col === 0 ? `L${x0} ${y0}` : side([x0, y1], [x0, y0], 1, 0, down[slot - 1], true);
     return `M${x0} ${y0}${top}${right}${bottom}${left}Z`;
   });
 }
 
 // What the piece's outline says about where it belongs, for a gentle hint after a wrong try.
-export function flatSides(slot) {
+export function flatSides(slot, { cols, rows } = BOARD) {
+  const row = Math.floor(slot / cols);
+  const col = slot % cols;
   const sides = [];
-  if (rowOf(slot) === 0) sides.push('top');
-  if (rowOf(slot) === ROWS - 1) sides.push('bottom');
-  if (colOf(slot) === 0) sides.push('left');
-  if (colOf(slot) === COLS - 1) sides.push('right');
+  if (row === 0) sides.push('top');
+  if (row === rows - 1) sides.push('bottom');
+  if (col === 0) sides.push('left');
+  if (col === cols - 1) sides.push('right');
   return sides;
 }

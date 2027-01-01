@@ -467,6 +467,15 @@ legend { padding: 0; margin-bottom: 6px; }
 .pictures input:checked + img { outline: 3px solid var(--cyan); outline-offset: 2px; }
 .pictures input:focus-visible + img { outline: 3px solid var(--strong); outline-offset: 4px; }
 
+.modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.modes label { position: relative; display: grid; color: var(--ink); font-weight: 400; cursor: pointer; }
+.modes input { position: absolute; opacity: 0; }
+.modes span { padding: 14px 16px; border: 1px solid var(--field); border-radius: 8px; }
+.modes strong { display: block; margin-bottom: 4px; }
+.modes label:hover span { border-color: var(--muted); }
+.modes input:checked + span { border-color: var(--cyan); background: rgb(34 211 238 / 0.14); }
+.modes input:focus-visible + span { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
 .submit { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
 
 .result {
@@ -561,10 +570,10 @@ progress::-moz-progress-bar { background: var(--cyan); }
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: repeat(7, 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
 }
 
-.slots [role='row'] { display: grid; grid-template-columns: repeat(10, 1fr); }
+.slots [role='row'] { display: grid; grid-template-columns: repeat(var(--cols), 1fr); }
 .slots [role='gridcell'] { display: grid; }
 .slot { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 4px; background: none; cursor: default; }
 .is-holding .slot.is-open { cursor: pointer; }
@@ -628,6 +637,25 @@ progress::-moz-progress-bar { background: var(--cyan); }
 .history-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: baseline; }
 .history-list .text-button { font-size: 0.875rem; }
 .figure { color: var(--strong); font-variant-numeric: tabular-nums; }
+
+.year-feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 48px; align-items: center; }
+.year-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; list-style: none; }
+.year-strip img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.help-part { margin: 56px 0 24px; }
+
+.picture-title { margin-bottom: 12px; }
+.day { color: var(--muted); font-size: 0.8125rem; white-space: nowrap; }
+.wall { display: grid; gap: 16px; margin-top: 40px; }
+#wall-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; list-style: none; }
+.tile { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--strong); text-align: left; cursor: pointer; }
+.tile:disabled { cursor: default; }
+.tile-art { aspect-ratio: 10 / 7; margin-bottom: 4px; border-radius: 6px; background: var(--surface); overflow: hidden; }
+.tile img { width: 100%; height: 100%; filter: grayscale(1); opacity: 0.45; }
+.tile.is-done img { filter: none; opacity: 1; }
+.tile[aria-current] .tile-art { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.tile:hover:not(:disabled) .tile-name { text-decoration: underline; text-underline-offset: 3px; }
+.tile-name { font-weight: 600; }
+.tile .quiet { font-size: 0.8125rem; }
 
 .finished { display: grid; gap: 10px; margin-top: 8px; }
 .board-actions { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 32px; }
@@ -693,7 +721,8 @@ dialog[open], dialog form { display: grid; }
 @media (max-width: 640px) {
   .wrap { padding: 20px 16px 48px; }
   .page-head { margin-bottom: 28px; }
-  .grid { grid-template-columns: minmax(0, 1fr); }
+  .grid, .modes, .year-feature { grid-template-columns: minmax(0, 1fr); }
+  #wall-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
   .columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .choices span { font-size: 0.875rem; padding: 8px 4px; }
   /* One row, so the board and the pieces fit on a phone screen together. */
@@ -735,5 +764,11 @@ dialog[open], dialog form { display: grid; }
   .sheet-art { width: 100%; max-height: 150mm; }
   .sheet-piece { fill: none; stroke: #444; stroke-width: 1.5; }
   .sheet-piece.is-edge { stroke: #000; stroke-width: 2.6; }
+  .sheet-year { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm 5mm; }
+  .sheet-year h2 { margin-bottom: 1mm; color: #000; font-size: 10pt; }
+  .sheet-month { width: 100%; height: auto; }
+  .sheet-piece.is-given { fill: #ccc; }
+  .sheet-day { font: 400 22px 'Inter', sans-serif; text-anchor: middle; fill: #333; }
+  .sheet-cost { font: 600 27px 'Inter', sans-serif; text-anchor: middle; fill: #000; }
   .sheet-price { font: 600 18px 'Inter', sans-serif; text-anchor: middle; fill: #000; }
 }

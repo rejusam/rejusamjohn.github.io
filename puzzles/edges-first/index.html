@@ -60,6 +60,15 @@
         </header>
         <div class="plan-layout">
         <form id="plan-form" class="plan-form" novalidate autocomplete="off">
+            <section aria-labelledby="s-mode">
+                <h2 id="s-mode">How you want to play</h2>
+                <fieldset class="modes">
+                    <legend class="sr">How you want to play</legend>
+                    <label><input type="radio" name="mode" value="payday" checked><span><strong>Payday board</strong> One picture, 70 pieces. Each payday you choose which pieces to buy.</span></label>
+                    <label><input type="radio" name="mode" value="year"><span><strong>Year of Pictures</strong> Twelve pictures, 365 pieces. You put in one piece a day for a year.</span></label>
+                </fieldset>
+            </section>
+
             <section aria-labelledby="s-pay">
                 <h2 id="s-pay">Your pay</h2>
                 <div class="grid">
@@ -217,7 +226,7 @@
                         <label><input type="radio" name="pace" value="steady" checked><span>Steady, 60%</span></label>
                         <label><input type="radio" name="pace" value="stretch"><span>Stretch, 80%</span></label>
                     </fieldset>
-                <fieldset class="pictures">
+                <fieldset class="pictures" id="picture-choice">
                     <legend>Picture</legend>
                     <label><input type="radio" name="picture" value="bach" checked><img src="/puzzles/pictures/bach.webp" width="1500" height="1050" alt=""><span>Bach by the sea</span></label>
                     <label><input type="radio" name="picture" value="lake"><img src="/puzzles/pictures/lake.webp" width="1500" height="1050" alt=""><span>Lake at dusk</span></label>
@@ -225,7 +234,7 @@
                 </fieldset>
             </section>
 
-            <p class="submit"><button type="submit" class="button">Cut my puzzle</button> <button type="button" class="text-button" id="back-to-board" hidden>Back to my board</button></p>
+            <p class="submit"><button type="submit" class="button" id="cut">Cut my puzzle</button> <button type="button" class="text-button" id="back-to-board" hidden>Back to my board</button></p>
             <p class="error" id="plan-error"></p>
         </form>
         <aside class="result" id="result" tabindex="-1" aria-label="What fits"></aside>
@@ -244,8 +253,9 @@
 
         <div class="play-layout">
             <div class="board-side">
+                <h2 class="picture-title" id="picture-title" tabindex="-1" hidden>Picture</h2>
                 <div class="board" id="board">
-                    <div class="slots" id="slots" role="grid" aria-label="The board, 7 rows of 10"></div>
+                    <div class="slots" id="slots" role="grid" aria-label="The board"></div>
                 </div>
                 <div class="note-row">
                     <p class="note" id="hint" role="status"></p>
@@ -277,6 +287,7 @@
                 <p class="actions">
                     <button type="button" class="text-button" id="open-bill" hidden>A surprise bill came</button>
                     <button type="button" class="text-button" id="calendar">Add paydays to my calendar</button>
+                    <button type="button" class="text-button" id="daily" hidden>Add a daily reminder</button>
                     <button type="button" class="text-button" id="print">Print it to colour in</button>
                 </p>
                 <details id="history" hidden>
@@ -288,13 +299,19 @@
 
             <div class="table" id="table">
                 <div class="table-head">
-                    <h2>Loose pieces</h2>
+                    <h2 id="table-title">Loose pieces</h2>
                     <button type="button" class="text-button" id="more-pieces">Show others</button>
                 </div>
                 <p class="hint" id="tray-help"></p>
+                <button type="button" class="text-button" id="next-picture" hidden>Next picture</button>
                 <ul class="tray" id="tray"></ul>
             </div>
         </div>
+
+        <section class="wall" id="wall" aria-labelledby="wall-title" hidden>
+            <h2 id="wall-title">Your twelve pictures</h2>
+            <ul id="wall-list"></ul>
+        </section>
 
         <p class="board-actions">
             <a class="text-button" href="/puzzles/help/">How to play</a>

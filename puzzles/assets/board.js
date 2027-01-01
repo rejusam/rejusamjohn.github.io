@@ -1,11 +1,13 @@
 // The state of one board and every rule that changes it. No DOM, no storage.
 //
-// A board is fixed when it is made (prices, picture, seed). After that only two things change:
+// There are two kinds. A 'payday' board has 70 pieces, numbered by place. A 'year' board has 365, numbered by day.
+// A board is fixed when it is made (kind, prices, picture, seed). After that only two things change:
 //   pieces[slot] = { placed, at }              the last move of that piece
 //   entries[id]  = { kind, amount, on, at, removed }   money into or out of the jar
 // `at` is a millisecond clock. When two devices disagree, the later move of each piece or entry wins.
 
 import { COUNT, isEdge, priceList, rng, shuffled } from './jigsaw.js';
+import { DAYS, daysBetween, yearPrices } from './year.js';
 
 export const PICTURES = ['lake', 'bach', 'market'];
 export const MAX_ENTRIES = 400;
@@ -18,12 +20,13 @@ const FREQUENCIES = ['weekly', 'fortnightly', 'fourweekly', 'monthly'];
 // One line of plain text: no tabs or line breaks, and no half of an emoji at the cut.
 export const cleanTitle = (text) => text.replace(/\p{Cc}+/gu, ' ').trim().slice(0, 40).replace(/[\uD800-\uDBFF]$/, '').trim();
 
-export function createBoard({ id, seed, title, picture, payFrequency, perPay, edge, middle, goalCost, startDate, now }) {
+export function createBoard({ kind = 'payday', id, seed, title, picture, payFrequency, perPay, edge = 0, middle = 0, goalCost, startDate, now }) {
+  const year = kind === 'year';
   return {
-    id, title, picture, seed, payFrequency, perPay, goalCost, startDate, createdAt: now,
-    edgeFirst: edge > 0 && middle > 0,
-    prices: priceList({ edge, middle, seed }),
-    pieces: Array.from({ length: COUNT }, () => ({ placed: false, at: 0 })),
+    kind, id, title, picture: year ? 'year' : picture, seed, payFrequency, perPay, goalCost, startDate, createdAt: now,
+    edgeFirst: !year && edge > 0 && middle > 0,
+    prices: year ? yearPrices({ perPay, startDate, payFrequency, seed }) : priceList({ edge, middle, seed }),
+    pieces: Array.from({ length: year ? DAYS : COUNT }, () => ({ placed: false, at: 0 })),
     entries: {},
   };
 }
@@ -46,7 +49,17 @@ export function history(board) {
     .sort((a, b) => (a.on === b.on ? b.at - a.at : a.on < b.on ? 1 : -1));
 }
 
-// Pieces that may go in now: the edge first when the edge is the emergency cash.
+// How many days of a year board have come, counting today. 0 before it starts.
+export const daysCome = (board, today) => Math.max(0, Math.min(DAYS, daysBetween(board.startDate, today) + 1));
+
+// The days that have come and whose piece is not in yet, oldest first.
+export function waiting(board, today) {
+  const out = [];
+  for (let day = 0; day < daysCome(board, today); day++) if (!board.pieces[day].placed) out.push(day);
+  return out;
+}
+
+// Pieces that may go in now on a payday board: the edge first when the edge is the emergency cash.
 export function loose(board) {
   const order = shuffled(Array.from({ length: COUNT }, (_, i) => i), rng(board.seed ^ 0x2545f491));
   const open = order.filter((slot) => !board.pieces[slot].placed);
@@ -73,8 +86,9 @@ function move(board, slots, placed, now) {
   return { ...board, pieces };
 }
 
-export function place(board, slot, now) {
-  if (board.pieces[slot].placed || board.prices[slot] > jar(board) || !loose(board).includes(slot)) return board;
+export function place(board, slot, now, today) {
+  if (board.pieces[slot].placed || board.prices[slot] > jar(board)) return board;
+  if (board.kind === 'year' ? slot >= daysCome(board, today) : !loose(board).includes(slot)) return board;
   return move(board, [slot], true, now);
 }
 
@@ -92,12 +106,20 @@ export function removeEntry(board, id, now) {
 
 // Which pieces to lift so the jar is not below zero: the edge first, because that is what it is for.
 // Takes the cheapest single piece that covers the gap, otherwise the dearest piece and looks again.
+// A year board gives up its latest days, so finished pictures stay finished for as long as they can.
 export function toLift(board) {
   const out = [];
   let short = -jar(board);
   const placed = new Set(board.pieces.flatMap((p, slot) => (p.placed ? [slot] : [])));
   while (short > 0 && placed.size > 0) {
     const all = [...placed];
+    if (board.kind === 'year') {
+      const last = Math.max(...all);
+      placed.delete(last);
+      out.push(last);
+      short -= board.prices[last];
+      continue;
+    }
     const edges = all.filter(isEdge);
     const pool = byPrice(board, board.edgeFirst && edges.length ? edges : all);
     const pick = pool.find((slot) => board.prices[slot] >= short) ?? pool.at(-1);
@@ -128,10 +150,13 @@ const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 // Storage and the network can hold anything, so a board is rebuilt field by field or dropped.
 export function readBoard(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  const kind = raw.kind ?? 'payday'; // boards saved before there were two kinds
+  const count = kind === 'year' ? DAYS : COUNT;
   const ok =
+    ['payday', 'year'].includes(kind) &&
     typeof raw.id === 'string' && ID.test(raw.id) &&
     typeof raw.title === 'string' && raw.title.length <= 40 &&
-    PICTURES.includes(raw.picture) &&
+    (kind === 'year' ? raw.picture === 'year' && raw.edgeFirst === false : PICTURES.includes(raw.picture)) &&
     int(raw.seed, 0, 0xffffffff) &&
     FREQUENCIES.includes(raw.payFrequency) &&
     int(raw.perPay, 1, MAX_AMOUNT) &&
@@ -139,8 +164,8 @@ export function readBoard(raw) {
     typeof raw.startDate === 'string' && DAY.test(raw.startDate) &&
     int(raw.createdAt, 0, Number.MAX_SAFE_INTEGER) &&
     typeof raw.edgeFirst === 'boolean' &&
-    Array.isArray(raw.prices) && raw.prices.length === COUNT && raw.prices.every((p) => int(p, 1, MAX_AMOUNT)) &&
-    Array.isArray(raw.pieces) && raw.pieces.length === COUNT &&
+    Array.isArray(raw.prices) && raw.prices.length === count && raw.prices.every((p) => int(p, 1, MAX_AMOUNT)) &&
+    Array.isArray(raw.pieces) && raw.pieces.length === count &&
     raw.pieces.every((p) => p && typeof p.placed === 'boolean' && int(p.at, 0, Number.MAX_SAFE_INTEGER)) &&
     raw.entries && typeof raw.entries === 'object' && !Array.isArray(raw.entries);
   if (!ok) return null;
@@ -152,7 +177,7 @@ export function readBoard(raw) {
   }
   const { id, title, picture, seed, payFrequency, perPay, goalCost, startDate, createdAt, edgeFirst } = raw;
   return {
-    id, title: cleanTitle(title), picture, seed, payFrequency, perPay, goalCost, startDate, createdAt, edgeFirst,
+    kind, id, title: cleanTitle(title), picture, seed, payFrequency, perPay, goalCost, startDate, createdAt, edgeFirst,
     prices: [...raw.prices],
     pieces: raw.pieces.map(({ placed, at }) => ({ placed, at })),
     entries,
