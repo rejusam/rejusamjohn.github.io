@@ -310,8 +310,17 @@ function focusSlot(slot) {
 
 const where = (slot) => `row ${rowOf(slot) + 1}, column ${colOf(slot) + 1}`;
 
-function note(text) {
+function note(text, { toJar = false } = {}) {
   $('hint').textContent = text;
+  $('to-jar').hidden = !toJar;
+}
+
+// What the jar is short of for a piece, or 0 when it can pay.
+const shortOf = (board, slot) => Math.max(0, board.prices[slot] - B.jar(board));
+
+function tooDear(slot) {
+  const board = current();
+  note(`This piece costs ${money(board.prices[slot])} and the jar has ${money(B.jar(board))}. Put in ${money(shortOf(board, slot))} more, or pick a cheaper piece.`, { toJar: true });
 }
 
 function hold(slot, { focus = false } = {}) {
@@ -319,7 +328,10 @@ function hold(slot, { focus = false } = {}) {
   held = slot;
   renderTray();
   renderSlots();
-  if (slot !== null) note('Now find where it goes on the board.');
+  if (slot !== null) {
+    note('Now find where it goes on the board.');
+    $('board').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   else if (focus && was !== null) $('tray').querySelector(`[data-piece="${was}"]`)?.focus();
 }
 
@@ -346,6 +358,13 @@ function tryHere(slot) {
 
 function putIn(slot) {
   const before = current();
+  if (shortOf(before, slot) > 0) {
+    held = null;
+    renderTray();
+    renderSlots();
+    tooDear(slot);
+    return;
+  }
   const after = B.place(before, slot, Date.now());
   if (after === before) return;
   const hadFocus = document.activeElement;
@@ -359,7 +378,7 @@ function putIn(slot) {
   else if (left === 0) message = 'Exact fit: the jar is empty.';
   else message = `In. ${money(left)} left in the jar.`;
   note(message);
-  if (hadFocus && !hadFocus.isConnected) ($('tray').querySelector('button:not([disabled])') ?? $('pay-amount')).focus();
+  if (hadFocus && !hadFocus.isConnected) ($('tray').querySelector('button:not([aria-disabled])') ?? $('pay-amount')).focus();
 }
 
 function renderSlots() {
@@ -375,20 +394,29 @@ function renderSlots() {
 function renderTray() {
   const board = current();
   const inJar = B.jar(board);
+  if (held !== null && shortOf(board, held) > 0) held = null;
   const pieces = B.tray(board, turn);
   if (held !== null && !pieces.includes(held)) held = null;
   const list = $('tray');
   list.replaceChildren(...pieces.map((slot) => {
-    const short = board.prices[slot] - inJar;
+    const short = shortOf(board, slot);
     const button = el('button', {
-      type: 'button', class: 'loose', 'data-piece': String(slot), 'aria-pressed': String(held === slot), disabled: short > 0,
+      type: 'button', class: 'loose', 'data-piece': String(slot), 'aria-pressed': String(held === slot), 'aria-disabled': short > 0 ? 'true' : null,
       'aria-label': `${isEdge(slot) ? 'Edge' : 'Middle'} piece, ${money(board.prices[slot])}${short > 0 ? `, needs ${money(short)} more` : ''}`,
     }, drawPiece({ path: paths[slot], slot, name: board.picture }), el('span', { class: 'price' }, money(board.prices[slot])));
     button.addEventListener('click', () => {
+      if (short > 0) {
+        if (held !== null) hold(null);
+        tooDear(slot);
+        return;
+      }
       hold(held === slot ? null : slot);
       list.querySelector(`[data-piece="${slot}"]`)?.focus();
     });
-    button.addEventListener('pointerdown', (e) => startDrag(e, slot, button));
+    button.addEventListener('pointerdown', (e) => {
+      if (short === 0) startDrag(e, slot, button);
+      else if (e.pointerType === 'mouse') tooDear(slot);
+    });
     return el('li', {}, button);
   }));
   $('place-it').hidden = held === null;
@@ -399,13 +427,25 @@ function renderTray() {
     : inJar > 0 ? 'The jar cannot pay for a piece yet. It keeps until next payday.' : 'The jar is empty. Put some of your pay in to buy a piece.';
 }
 
-// With a mouse a piece can also be dragged. Touch and keyboard pick, then place.
+// A piece can be dragged with a mouse or a finger, as well as picked and then placed.
 function startDrag(e, slot, button) {
-  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  if (e.button !== 0 || !e.isPrimary) return;
+  const lift = e.pointerType === 'mouse' ? 0 : 56; // holds the piece above the finger, where it can be seen
   const from = [e.clientX, e.clientY];
   let ghost = null;
   const size = slots[0].getBoundingClientRect().width * 1.52;
-  const moveTo = (x, y) => { ghost.style.transform = `translate(${x - size / 2}px, ${y - size / 2}px)`; };
+  const moveTo = (x, y) => { ghost.style.transform = `translate(${x - size / 2}px, ${y - lift - size / 2}px)`; };
+  const under = (x, y) => {
+    // Near enough to the right gap counts, because gaps are small on a phone.
+    const box = slots[slot].getBoundingClientRect();
+    if (Math.hypot(x - box.left - box.width / 2, y - lift - box.top - box.height / 2) < box.width * 0.75) return slot;
+    const target = document.elementsFromPoint(x, y - lift).find((n) => n.dataset?.slot);
+    return target ? Number(target.dataset.slot) : null;
+  };
+  const mark = (x, y) => {
+    const target = x === undefined ? null : document.elementsFromPoint(x, y - lift).find((n) => n.dataset?.slot);
+    for (const s of slots) s.classList.toggle('is-over', s === target);
+  };
   const onMove = (m) => {
     if (!ghost) {
       if (Math.hypot(m.clientX - from[0], m.clientY - from[1]) < 6) return;
@@ -418,25 +458,32 @@ function startDrag(e, slot, button) {
       $('board').classList.add('is-holding');
     }
     moveTo(m.clientX, m.clientY);
+    mark(m.clientX, m.clientY);
   };
   const stop = () => {
     removeEventListener('pointermove', onMove);
     removeEventListener('pointerup', onUp);
-    removeEventListener('pointercancel', stop);
+    removeEventListener('pointercancel', onCancel);
     ghost?.remove();
+    mark();
     document.documentElement.classList.remove('is-dragging');
+  };
+  const onCancel = () => {
+    stop();
+    if (ghost) hold(null);
   };
   const onUp = (u) => {
     const moved = ghost !== null;
     stop();
     if (!moved) return;
-    const target = document.elementsFromPoint(u.clientX, u.clientY).find((n) => n.dataset?.slot);
-    if (target) tryHere(Number(target.dataset.slot));
-    if (held === slot) hold(slot);
+    const target = under(u.clientX, u.clientY);
+    if (target === null) hold(slot);
+    else tryHere(target);
+    if (held === slot) renderTray();
   };
   addEventListener('pointermove', onMove);
   addEventListener('pointerup', onUp);
-  addEventListener('pointercancel', stop);
+  addEventListener('pointercancel', onCancel);
 }
 
 // Today's payday counts as done once something has gone in the jar today.
@@ -524,7 +571,7 @@ function render({ animate = false } = {}) {
     $('board').querySelector('.board-art')?.remove();
     $('board').prepend(art.svg);
     $('pay-amount').value = String(board.perPay);
-    note('');
+    note(B.saved(board) === 0 ? 'Start with the jar: put in what you have set aside from this pay. Then you can buy a piece.' : '', { toJar: B.saved(board) === 0 });
     animate = false;
   }
   art.update((slot) => board.pieces[slot].placed, { animate });
@@ -539,6 +586,10 @@ $('more-pieces').addEventListener('click', () => {
   renderTray();
   renderSlots();
   note('New pieces on the table.');
+});
+$('to-jar').addEventListener('click', () => {
+  $('pay-amount').focus();
+  $('pay-amount').select();
 });
 $('place-it').addEventListener('click', () => { if (held !== null) putIn(held); });
 

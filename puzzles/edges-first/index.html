@@ -56,7 +56,7 @@
     <section id="plan" aria-labelledby="plan-title">
         <header class="page-head">
             <h1 id="plan-title" tabindex="-1">Edges First</h1>
-            <p class="lede">Fill in your pay and costs, and you get a jigsaw you can afford to finish.</p>
+            <p class="lede">Fill in your pay and costs, and you get a jigsaw you can afford to finish. <a href="/puzzles/help/">How to play</a></p>
         </header>
         <div class="plan-layout">
         <form id="plan-form" class="plan-form" novalidate autocomplete="off">
@@ -250,6 +250,7 @@
                 <div class="note-row">
                     <p class="note" id="hint" role="status"></p>
                     <button type="button" class="text-button" id="place-it" hidden>Place it for me</button>
+                    <button type="button" class="text-button" id="to-jar" hidden>Go to the jar</button>
                 </div>
                 <div class="finished" id="finished" hidden>
                     <h2>The puzzle is done</h2>
@@ -296,6 +297,7 @@
         </div>
 
         <p class="board-actions">
+            <a class="text-button" href="/puzzles/help/">How to play</a>
             <button type="button" class="text-button" id="new-board">Start another board</button>
             <button type="button" class="text-button is-danger" id="delete-board">Delete this board</button>
         </p>
@@ -373,7 +375,7 @@
 </main>
 <div class="sheet" id="sheet"></div>
 <footer class="foot">
-    <p><a href="/puzzles/">Puzzles</a> · <a href="/puzzles/privacy/">Privacy</a> · <a href="/">Reju Sam John</a></p>
+    <p><a href="/puzzles/">Puzzles</a> · <a href="/puzzles/help/">Help</a> · <a href="/puzzles/privacy/">Privacy</a> · <a href="/">Reju Sam John</a></p>
 </footer>
 </body>
 </html>
