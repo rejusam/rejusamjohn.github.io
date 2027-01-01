@@ -300,7 +300,7 @@ function initSiteNav() {
   const toggle = document.querySelector('.site-toggle');
   const links = document.getElementById('site-links');
   if (!toggle || !links) return;
-  const narrow = window.matchMedia('(max-width: 768px)');
+  const narrow = window.matchMedia('(max-width: 980px)');
   const setOpen = (open, { restoreFocus = true } = {}) => {
     root.classList.toggle('site-open', open);
     toggle.setAttribute('aria-expanded', String(open));
