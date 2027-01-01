@@ -41,8 +41,9 @@ test('data reproducible', () => {
   assert.deepEqual(D.SIZES, [2, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1]);
   assert.equal(D.N_LAYERS, 11);
   assert.deepEqual(D.trainSet(), circles(200, 181));
-  assert.equal(D.trainSet().X[0][0], LITERAL_TRAIN_X0);
-  assert.equal(D.trainSet().X[0][0], -0.9511941714623376);
+  // Math.sin and Math.cos may differ in the last bit between JavaScript engines.
+  assert.ok(Math.abs(D.trainSet().X[0][0] - LITERAL_TRAIN_X0) < 1e-12);
+  assert.ok(Math.abs(D.trainSet().X[0][0] - -0.9511941714623376) < 1e-12);
   assert.equal(D.initFor('sigmoid', 'small'), 0.1);
   assert.equal(D.initFor('sigmoid', 'matched'), 'xavier');
   assert.equal(D.initFor('tanh', 'matched'), 'xavier');
