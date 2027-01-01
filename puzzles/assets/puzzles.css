@@ -181,7 +181,8 @@ img, svg { display: block; max-width: 100%; }
   display: none;
   flex-direction: column;
   gap: 5px;
-  padding: 8px;
+  padding: 14px 10px;
+  margin-right: -10px;
   border: 0;
   background: none;
   cursor: pointer;
@@ -235,6 +236,8 @@ img, svg { display: block; max-width: 100%; }
     z-index: 1000;
     width: 280px;
     height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
@@ -344,7 +347,7 @@ button { font: inherit; touch-action: manipulation; }
 
 .feature h2 { font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem); font-weight: 800; }
 .feature-text { display: grid; gap: 16px; }
-.feature-text .button { margin-top: 8px; }
+.feature-go { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-top: 8px; }
 .sample img, .sample svg { width: 100%; height: auto; border-radius: 6px; }
 
 .columns {
@@ -356,6 +359,14 @@ button { font: inherit; touch-action: manipulation; }
 }
 
 .columns h2 { font-size: 1.0625rem; margin-bottom: 8px; }
+.steps { display: grid; gap: 56px; list-style: none; padding: 0; }
+.step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px 56px; align-items: start; }
+.step-text { display: grid; gap: 12px; }
+.step h2 { font-size: 1.375rem; }
+.step figure { margin: 0; }
+.step img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.help-more { display: grid; gap: 12px; max-width: 68ch; margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--line); }
+.help-more h3 { margin-top: 12px; }
 .story { display: grid; gap: 14px; max-width: 65ch; }
 
 .prose { max-width: 760px; }
@@ -557,6 +568,7 @@ progress::-moz-progress-bar { background: var(--cyan); }
 .slots [role='gridcell'] { display: grid; }
 .slot { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 4px; background: none; cursor: default; }
 .is-holding .slot.is-open { cursor: pointer; }
+.slot.is-open.is-over,
 .is-holding .slot.is-open:hover { background: rgb(34 211 238 / 0.22); }
 .slot:focus-visible { outline-offset: -3px; outline-width: 3px; }
 .slot.is-wrong { animation: wrong 0.5s ease; }
@@ -589,14 +601,18 @@ progress::-moz-progress-bar { background: var(--cyan); }
   background: none;
   color: var(--strong);
   cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .loose .piece-art { width: 100%; max-width: 112px; height: auto; transition: transform 0.15s ease; }
-.loose:hover:not(:disabled) .piece-art { transform: translateY(-3px); }
+.loose:hover:not([aria-disabled]) .piece-art { transform: translateY(-3px); }
 .loose[aria-pressed='true'] { border-color: var(--cyan); background: rgb(34 211 238 / 0.1); }
-.loose:disabled { cursor: not-allowed; }
-.loose:disabled .piece-art { opacity: 0.38; }
-.loose:disabled .price { color: var(--muted); font-weight: 500; }
+.loose:not([aria-disabled]) { touch-action: none; }
+.loose[aria-disabled] { cursor: not-allowed; }
+.loose[aria-disabled] .piece-art { opacity: 0.38; }
+.loose[aria-disabled] .price { color: var(--muted); font-weight: 500; }
 .price { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .drag-ghost { position: fixed; z-index: 50; top: 0; left: 0; max-width: none; pointer-events: none; filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.5)); }
@@ -631,6 +647,7 @@ progress::-moz-progress-bar { background: var(--cyan); }
 dialog {
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -668,17 +685,38 @@ dialog[open], dialog form { display: grid; }
   .hub-head { margin-bottom: -16px; }
 }
 
+@media (max-width: 760px) {
+  .step { grid-template-columns: minmax(0, 1fr); }
+  .step figure { max-width: 420px; }
+}
+
 @media (max-width: 640px) {
   .wrap { padding: 20px 16px 48px; }
   .page-head { margin-bottom: 28px; }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .choices span { font-size: 0.875rem; padding: 8px 4px; }
-  .tray { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .loose { padding-bottom: 6px; }
-  .loose .piece-art { max-width: 84px; }
+  /* One row, so the board and the pieces fit on a phone screen together. */
+  .tray { gap: 2px; }
+  .loose { padding: 2px 0 6px; }
+  .price { font-size: 0.8125rem; }
+  .note-row { margin-top: 8px; }
   .play-head { margin-bottom: 20px; }
   .pay-row .button { padding-inline: 12px; }
+}
+
+/* A phone on its side: board and pieces next to each other. */
+@media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+  .play-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-areas: 'jar jar' 'board table' 'more more'; }
+  .board { max-width: calc((100vh - 60px) * 10 / 7); }
+  .tray { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Fingers need more room than a mouse pointer. */
+@media (pointer: coarse) {
+  .text-button, .chip, summary { min-height: 44px; }
+  a.text-button, summary { align-content: center; }
+  .foot a { display: inline-block; padding: 10px 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
