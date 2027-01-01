@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProgress } from '../assets/progress.js';
+import { readFileSync } from 'node:fs';
+import { createProgress, readMoved } from '../assets/progress.js';
 import { PATH, TOOLKIT, TOTAL_LIVE, mainDoneCount, toolkitDoneCount } from '../assets/path.js';
 
 // Cleaned quiz objects have a null prototype; copy to a plain object for strict comparison.
@@ -108,4 +109,58 @@ test('saved progress survives the renumbering', () => {
   assert.equal(PATH.find((l) => l.level === 'L8').name, 'In practice');
   assert.equal(PATH.find((l) => l.level === 'L8').lessons.length, 7);
   assert.equal(s.dump().get('rsj-ml:v1'), raw, 'reading changes nothing stored');
+});
+
+// --- Bringing progress over from the site's earlier address ---
+
+const fragment = (data) => `#progress=${encodeURIComponent(typeof data === 'string' ? data : JSON.stringify(data))}`;
+
+test('merge brings finished lessons, steps and answers over', () => {
+  const p = createProgress(memoryStorage());
+  const n = p.merge(readMoved(fragment({ v: 1, lessons: { slopes: { step: 2, done: true, quiz: { q1: 'b' } }, overfitting: { step: 3 } } })));
+  assert.equal(n, 2);
+  assert.deepEqual(plain(p.get('slopes')), { step: 2, done: true, quiz: { q1: 'b' } });
+  assert.deepEqual(plain(p.get('overfitting')), { step: 3, done: false, quiz: {} });
+});
+
+test('merge never undoes progress already made here', () => {
+  const p = createProgress(memoryStorage());
+  p.set('slopes', { step: 5, done: true, quiz: { q1: 'here' } });
+  p.merge({ v: 1, lessons: { slopes: { step: 1, done: false, quiz: { q1: 'old', q2: 'old' } } } });
+  assert.deepEqual(plain(p.get('slopes')), { step: 5, done: true, quiz: { q1: 'here', q2: 'old' } });
+});
+
+test('merge takes only known lessons and short plain values', () => {
+  const s = memoryStorage();
+  const p = createProgress(s);
+  const n = p.merge(readMoved(fragment('{"v":1,"lessons":{"__proto__":{"done":true},"not-a-lesson":{"done":true},"slopes":{"step":1e9,"done":"yes","quiz":{"q1":"<img src=x>","q2":"ok"}}}}')));
+  assert.equal(n, 1);
+  assert.deepEqual(Object.keys(JSON.parse(s.dump().get('rsj-ml:v1')).lessons), ['slopes']);
+  assert.deepEqual(plain(p.get('slopes')), { step: 0, done: false, quiz: { q2: 'ok' } });
+});
+
+test('a fragment that is missing, empty or broken brings nothing', () => {
+  assert.equal(readMoved('#path'), null);
+  assert.equal(readMoved(''), null);
+  const p = createProgress(memoryStorage());
+  for (const bad of ['#progress=', '#progress=%E0%A4%A', '#progress=%7Boops', '#progress=null', '#progress=%5B%5D', fragment({ v: 2, lessons: { slopes: { done: true } } }), `#progress=${'a'.repeat(200001)}`]) {
+    assert.equal(p.merge(readMoved(bad)), 0, bad.slice(0, 30));
+  }
+  assert.equal(p.any(), false);
+});
+
+test('the hand-over page reads the same key and sends it to the new address only', () => {
+  const dir = new URL('../move/', import.meta.url);
+  const js = readFileSync(new URL('move.js', dir), 'utf8');
+  const html = readFileSync(new URL('index.html', dir), 'utf8');
+  const gone = [];
+  const saved = JSON.stringify({ v: 1, lessons: { slopes: { step: 1, done: true } } });
+  new Function('localStorage', 'location', js)({ getItem: (k) => (k === 'rsj-ml:v1' ? saved : null) }, { replace: (u) => gone.push(u) });
+  assert.equal(gone.length, 1);
+  const url = new URL(gone[0]);
+  assert.equal(url.origin + url.pathname + url.search, 'https://reju.nz/ml/');
+  assert.equal(createProgress(memoryStorage()).merge(readMoved(url.hash)), 1);
+  // Everything else on the earlier address redirects, so the page may load nothing but move.js.
+  assert.deepEqual([...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]), ['move.js', 'https://reju.nz/ml/']);
+  assert.match(html, /<meta name="robots" content="noindex">/);
 });

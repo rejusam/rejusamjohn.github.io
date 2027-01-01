@@ -2,7 +2,7 @@
 // <script type="module" src="/ml/assets/ml.js"></script>
 
 import { PATH, TOOLKIT, TOTAL_LIVE, mainDoneCount, toolkitDoneCount, lessonHref, startLink, firstNotDone } from './path.js';
-import { createProgress } from './progress.js';
+import { createProgress, readMoved } from './progress.js';
 import { initCoffee } from './coffee.js';
 import { startLesson } from './engine.js';
 import { initSearch } from './search.js';
@@ -264,6 +264,32 @@ function initToolkitBand(band) {
   }
 }
 
+// --- Progress from the site's earlier address ---
+// Browsers keep saved data per address, so lessons finished before the move to
+// reju.nz are fetched through the one page that still opens there. Runs before
+// anything reads progress.
+
+const EARLIER = 'https://rejusamjohn.pages.dev/ml/move/';
+
+function initMove(sub) {
+  const line = make('p', 'hub-sub hub-move');
+  if (window.location.hash.startsWith('#progress=')) {
+    const count = progress.merge(readMoved(window.location.hash));
+    window.history.replaceState(null, '', `${window.location.pathname}#path`);
+    line.setAttribute('role', 'status');
+    line.textContent = count
+      ? `Your progress is here: ${count} ${count === 1 ? 'lesson' : 'lessons'} brought over from the earlier address.`
+      : 'This browser has no saved progress at the earlier address.';
+    sub.after(line);
+    sub.closest('section').scrollIntoView();
+  } else if (!progress.any()) {
+    const a = make('a', null, 'Bring your progress over');
+    a.href = EARLIER;
+    line.append('Started at the earlier address, rejusamjohn.pages.dev? ', a, '.');
+    sub.after(line);
+  }
+}
+
 // --- The site menu on phones (the same links as the home page) ---
 
 function initSiteNav() {
@@ -298,6 +324,9 @@ function initSiteNav() {
 // --- Start ---
 
 initSiteNav();
+
+const pathSub = document.querySelector('.hub-path-sec > .hub-sub');
+if (pathSub) initMove(pathSub);
 
 const top = document.querySelector('header.ml-top');
 const nav = document.querySelector('nav.ml-path');
