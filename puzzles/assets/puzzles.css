@@ -692,12 +692,27 @@ dialog[open], dialog form { display: grid; }
 .code { font-size: 1.5rem !important; letter-spacing: 0.12em; }
 
 .foot { max-width: 1152px; margin: 0 auto; padding: 24px 0; width: calc(100% - 48px); color: var(--muted); font-size: 0.875rem; border-top: 1px solid var(--line); }
+.paper-feature { display: grid; gap: 16px; max-width: 68ch; }
+.sheet-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 40px 56px; align-items: start; }
+.sheet-view { display: grid; gap: 12px; }
+.paper { padding: 3%; border-radius: 6px; background: #fff; }
+.path-art { display: block; width: 100%; height: auto; }
+.path-art text { fill: #222; font-family: 'Inter', sans-serif; text-anchor: middle; }
+.path-art .is-strong { fill: #000; font-weight: 700; }
+.path-line { fill: none; stroke: #d4d4d4; stroke-linejoin: round; }
+.step-save, .step-mark, .step-rest, .step-end { fill: #fff; stroke: #333; stroke-width: 2; }
+.step-mark { stroke-width: 5; }
+.step-rest { stroke-dasharray: 8 7; }
+.step-end { fill: #ececec; stroke-width: 3; }
+.write-on { stroke: #555; stroke-width: 2; }
+.months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+.months legend { margin-bottom: 4px; }
 .sheet { display: none; }
 
 /* ---------- Smaller screens ---------- */
 
 @media (max-width: 1000px) {
-  .plan-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .plan-layout, .sheet-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .result { position: static; max-height: none; }
   .play-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'jar' 'board' 'table' 'more'; gap: 24px; }
   .side { display: contents; }
@@ -762,6 +777,7 @@ dialog[open], dialog form { display: grid; }
   .sheet h1 { color: #000; font-size: 20pt; }
   .sheet p { margin: 4pt 0 8pt; font-size: 11pt; }
   .sheet-art { width: 100%; max-height: 150mm; }
+  .path-art { max-height: 150mm; print-color-adjust: exact; }
   .sheet-piece { fill: none; stroke: #444; stroke-width: 1.5; }
   .sheet-piece.is-edge { stroke: #000; stroke-width: 2.6; }
   .sheet-year { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm 5mm; }

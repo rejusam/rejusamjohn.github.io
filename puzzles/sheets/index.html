@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payday path: a printable savings sheet · Reju Sam John</title>
+    <meta name="description" content="A printable savings trail with one square for each payday of the year. Type an amount, or leave it blank and write your own.">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="canonical" href="https://reju.nz/puzzles/sheets/">
+    <meta property="og:title" content="Payday path: a printable savings sheet">
+    <meta property="og:description" content="A printable savings trail with one square for each payday of the year. Type an amount, or leave it blank and write your own.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://reju.nz/puzzles/sheets/">
+    <meta property="og:image" content="https://reju.nz/puzzles/sheets/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A trail of 26 dated squares from start to finish, one for each payday">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/puzzles/assets/puzzles.css">
+    <script src="/puzzles/assets/js-flag.js"></script>
+    <script type="module" src="/puzzles/assets/sheets.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="RSJ, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/">ML Explorer</a></li>
+            <li><a href="/puzzles/" class="is-here" aria-current="true">Puzzles</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<main id="main" class="wrap">
+    <header class="page-head">
+        <h1>Payday path</h1>
+        <p class="lede">A sheet to print and colour in. There is one square for each payday of the year, and every square is the same amount.</p>
+    </header>
+    <div class="sheet-layout">
+        <form id="sheet-form" class="plan-form" novalidate autocomplete="off">
+            <p class="hint" id="from-board" hidden>Filled in from your board. Change anything you like.</p>
+            <div class="field">
+                <label for="amount">Save each payday</label>
+                <span class="money"><input id="amount" name="amount" type="text" inputmode="numeric" maxlength="12" aria-describedby="amount-hint amount-error"></span>
+                <p class="hint" id="amount-hint">Leave it blank to write in your own amounts. Not sure? <a href="/puzzles/edges-first/">Work out what fits your pay</a>.</p>
+                <p class="error" id="amount-error" hidden></p>
+            </div>
+            <div class="grid">
+                <div class="field">
+                    <label for="frequency">You are paid every</label>
+                    <select id="frequency" name="frequency">
+                        <option value="weekly">week</option>
+                        <option value="fortnightly" selected>fortnight</option>
+                        <option value="fourweekly">four weeks</option>
+                        <option value="monthly">month</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="startDate">First payday</label>
+                    <input id="startDate" name="startDate" type="date">
+                </div>
+            </div>
+            <div class="field">
+                <label for="title">Saving for</label>
+                <input id="title" name="title" type="text" maxlength="40" placeholder="A trip home…">
+            </div>
+            <fieldset class="months">
+                <legend>Take one payday off in</legend>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="1"> January</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="2"> February</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="3"> March</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="4"> April</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="5"> May</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="6"> June</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="7"> July</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="8"> August</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="9"> September</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="10"> October</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="11"> November</label>
+                    <label class="tick"><input type="checkbox" name="rest[]" value="12" checked> December</label>
+            </fieldset>
+            <p class="submit"><button type="submit" class="button" id="print">Print my path</button></p>
+            <p class="hint">It fits one A4 page on its side. Nothing you type here is saved or sent.</p>
+        </form>
+        <section class="sheet-view" aria-labelledby="view-title">
+            <h2 id="view-title">Your sheet</h2>
+            <p id="summary" role="status"></p>
+            <div class="paper" id="preview"></div>
+        </section>
+    </div>
+</main>
+<div class="sheet" id="sheet"></div>
+<footer class="foot">
+    <p><a href="/puzzles/">Puzzles</a> · <a href="/puzzles/sheets/">Payday path</a> · <a href="/puzzles/help/">Help</a> · <a href="/puzzles/privacy/">Privacy</a> · <a href="/">Reju Sam John</a></p>
+</footer>
+</body>
+</html>
