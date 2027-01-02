@@ -56,16 +56,17 @@
     <section id="plan" aria-labelledby="plan-title">
         <header class="page-head">
             <h1 id="plan-title" tabindex="-1">Edges First</h1>
-            <p class="lede">Fill in your pay and costs, and you get a jigsaw you can afford to finish. <a href="/puzzles/help/">How to play</a></p>
+            <p class="lede">Fill in your pay and costs, and you get a savings game you can afford to finish. <a href="/puzzles/help/">How to play</a></p>
         </header>
         <div class="plan-layout">
         <form id="plan-form" class="plan-form" novalidate autocomplete="off">
             <section aria-labelledby="s-mode">
                 <h2 id="s-mode">How you want to play</h2>
-                <fieldset class="modes">
+                <fieldset class="modes is-three">
                     <legend class="sr">How you want to play</legend>
                     <label><input type="radio" name="mode" value="payday" checked><span><strong>Payday board</strong> One picture, 70 pieces. Each payday you choose which pieces to buy.</span></label>
                     <label><input type="radio" name="mode" value="year"><span><strong>Year of Pictures</strong> Twelve pictures, 365 pieces. You put in one piece a day for a year.</span></label>
+                    <label><input type="radio" name="mode" value="words"><span><strong>Year of Words</strong> Twelve crosswords. Each day’s saving opens one word to solve.</span></label>
                 </fieldset>
             </section>
 
@@ -252,10 +253,43 @@
         </header>
 
         <div class="play-layout">
+            <section class="word-side" id="word-side" aria-labelledby="word-title">
+                <h2 class="sr" id="word-title">Today’s word</h2>
+                <p class="note" id="words-note" role="status"></p>
+                <div id="words-body" hidden>
+                    <p id="word-text"></p>
+                    <p class="word-buttons">
+                        <button type="button" class="button" id="open-word" hidden>Open the word</button>
+                        <button type="button" class="button is-plain" id="word-jar" hidden>Go to the jar</button>
+                        <button type="button" class="button is-plain" id="other-month" hidden>Go to that month</button>
+                    </p>
+                    <p class="quiet which" id="which"></p>
+                    <h3 class="clue" id="clue">Clue</h3>
+                    <div class="word-type" id="word-type">
+                        <div class="letter-row" id="letter-row" aria-hidden="true"></div>
+                        <input id="word-entry" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="40" aria-labelledby="clue" aria-describedby="known">
+                    </div>
+                    <p class="sr" id="known"></p>
+                    <p class="note" id="verdict" role="status"></p>
+                    <p class="word-buttons">
+                        <button type="button" class="text-button" id="show-letter">Show me a letter</button>
+                        <button type="button" class="text-button" id="next-word">Next unsolved word</button>
+                    </p>
+                </div>
+            </section>
+
             <div class="board-side">
                 <h2 class="picture-title" id="picture-title" tabindex="-1" hidden>Picture</h2>
                 <div class="board" id="board">
                     <div class="slots" id="slots" role="grid" aria-label="The board"></div>
+                </div>
+                <div class="xw" id="crossword" aria-hidden="true"></div>
+                <div class="month-done" id="month-done" hidden>
+                    <div id="month-picture"></div>
+                    <div>
+                        <h3 id="month-done-title">The month is finished</h3>
+                        <p id="month-done-text"></p>
+                    </div>
                 </div>
                 <div class="note-row">
                     <p class="note" id="hint" role="status"></p>
@@ -297,6 +331,12 @@
             </div>
             </div>
 
+            <section class="words-so-far" aria-labelledby="words-title">
+                <h2 id="words-title">Words so far</h2>
+                <p class="quiet" id="word-count"></p>
+                <ol class="word-list" id="word-list"></ol>
+            </section>
+
             <div class="table" id="table">
                 <div class="table-head">
                     <h2 id="table-title">Loose pieces</h2>
@@ -328,11 +368,11 @@
     <section class="account" aria-labelledby="account-title">
         <h2 id="account-title">Where this is kept</h2>
         <div id="signed-out">
-            <p>In this browser, on this device. Sign in with your email if you want the same board on your phone and your laptop. Your pay and costs are never sent, signed in or not.</p>
+            <p>In this browser, on this device. Sign in with your email if you want the same board on your phone and your laptop. Your pay, your costs and the letters you type in a crossword are never sent, signed in or not.</p>
             <p><button type="button" class="button is-plain" id="open-sign-in">Sign in to sync</button></p>
         </div>
         <div id="signed-in" hidden>
-            <p>Your boards are in this browser and in your account. Your pay and costs are only in this browser.</p>
+            <p>Your boards are in this browser and in your account. Your pay, your costs and your crossword letters are only in this browser.</p>
         </div>
         <p class="hint" id="sync-note" role="status"></p>
         <p class="actions">

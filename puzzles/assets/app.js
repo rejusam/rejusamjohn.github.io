@@ -4,6 +4,7 @@ import * as B from './board.js';
 import { dailyCalendar, paydayCalendar } from './calendar.js';
 import { BOARD, COUNT, flatSides, isEdge, piecePaths } from './jigsaw.js';
 import { COSTS, PAY_WORD, addDays, addPays, dayAfter, makePlan, nextPay } from './money.js';
+import * as Letters from './letters.js';
 import { initNav } from './nav.js';
 import * as Store from './store.js';
 import * as Sync from './sync.js';
@@ -38,8 +39,9 @@ function say(text) {
   requestAnimationFrame(() => { $('status').textContent = text; });
 }
 
+let lettersKept = true;
 function keep() {
-  $('storage-warning').hidden = Store.save(state);
+  $('storage-warning').hidden = Store.save(state) && lettersKept;
 }
 
 function change(board) {
@@ -67,7 +69,8 @@ function readMoney(text) {
 const value = (name) => form.elements[name].value;
 const amount = (name) => readMoney(value(name)) ?? 0;
 
-const isYear = () => value('mode') === 'year';
+const isYear = () => value('mode') !== 'payday';
+const wantsWords = () => value('mode') === 'words';
 
 function readPlan() {
   const plan = makePlan({
@@ -94,6 +97,12 @@ function row(label, figure, cls) {
   return el('div', { class: `split-row ${cls}` }, el('dt', {}, label), el('dd', {}, figure));
 }
 
+const TITLE = document.title;
+function nameIt(words) {
+  document.title = words ? 'Year of Words: a savings crossword · Reju Sam John' : TITLE;
+  $('plan-title').textContent = words ? 'Year of Words' : 'Edges First';
+}
+
 function showResult() {
   const before = value('basis') === 'before';
   $('before-tax').hidden = !before;
@@ -102,6 +111,7 @@ function showResult() {
   $('picture-choice').hidden = isYear();
   $('s-safe').textContent = isYear() ? 'Emergency cash' : 'The edge: emergency cash';
   $('s-goal').textContent = isYear() ? 'What you want' : 'The middle: what you want';
+  nameIt(wantsWords());
   $('cut').textContent = isYear() ? 'Start my year' : 'Cut my puzzle';
 
   const costs = COSTS.reduce((sum, key) => sum + amount(key), 0);
@@ -182,7 +192,7 @@ function yearResult(plan) {
   const from = startDate();
   const title = value('goalName').trim() || 'your goal';
   const wanted = plan.goalCost ? plan.gap + plan.goalCost : 0;
-  const text = [`Each pay covers the days until the next one. The first piece is on ${showDay(from)} and the last on ${showDay(addDays(from, DAYS - 1))} ${addDays(from, DAYS - 1).slice(0, 4)}.`];
+  const text = [`Each pay covers the days until the next one. The first ${wantsWords() ? 'word' : 'piece'} is on ${showDay(from)} and the last on ${showDay(addDays(from, DAYS - 1))} ${addDays(from, DAYS - 1).slice(0, 4)}.`];
   if (plan.gap > 0 && plan.gap < plan.total) text.push(`The first ${money(plan.gap)} is your emergency cash. The rest is for ${title}.`);
   else if (plan.gap > 0) text.push('All of it is emergency cash.');
   else text.push(`All of it is for ${title}.`);
@@ -277,7 +287,7 @@ form.addEventListener('submit', (e) => {
     id: crypto.randomUUID(),
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
     title: B.cleanTitle(value('goalName')) || 'Savings',
-    picture: value('picture'),
+    picture: wantsWords() ? 'words' : value('picture'),
     payFrequency: value('payFrequency'),
     perPay: plan.perPay,
     edge: plan.edge,
@@ -320,6 +330,7 @@ function setScene(board) {
   scene = { key: `${board.id}:${view}`, shape: WEEKS, seed: board.seed + view, name: picture.name, list, picture, pieceAt: (place) => days[place], placeOf: (day) => days.indexOf(day) };
 }
 
+const unit = (board) => (B.isWords(board) ? 'word' : 'piece');
 const isIn = (board, place) => scene.pieceAt(place) === null || board.pieces[scene.pieceAt(place)].placed;
 const rowOf = (place) => Math.floor(place / scene.shape.cols);
 const colOf = (place) => place % scene.shape.cols;
@@ -330,6 +341,7 @@ const dayLabel = (board, day) => (dateOf(board, day) === today() ? 'Today' : sho
 
 // The pieces to choose from, six at a time.
 function onTable(board) {
+  if (B.isWords(board)) return waitingHere(board);
   if (board.kind !== 'year') return B.tray(board, turn);
   const list = waitingHere(board);
   const page = turn % Math.max(1, Math.ceil(list.length / 6));
@@ -381,6 +393,10 @@ function focusSlot(slot) {
 const where = (slot) => `row ${rowOf(slot) + 1}, column ${colOf(slot) + 1}`;
 
 function note(text, { toJar = false } = {}) {
+  if (current() && B.isWords(current())) {
+    $('words-note').textContent = text;
+    return;
+  }
   $('hint').textContent = text;
   $('to-jar').hidden = !toJar;
 }
@@ -533,9 +549,9 @@ function showPicture(k) {
   turn = 0;
   held = null;
   render();
-  note('');
+  if (!B.isWords(current())) note('');
   $('picture-title').focus({ preventScroll: true });
-  $('board').scrollIntoView({ block: 'nearest' });
+  $(B.isWords(current()) ? 'crossword' : 'board').scrollIntoView({ block: 'nearest' });
 }
 
 // Twelve pictures: finished ones in colour, started ones in grey, later ones still a surprise.
@@ -545,13 +561,15 @@ function renderWall(board) {
   $('picture-title').hidden = !year;
   if (!year) return;
   const p = scene.picture;
-  $('picture-title').textContent = `${titleOf(p)}: ${PICTURE_NAMES[p.name]}`;
+  const words = B.isWords(board);
+  $('picture-title').textContent = words ? `${titleOf(p)}${wordsPage ? `: ${wordsPage.titleOfMonth(p)}` : ''}` : `${titleOf(p)}: ${PICTURE_NAMES[p.name]}`;
+  $('wall-title').textContent = words ? 'Your twelve crosswords' : 'Your twelve pictures';
   $('wall-list').replaceChildren(...scene.list.map((q) => {
     const open = q.first < B.daysCome(board, today()) || q.k === 0;
     const count = board.pieces.slice(q.first, q.first + q.count).filter((x) => x.placed).length;
     const done = count === q.count;
     const late = B.waiting(board, today()).filter((day) => inPicture(day, q)).length;
-    const text = done ? 'Finished' : open ? `${count} of ${q.count}${late ? `, ${late} waiting` : ''}` : `From ${dayMonth.format(at(q.from))}`;
+    const text = done ? (words && wordsPage?.allSolved(board, q) ? 'Finished, all solved' : 'Finished') : open ? `${count} of ${q.count}${late ? `, ${late} waiting` : ''}` : `From ${dayMonth.format(at(q.from))}`;
     const button = el('button', { type: 'button', class: `tile${done ? ' is-done' : ''}`, disabled: !open, 'aria-current': q.k === p.k ? 'true' : null },
       el('span', { class: 'tile-art' }, ...(open ? [el('img', { src: smallUrl(q.name), width: 360, height: 252, alt: '', loading: 'lazy' })] : [])),
       el('span', { class: 'tile-name' }, titleOf(q)), el('span', { class: 'quiet' }, text));
@@ -630,7 +648,7 @@ function nextPayday(board) {
 function yearStage(board) {
   const come = B.daysCome(board, today());
   const late = B.waiting(board, today()).filter((day) => dateOf(board, day) < today()).length;
-  return `${come ? `Day ${come} of ${DAYS}` : `Starts ${showDay(board.startDate)}`}, ${plural(B.placedCount(board), 'piece')} in${late ? `, ${late} to catch up` : ''}`;
+  return `${come ? `Day ${come} of ${DAYS}` : `Starts ${showDay(board.startDate)}`}, ${B.isWords(board) ? `${plural(B.placedCount(board), 'day')} paid for` : `${plural(B.placedCount(board), 'piece')} in`}${late ? `, ${late} to catch up` : ''}`;
 }
 
 function renderNumbers(board) {
@@ -654,16 +672,17 @@ function renderNumbers(board) {
   const next = nextPayday(board);
   const pays = Math.max(0, Math.ceil(left / board.perPay));
   $('pace').textContent = done ? '' : left <= 0
-    ? 'The jar holds enough for every piece that is left.'
+    ? `The jar holds enough for every ${unit(board)} that is left.`
     : board.kind === 'year' ? `Next payday: ${showDay(next)}. ${money(board.perPay)} covers each day until the payday after.`
     : `Next payday: ${showDay(next)}. At ${money(board.perPay)} a ${PAY_WORD[board.payFrequency] === 'four weeks' ? 'pay' : PAY_WORD[board.payFrequency]}, the last piece goes in around ${showMonth(addPays(next, board.payFrequency, pays - 1))}.`;
   $('pay-form').hidden = done;
   $('calendar').hidden = done || left <= 0;
   $('open-bill').hidden = saved <= 0;
   $('finished').hidden = !done;
-  $('table').hidden = done;
+  $('table').hidden = done || B.isWords(board);
+  $('print').textContent = B.isWords(board) ? 'Print this month' : 'Print it to colour in';
   $('daily').hidden = board.kind !== 'year' || done || B.daysCome(board, today()) >= DAYS;
-  if (done) $('finished-text').textContent = board.kind === 'year' ? `${money(saved)} saved, and all twelve pictures are finished.` : `${money(saved)} saved. The picture is “${PICTURE_NAMES[board.picture]}”.`;
+  if (done) $('finished-text').textContent = board.kind === 'year' ? `${money(saved)} saved, and all twelve ${B.isWords(board) ? 'crosswords are open' : 'pictures are finished'}.` : `${money(saved)} saved. The picture is “${PICTURE_NAMES[board.picture]}”.`;
 
   const list = B.history(board);
   $('history').hidden = list.length === 0;
@@ -708,6 +727,13 @@ function render({ animate = false } = {}) {
     return;
   }
   setScene(board);
+  nameIt(B.isWords(board));
+  $('play').classList.toggle('is-words', B.isWords(board));
+  $('play').classList.toggle('is-jigsaw', !B.isWords(board));
+  if (B.isWords(board)) {
+    renderWords(board);
+    return;
+  }
   buildSlots();
   if (artFor !== scene.key) {
     const sameBoard = artFor?.startsWith(board.id);
@@ -727,6 +753,81 @@ function render({ animate = false } = {}) {
   renderNumbers(board);
 }
 
+/* ---------- A year of crosswords ---------- */
+
+let wordsPage = null; // the crossword code, loaded when a crossword board is first shown
+let wordsAsked = false;
+
+function loadWords() {
+  if (wordsAsked) return;
+  wordsAsked = true;
+  import('./words-view.js').then((m) => {
+    wordsPage = {
+      titleOfMonth: m.titleOfMonth,
+      allSolved: m.allSolved,
+      drawPaper: m.drawPaper,
+      ...m.createWords({
+        money,
+        dayLabel: (day) => (dateOf(current(), day) === today() ? 'today' : shortDay.format(at(dateOf(current(), day)))),
+        longLabel: (day) => showDay(dateOf(current(), day)),
+        openDay,
+        allDone: () => renderWall(current()),
+        kept(ok) {
+          lettersKept = ok;
+          if (!ok) $('storage-warning').hidden = false;
+        },
+      }),
+    };
+    if (current() && !planning) render();
+  }, () => {
+    wordsAsked = false;
+    $('words-note').textContent = 'The crossword did not load. Check your connection, then reload the page.';
+  });
+}
+
+function openDay(day) {
+  const before = current();
+  const after = B.place(before, day, Date.now(), today());
+  if (after === before) return false;
+  change(after);
+  $('words-note').textContent = '';
+  render();
+  return true;
+}
+
+function renderWords(board) {
+  if (artFor !== scene.key) {
+    if (!artFor?.startsWith(board.id)) {
+      $('pay-amount').value = String(board.perPay);
+      $('words-note').textContent = '';
+    }
+    artFor = scene.key;
+  }
+  $('words-body').hidden = !wordsPage;
+  renderWall(board);
+  renderNumbers(board);
+  if (!wordsPage) {
+    loadWords();
+    return;
+  }
+  const come = B.daysCome(board, today());
+  const elsewhere = B.waiting(board, today()).filter((day) => !inPicture(day, scene.picture));
+  let quiet = 'You are up to date. The next word comes tomorrow.';
+  if (come === 0) quiet = `The first word comes on ${showDay(board.startDate)}.${['', ' Until then there is one free word to solve.'][31 - scene.picture.count] ?? ' Until then there are free words to solve.'}`;
+  else if (elsewhere.length) {
+    const next = pictureOf(scene.list, elsewhere[0]);
+    quiet = `Nothing is waiting in this month. ${titleOf(next)} has ${plural(elsewhere.filter((day) => inPicture(day, next)).length, 'word')} to open.`;
+    $('other-month').textContent = `Go to ${titleOf(next)}`;
+    $('other-month').dataset.to = String(next.k);
+  } else if (come === DAYS) quiet = 'Every day of the year is paid for.';
+  const waiting = waitingHere(board);
+  $('other-month').hidden = waiting.length > 0 || elsewhere.length === 0;
+  wordsPage.show(board, scene.picture, { waiting, jar: B.jar(board), monthName: titleOf(scene.picture), quiet });
+}
+
+$('other-month').addEventListener('click', () => showPicture(Number($('other-month').dataset.to)));
+$('word-jar').addEventListener('click', toJar);
+
 $('more-pieces').addEventListener('click', () => {
   turn += 1;
   held = null;
@@ -734,10 +835,11 @@ $('more-pieces').addEventListener('click', () => {
   renderSlots();
   note('New pieces on the table.');
 });
-$('to-jar').addEventListener('click', () => {
+function toJar() {
   $('pay-amount').focus();
   $('pay-amount').select();
-});
+}
+$('to-jar').addEventListener('click', toJar);
 $('next-picture').addEventListener('click', () => showPicture(Number($('next-picture').dataset.to)));
 $('place-it').addEventListener('click', () => { if (held !== null) putIn(held); });
 
@@ -767,10 +869,14 @@ $('pay-form').addEventListener('submit', (e) => {
   change(r.board);
   render();
   const canBuy = onTable(r.board).some((slot) => r.board.prices[slot] <= B.jar(r.board));
-  note(canBuy ? `${money(put)} in the jar. Pick a piece.` : `${money(put)} in the jar.`);
+  note(canBuy ? `${money(put)} in the jar. ${B.isWords(r.board) ? 'Now open a word.' : 'Pick a piece.'}` : `${money(put)} in the jar.`);
 });
 
-const lifted = (list) => (list.length ? ` ${plural(list.length, 'piece')} came off the board and can go back in later.` : '');
+function lifted(list) {
+  if (!list.length) return '';
+  if (B.isWords(current())) return ` ${plural(list.length, 'word')} closed and can be opened again later. Your letters are kept.`;
+  return ` ${plural(list.length, 'piece')} came off the board and can go back in later.`;
+}
 
 function removeEntry(entry) {
   if (B.saved(B.removeEntry(current(), entry.id, Date.now())) < 0) {
@@ -803,7 +909,8 @@ function previewBill() {
   }
   const parts = [];
   if (p.used < p.bill) parts.push(`Your savings cover ${money(p.used)} of it.`);
-  if (!p.lifted.length) parts.push('The jar covers it. No pieces come off.');
+  if (!p.lifted.length) parts.push(`The jar covers it. No ${unit(current())}s ${B.isWords(current()) ? 'close' : 'come off'}.`);
+  else if (B.isWords(current())) parts.push(`${plural(p.lifted.length, 'word')} will close, the latest first. Your letters are kept.`);
   else {
     const edges = p.lifted.every(isEdge) && current().edgeFirst;
     parts.push(`${plural(p.lifted.length, edges ? 'edge piece' : 'piece')} will come off${edges ? '. That is what the edge is for' : ''}.`);
@@ -836,7 +943,7 @@ $('calendar').addEventListener('click', () => {
   const board = current();
   const first = nextPayday(board);
   const count = Math.max(1, Math.ceil((B.total(board) - B.saved(board)) / board.perPay));
-  const text = paydayCalendar({ id: board.id, frequency: board.payFrequency, startDate: board.startDate, first, count, now: Date.now() });
+  const text = paydayCalendar({ id: board.id, frequency: board.payFrequency, startDate: board.startDate, first, count, words: B.isWords(board), now: Date.now() });
   saveCalendar(text, 'edges-first-paydays.ics');
 });
 
@@ -844,7 +951,7 @@ $('daily').addEventListener('click', () => {
   const board = current();
   const come = B.daysCome(board, today());
   const first = come ? dayAfter(today()) : board.startDate;
-  saveCalendar(dailyCalendar({ id: board.id, first, count: DAYS - come, now: Date.now() }), 'edges-first-daily.ics');
+  saveCalendar(dailyCalendar({ id: board.id, first, count: DAYS - come, words: B.isWords(board), now: Date.now() }), 'edges-first-daily.ics');
 });
 
 function saveCalendar(text, name) {
@@ -858,7 +965,12 @@ function saveCalendar(text, name) {
 
 addEventListener('beforeprint', () => {
   const board = current();
+  $('sheet').classList.toggle('is-words', Boolean(board) && !planning && B.isWords(board));
   if (!board || planning) return;
+  if (B.isWords(board)) {
+    if (wordsPage) $('sheet').replaceChildren(...wordsPage.drawPaper({ board, picture: scene.picture, money, monthName: titleOf(scene.picture), dayLabel: (day) => shortDay.format(at(dateOf(board, day))) }));
+    return;
+  }
   if (board.kind === 'year') {
     $('sheet').replaceChildren(
       el('h1', {}, board.title),
@@ -920,12 +1032,13 @@ $('delete-board').addEventListener('click', () => {
   const board = current();
   confirmFirst({
     title: `Delete “${board.title}”?`,
-    text: state.signedIn ? 'It goes from this device and from your account. This cannot be undone.' : 'It goes from this device. This cannot be undone.',
+    text: `It goes from this device${state.signedIn ? ' and from your account' : ''}${B.isWords(board) ? ', with the letters you typed' : ''}. This cannot be undone.`,
     yes: 'Delete board',
     then() {
       const boards = state.boards.filter((b) => b.id !== board.id);
       const deleted = state.signedIn || state.synced.includes(board.id) ? [...state.deleted, board.id] : state.deleted;
       state = { ...state, boards, deleted, active: boards.at(-1)?.id ?? null, dirty: state.dirty.filter((id) => id !== board.id), synced: state.synced.filter((id) => id !== board.id) };
+      Letters.forget([board.id]);
       held = null;
       view = null;
       keep();
@@ -940,9 +1053,10 @@ $('delete-board').addEventListener('click', () => {
 $('clear-device').addEventListener('click', () => {
   confirmFirst({
     title: state.signedIn ? 'Sign out?' : 'Clear this device?',
-    text: state.signedIn
+    text: (state.signedIn
       ? 'You will be signed out, and your pay, costs and boards go from this browser. Boards saved to your account stay there.'
-      : 'Your pay, costs and boards go from this browser. They are not saved anywhere else.',
+      : 'Your pay, costs and boards go from this browser. They are not saved anywhere else.')
+      + (state.signedIn && state.boards.some(B.isWords) ? ' The letters you typed in crosswords are only in this browser, so they go for good.' : ''),
     yes: state.signedIn ? 'Sign out and clear' : 'Clear this device',
     async then() {
       if (state.signedIn) {
@@ -980,6 +1094,7 @@ function wipe() {
   epoch += 1;
   clearTimeout(timer);
   state = Store.clear();
+  Letters.clear();
   held = null;
   planning = false;
   fillForm();
@@ -1011,15 +1126,20 @@ async function syncNow() {
     try {
       const next = await Sync.exchange(() => state);
       if (started !== epoch || !state.signedIn) return;
+      // A board deleted on another device takes its crossword letters with it.
+      Letters.forget(state.boards.filter((b) => !next.boards.some((n) => n.id === b.id)).map((b) => b.id));
       state = next;
+      let closed = [];
       for (const board of state.boards) {
         const r = B.settle(board, Date.now());
         if (r.lifted.length) change(r.board);
+        if (board.id === state.active) closed = r.lifted;
       }
       syncNote = 'Saved to your account.';
       keep();
       if (state.dirty.length || state.deleted.length) queueSync();
       render();
+      if (closed.length && !planning) note(`The jar was short after a change on another device.${lifted(closed)}`);
     } catch (error) {
       if (started !== epoch) return;
       syncNote = Sync.explain(error);
@@ -1138,9 +1258,10 @@ $('delete-account').addEventListener('click', () => {
 
 function reload(cleared) {
   const was = state.signedIn;
+  const shown = state.active;
   state = Store.load();
   held = null;
-  view = null;
+  if (state.active !== shown) view = null;
   if (cleared || was !== state.signedIn) epoch += 1;
   if (cleared) fillForm();
   render();
@@ -1148,13 +1269,26 @@ function reload(cleared) {
 }
 
 addEventListener('storage', (e) => {
+  if (Letters.isOurs(e)) {
+    Letters.reread();
+    if (current() && !planning && B.isWords(current())) render();
+  }
   if (!Store.isOurs(e)) return;
   reload(e.newValue === null);
 });
 // A page brought back by the Back button can be older than what another page has saved since.
-addEventListener('pageshow', (e) => { if (e.persisted) reload(false); });
+addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  Letters.reread();
+  reload(false);
+});
 let lastDay = today();
 document.addEventListener('visibilitychange', () => {
+  // A phone can put a tab to sleep and not tell it what other tabs saved.
+  if (document.visibilityState === 'visible' && current() && !planning && B.isWords(current())) {
+    Letters.reread();
+    render();
+  }
   // A page left open overnight has a new piece in the morning.
   if (document.visibilityState === 'visible' && lastDay !== today()) {
     lastDay = today();
@@ -1168,7 +1302,7 @@ document.addEventListener('visibilitychange', () => {
 fillForm();
 // The Puzzles page links here with a mode already chosen.
 const asked = new URLSearchParams(location.search).get('mode');
-if (['payday', 'year'].includes(asked)) {
+if (['payday', 'year', 'words'].includes(asked)) {
   planning = true;
   form.elements.mode.value = asked;
   history.replaceState(null, '', location.pathname);
