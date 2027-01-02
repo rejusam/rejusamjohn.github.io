@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A year of balloons: a savings picture to colour in · Reju Sam John</title>
+    <meta name="description" content="A free balloon picture to print, with 365 numbered spaces. Each day, save a small amount and colour one space in. Set the amounts to suit your budget.">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="canonical" href="https://reju.nz/puzzles/balloons/">
+    <meta property="og:title" content="A year of balloons: a savings picture to colour in">
+    <meta property="og:description" content="A free balloon picture to print, with 365 numbered spaces. Each day, save a small amount and colour one space in. Set the amounts to suit your budget.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://reju.nz/puzzles/balloons/">
+    <meta property="og:image" content="https://reju.nz/puzzles/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A jigsaw of a beach house by the sea, with the edge pieces in and the middle half done">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/puzzles/assets/puzzles.css">
+    <script src="/puzzles/assets/js-flag.js"></script>
+    <script type="module" src="/puzzles/assets/balloons.js"></script>
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "e46c62f910fe4def882feaed064efced"}'></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Site">
+    <div class="site-nav-in">
+        <a class="site-logo" href="/" aria-label="RSJ, home">RSJ</a>
+        <button type="button" class="site-toggle" aria-label="Site menu" aria-expanded="false" aria-controls="site-links">
+            <span></span><span></span><span></span>
+        </button>
+        <ul class="site-links" id="site-links">
+            <li><a href="/#about">About</a></li>
+            <li><a href="/#experience">Experience</a></li>
+            <li><a href="/#skills">Skills</a></li>
+            <li><a href="/#projects">Projects</a></li>
+            <li><a href="/ml/">ML Explorer</a></li>
+            <li><a href="/puzzles/" class="is-here" aria-current="true">Puzzles</a></li>
+            <li><a href="/#publications">Publications</a></li>
+            <li><a href="/#showcase">Showcase</a></li>
+            <li><a href="/#education">Education</a></li>
+            <li><a href="/#contact" class="site-cta">Get in Touch</a></li>
+        </ul>
+    </div>
+</nav>
+<main id="main" class="wrap">
+    <header class="page-head">
+        <h1>A year of balloons</h1>
+        <p class="lede">A picture to print, with 365 numbered spaces. Each day, save a small amount and colour one space in.</p>
+    </header>
+    <div class="balloon-layout">
+        <div class="balloon-side">
+            <form id="balloon-form" class="balloon-form" novalidate autocomplete="off">
+                <div class="field">
+                    <label for="daily-amount">About how much a day?</label>
+                    <span class="money"><input id="daily-amount" name="daily" type="text" inputmode="numeric" maxlength="6" value="10" aria-describedby="daily-hint daily-error"></span>
+                    <p class="error" id="daily-error" role="alert" hidden></p>
+                    <p class="hint" id="from-board" hidden>Filled in from your board. Change it if you like.</p>
+                    <p class="hint" id="daily-hint">Not sure? <a href="/puzzles/edges-first/">Work out what fits your pay</a>.</p>
+                </div>
+                <dl class="balloon-sums">
+                    <div><dt>Every 7 days</dt><dd data-days="7">$70</dd></div>
+                    <div><dt>Every 14 days</dt><dd data-days="14">$140</dd></div>
+                    <div><dt>All 365 days</dt><dd data-days="365">$3,650</dd></div>
+                </dl>
+                <p><button type="submit" class="button">Print the picture</button></p>
+                <p class="hint">It fits one A4 page on its side. To keep a copy, choose “Save as PDF” in the print window. Nothing you type here is saved or sent.</p>
+            </form>
+            <section class="balloon-how" aria-labelledby="how">
+                <h2 id="how">How it works</h2>
+                <ol>
+                    <li>Find today’s number. Day 1 is at the bottom left.</li>
+                    <li>The letter under it gives the colour and the amount.</li>
+                    <li>Put that amount aside, then colour the space in.</li>
+                </ol>
+                <p>Each day is within $2 of the amount you chose, and every 7 days come to the same total. If you miss some days, catch up when you can.</p>
+            </section>
+        </div>
+        <div class="balloon-view">
+            <img src="/puzzles/balloons/sheet.svg" width="1160" height="970" alt="A line drawing of five hot air balloons over hills, a river and a cottage, cut into 365 numbered spaces">
+            <h2>The colours</h2>
+            <ul class="balloon-key">
+                <li><b>A</b><span class="swatch is-a"></span><span>Red</span><strong data-colour="A">$11</strong></li>
+                <li><b>B</b><span class="swatch is-b"></span><span>Orange</span><strong data-colour="B">$8</strong></li>
+                <li><b>C</b><span class="swatch is-c"></span><span>Yellow</span><strong data-colour="C">$10</strong></li>
+                <li><b>D</b><span class="swatch is-d"></span><span>Pink</span><strong data-colour="D">$10</strong></li>
+                <li><b>E</b><span class="swatch is-e"></span><span>Purple</span><strong data-colour="E">$11</strong></li>
+                <li><b>F</b><span class="swatch is-f"></span><span>Light blue</span><strong data-colour="F">$10</strong></li>
+                <li><b>G</b><span class="swatch is-g"></span><span>Dark blue</span><strong data-colour="G">$9</strong></li>
+                <li><b>H</b><span class="swatch is-h"></span><span>Light green</span><strong data-colour="H">$12</strong></li>
+                <li><b>J</b><span class="swatch is-j"></span><span>Dark green</span><strong data-colour="J">$8</strong></li>
+                <li><b>K</b><span class="swatch is-k"></span><span>Brown</span><strong data-colour="K">$11</strong></li>
+            </ul>
+            <figure>
+                <img src="/puzzles/balloons/part-way.webp" width="1050" height="878" alt="The same picture about half coloured in, from the bottom up" loading="lazy">
+                <figcaption class="quiet">About half a year in.</figcaption>
+            </figure>
+        </div>
+    </div>
+</main>
+<div class="sheet is-balloons" id="sheet">
+    <img src="/puzzles/balloons/sheet.svg" width="1160" height="970" alt="">
+    <div>
+        <p class="sheet-title">A year of balloons</p>
+        <p>Find today’s number. The letter under it gives the colour and the amount.</p>
+        <p>Save that amount, then colour the space in. Day 1 is at the bottom left and the picture grows upwards.</p>
+        <ul class="balloon-key">
+            <li><b>A</b><span class="swatch is-a"></span><span>Red</span><strong data-colour="A">$11</strong></li>
+            <li><b>B</b><span class="swatch is-b"></span><span>Orange</span><strong data-colour="B">$8</strong></li>
+            <li><b>C</b><span class="swatch is-c"></span><span>Yellow</span><strong data-colour="C">$10</strong></li>
+            <li><b>D</b><span class="swatch is-d"></span><span>Pink</span><strong data-colour="D">$10</strong></li>
+            <li><b>E</b><span class="swatch is-e"></span><span>Purple</span><strong data-colour="E">$11</strong></li>
+            <li><b>F</b><span class="swatch is-f"></span><span>Light blue</span><strong data-colour="F">$10</strong></li>
+            <li><b>G</b><span class="swatch is-g"></span><span>Dark blue</span><strong data-colour="G">$9</strong></li>
+            <li><b>H</b><span class="swatch is-h"></span><span>Light green</span><strong data-colour="H">$12</strong></li>
+            <li><b>J</b><span class="swatch is-j"></span><span>Dark green</span><strong data-colour="J">$8</strong></li>
+            <li><b>K</b><span class="swatch is-k"></span><span>Brown</span><strong data-colour="K">$11</strong></li>
+        </ul>
+        <dl class="balloon-sums">
+            <div><dt>Every 7 days</dt><dd data-days="7">$70</dd></div>
+            <div><dt>Every 14 days</dt><dd data-days="14">$140</dd></div>
+            <div><dt>All 365 days</dt><dd data-days="365">$3,650</dd></div>
+        </dl>
+        <p>reju.nz/puzzles</p>
+    </div>
+</div>
+<footer class="foot">
+    <p><a href="/puzzles/">Puzzles</a> · <a href="/puzzles/help/">Help</a> · <a href="/puzzles/privacy/">Privacy</a> · <a href="/">Reju Sam John</a></p>
+</footer>
+</body>
+</html>

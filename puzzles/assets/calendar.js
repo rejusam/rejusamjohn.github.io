@@ -23,8 +23,9 @@ const lines = ({ uid, first, repeat, summary, now }) => [
   'END:VEVENT', 'END:VCALENDAR', '',
 ].join('\r\n');
 
-export const dailyCalendar = ({ id, first, count, now }) => lines({ uid: `${id}-daily`, first, repeat: `FREQ=DAILY;COUNT=${count}`, summary: 'Put in today’s jigsaw piece', now });
+export const dailyCalendar = ({ id, first, count, words = false, now }) =>
+  lines({ uid: `${id}-daily`, first, repeat: `FREQ=DAILY;COUNT=${count}`, summary: words ? 'Open today’s crossword word' : 'Put in today’s jigsaw piece', now });
 
-export function paydayCalendar({ id, frequency, startDate, first, count, now }) {
-  return lines({ uid: id, first, repeat: `${rule(frequency, Number(startDate.slice(8)))};COUNT=${count}`, summary: 'Payday: add to the jigsaw', now });
+export function paydayCalendar({ id, frequency, startDate, first, count, words = false, now }) {
+  return lines({ uid: id, first, repeat: `${rule(frequency, Number(startDate.slice(8)))};COUNT=${count}`, summary: words ? 'Payday: put money in the jar' : 'Payday: add to the jigsaw', now });
 }

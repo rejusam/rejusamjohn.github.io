@@ -1,6 +1,7 @@
 // The state of one board and every rule that changes it. No DOM, no storage.
 //
 // There are two kinds. A 'payday' board has 70 pieces, numbered by place. A 'year' board has 365, numbered by day.
+// A year board is shown as jigsaws (picture 'year') or as crosswords (picture 'words'). The rules here are the same.
 // A board is fixed when it is made (kind, prices, picture, seed). After that only two things change:
 //   pieces[slot] = { placed, at }              the last move of that piece
 //   entries[id]  = { kind, amount, on, at, removed }   money into or out of the jar
@@ -10,6 +11,7 @@ import { COUNT, isEdge, priceList, rng, shuffled } from './jigsaw.js';
 import { DAYS, daysBetween, yearPrices } from './year.js';
 
 export const PICTURES = ['lake', 'bach', 'market'];
+const YEAR_LOOKS = ['year', 'words'];
 export const MAX_ENTRIES = 400;
 export const MAX_AMOUNT = 1_000_000;
 const TRAY = 6;
@@ -23,13 +25,15 @@ export const cleanTitle = (text) => text.replace(/\p{Cc}+/gu, ' ').trim().slice(
 export function createBoard({ kind = 'payday', id, seed, title, picture, payFrequency, perPay, edge = 0, middle = 0, goalCost, startDate, now }) {
   const year = kind === 'year';
   return {
-    kind, id, title, picture: year ? 'year' : picture, seed, payFrequency, perPay, goalCost, startDate, createdAt: now,
+    kind, id, title, picture: !year ? picture : picture === 'words' ? 'words' : 'year', seed, payFrequency, perPay, goalCost, startDate, createdAt: now,
     edgeFirst: !year && edge > 0 && middle > 0,
     prices: year ? yearPrices({ perPay, startDate, payFrequency, seed }) : priceList({ edge, middle, seed }),
     pieces: Array.from({ length: year ? DAYS : COUNT }, () => ({ placed: false, at: 0 })),
     entries: {},
   };
 }
+
+export const isWords = (board) => board.picture === 'words';
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const live = (board) => Object.values(board.entries).filter((e) => !e.removed);
@@ -156,7 +160,7 @@ export function readBoard(raw) {
     ['payday', 'year'].includes(kind) &&
     typeof raw.id === 'string' && ID.test(raw.id) &&
     typeof raw.title === 'string' && raw.title.length <= 40 &&
-    (kind === 'year' ? raw.picture === 'year' && raw.edgeFirst === false : PICTURES.includes(raw.picture)) &&
+    (kind === 'year' ? YEAR_LOOKS.includes(raw.picture) && raw.edgeFirst === false : PICTURES.includes(raw.picture)) &&
     int(raw.seed, 0, 0xffffffff) &&
     FREQUENCIES.includes(raw.payFrequency) &&
     int(raw.perPay, 1, MAX_AMOUNT) &&

@@ -476,6 +476,8 @@ legend { padding: 0; margin-bottom: 6px; }
 .modes input:checked + span { border-color: var(--cyan); background: rgb(34 211 238 / 0.14); }
 .modes input:focus-visible + span { outline: 2px solid var(--cyan); outline-offset: 3px; }
 
+.modes.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
 .submit { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
 
 .result {
@@ -694,12 +696,127 @@ dialog[open], dialog form { display: grid; }
 .foot { max-width: 1152px; margin: 0 auto; padding: 24px 0; width: calc(100% - 48px); color: var(--muted); font-size: 0.875rem; border-top: 1px solid var(--line); }
 .sheet { display: none; }
 
+/* ---------- Year of Words ---------- */
+
+.is-words :is(#board, .note-row),
+.is-jigsaw :is(.word-side, .words-so-far, #crossword, .month-done) { display: none; }
+
+.is-words .play-layout {
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas: 'board word' 'board jar' 'board .' 'list list';
+  row-gap: 32px;
+}
+
+.word-side { grid-area: word; min-width: 0; }
+.words-so-far { grid-area: list; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+#words-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
+.word-side .note:empty { min-height: 0; }
+.word-side #verdict { min-height: 1.6em; }
+.word-buttons { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.word-buttons:not(:has(> :not([hidden]))) { display: none; }
+.which { margin-top: 12px; }
+.clue { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; }
+
+/* The row of squares to type in. The real text box lies over it. */
+.word-type { position: relative; width: min(100%, calc(var(--n) * 52px)); }
+.letter-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
+.letter { display: grid; place-items: center; height: 48px; border-radius: 5px; background: #e2e8f0; color: #0f172a; font-size: clamp(1.1rem, 5vw, 1.5rem); font-weight: 700; }
+.letter.is-fixed { background: #a5e9f5; }
+.letter.is-here { box-shadow: inset 0 0 0 3px #b45309; }
+.is-shut .letter { background: #475569; color: #e2e8f0; }
+
+#word-entry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+}
+
+#word-entry::selection { background: none; }
+#word-entry:disabled { pointer-events: none; }
+
+.xw { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 2px; width: 100%; max-width: 600px; }
+.xw-square, .xw-gap { aspect-ratio: 1; }
+.xw-square { position: relative; display: grid; place-items: center; min-width: 0; padding: 0; border: 0; border-radius: 2px; background: #e2e8f0; color: #0f172a; cursor: pointer; }
+.xw-square:hover { filter: brightness(1.12); }
+.xw-square b { font-size: clamp(0.7rem, 2.9vw, 1.2rem); line-height: 1; }
+.xw-square i { position: absolute; top: 1px; left: 2px; font: 500 clamp(0.4rem, 1.5vw, 0.625rem)/1 'Inter', sans-serif; }
+.xw-square.is-shut { background: #475569; color: #e2e8f0; }
+.xw-square.is-fixed { background: #a5e9f5; }
+.xw-square.is-mine { background: #fde68a; color: #0f172a; }
+.xw-square.is-mine.is-shut { background: #64748b; color: #fff; }
+.xw-square.is-here { box-shadow: inset 0 0 0 2px #b45309; }
+
+.month-done { display: grid; gap: 12px; margin-top: 20px; }
+.month-done img { width: 100%; height: auto; border-radius: 6px; }
+
+.word-list { margin: 0; padding: 0; list-style: none; }
+.word-list li + li { border-top: 1px solid var(--line); }
+.word-list button {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto 8rem;
+  gap: 4px 16px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.word-list button:hover, .word-list [aria-current] { background: var(--surface); }
+.word-no, .word-mark { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.word-clue { color: var(--strong); overflow-wrap: break-word; }
+.word-clue.is-shut { color: var(--muted); }
+.word-pattern { font-weight: 600; letter-spacing: 0.12em; }
+.word-mark { text-align: right; }
+
+/* ---------- A year of balloons ---------- */
+
+.balloon-layout { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 32px 56px; align-items: start; }
+.balloon-side, .balloon-form, .balloon-view, .balloon-how { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.balloon-side { gap: 40px; }
+.balloon-how ol { display: grid; gap: 8px; margin: 0; padding-left: 1.25em; }
+.balloon-view img { width: 100%; height: auto; border-radius: 6px; background: #fff; }
+.balloon-view figure { display: grid; gap: 8px; max-width: 560px; margin: 24px 0 0; }
+.balloon-view h2 { margin-top: 16px; }
+.balloon-sums div { display: flex; justify-content: space-between; gap: 16px; }
+.balloon-sums dd { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+.balloon-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; list-style: none; }
+.balloon-key li { display: flex; gap: 12px; align-items: center; min-height: 36px; border-bottom: 1px solid var(--line); }
+.balloon-key b { width: 1em; color: var(--strong); }
+.balloon-key strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.swatch { width: 20px; height: 20px; border-radius: 4px; }
+.swatch.is-a { background: #e0483a; }
+.swatch.is-b { background: #f49a3a; }
+.swatch.is-c { background: #ffd84d; }
+.swatch.is-d { background: #f8b0c0; }
+.swatch.is-e { background: #8d6fb8; }
+.swatch.is-f { background: #8ccbea; }
+.swatch.is-g { background: #37609f; }
+.swatch.is-h { background: #a6cf62; }
+.swatch.is-j { background: #4a8f4c; }
+.swatch.is-k { background: #a06d42; }
+.words-art { width: 100%; max-width: 520px; height: auto; }
+
 /* ---------- Smaller screens ---------- */
 
 @media (max-width: 1000px) {
   .plan-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .result { position: static; max-height: none; }
   .play-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'jar' 'board' 'table' 'more'; gap: 24px; }
+  .is-words .play-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'jar' 'word' 'board' 'list' 'more'; }
   .side { display: contents; }
   .more-side { grid-area: more; }
   .jar-side { grid-area: jar; grid-template-columns: auto minmax(0, 1fr); gap: 10px 20px; align-items: center; }
@@ -708,7 +825,7 @@ dialog[open], dialog form { display: grid; }
   .pay-form { grid-column: 2; grid-row: 1 / 3; }
   .pace { grid-column: 1 / -1; }
   .more-side .actions { display: flex; }
-  .feature { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .feature, .balloon-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .hub { gap: 48px; }
   .hub-head { margin-bottom: -16px; }
 }
@@ -721,7 +838,7 @@ dialog[open], dialog form { display: grid; }
 @media (max-width: 640px) {
   .wrap { padding: 20px 16px 48px; }
   .page-head { margin-bottom: 28px; }
-  .grid, .modes, .year-feature { grid-template-columns: minmax(0, 1fr); }
+  .grid, .modes, .modes.is-three, .year-feature { grid-template-columns: minmax(0, 1fr); }
   #wall-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
   .columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .choices span { font-size: 0.875rem; padding: 8px 4px; }
@@ -729,6 +846,9 @@ dialog[open], dialog form { display: grid; }
   .tray { gap: 2px; }
   .loose { padding: 2px 0 6px; }
   .price { font-size: 0.8125rem; }
+  .word-list button { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .word-pattern, .word-mark { grid-column: 2; text-align: left; }
+  .word-pattern:empty { display: none; }
   .note-row { margin-top: 8px; }
   .play-head { margin-bottom: 20px; }
   .pay-row .button { padding-inline: 12px; }
@@ -739,6 +859,7 @@ dialog[open], dialog form { display: grid; }
   .play-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-areas: 'jar jar' 'board table' 'more more'; }
   .board { max-width: calc((100vh - 60px) * 10 / 7); }
   .tray { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .is-words .play-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'jar jar' 'board word' 'list list' 'more more'; }
 }
 
 /* Fingers need more room than a mouse pointer. */
@@ -771,4 +892,32 @@ dialog[open], dialog form { display: grid; }
   .sheet-day { font: 400 22px 'Inter', sans-serif; text-anchor: middle; fill: #333; }
   .sheet-cost { font: 600 27px 'Inter', sans-serif; text-anchor: middle; fill: #000; }
   .sheet-price { font: 600 18px 'Inter', sans-serif; text-anchor: middle; fill: #000; }
+
+  /* A crossword month: upright pages, the answers on their own. */
+  @page words { size: a4 portrait; margin: 12mm; }
+  .xw-page { page: words; }
+  .xw-page + .xw-page { break-before: page; }
+  .sheet .xw-page h1 { font-size: 17pt; }
+  .sheet .xw-page p { font-size: 9.5pt; }
+  .xw-page .xw { width: 122mm; max-width: none; gap: 0; margin: 3mm auto 5mm; }
+  .xw-page .xw-square { background: none; border-radius: 0; box-shadow: 0 0 0 0.25mm #333; color: #000; }
+  .xw-page .xw-square i { top: 0.6mm; left: 0.8mm; font-size: 6pt; }
+  .xw-page .xw-square b { font-size: 13pt; }
+  .xw-clues { margin: 0; padding: 0; columns: 2; column-gap: 8mm; list-style: none; font-size: 9pt; line-height: 1.3; }
+  .xw-clues li { display: grid; grid-template-columns: 16mm minmax(0, 1fr) 13mm 9mm; gap: 1mm; padding: 0.5mm 0; break-inside: avoid; }
+  .xw-clues b, .xw-clues strong { color: #000; font-weight: 600; }
+  .xw-clues .xw-when, .xw-clues strong { text-align: right; }
+
+  @page balloons { size: a4 landscape; margin: 8mm; }
+  .sheet.is-balloons { page: balloons; display: grid; grid-template-columns: 231mm 43mm; gap: 6mm; height: 193mm; overflow: hidden; }
+  .is-balloons img { width: 231mm; height: 193mm; }
+  .is-balloons > div { display: flex; flex-direction: column; }
+  .is-balloons p { margin: 0 0 2.4mm; font-size: 8.3pt; line-height: 1.42; }
+  .is-balloons .sheet-title { margin-bottom: 4mm; font-size: 17pt; font-weight: 700; line-height: 1.1; }
+  .is-balloons .balloon-key { display: block; margin: 3mm 0 auto; }
+  .is-balloons .balloon-key li { gap: 2mm; min-height: 7.6mm; border-color: #ccc; font-size: 8.6pt; }
+  .is-balloons .balloon-key b { width: 3.5mm; }
+  .is-balloons :is(b, strong, dd) { color: #000; }
+  .is-balloons .swatch { width: 5mm; height: 5mm; border-radius: 1mm; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .is-balloons .balloon-sums { margin-bottom: 2.4mm; font-size: 8.3pt; }
 }
